@@ -1,0 +1,42 @@
+# dados gerais
+data/raw/
+data/processed/
+outputs/predictions/
+outputs/checkpoints/
+
+# python e etc
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+*.env
+dist/
+build/
+.venv
+venv/
+
+# notebooks jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# conda e pip
+*.conda
+*.egg
+
+# ide
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# logs e alguns outputs (deixei as figuras ir para melhor visualização de andamento)
+outputs/logs/
+*.log
+*.pt                    
+*.pth                   
+
+# sem configs locais do claude
+.claude/settings.local.json   
+
+# linux
+*~                            
