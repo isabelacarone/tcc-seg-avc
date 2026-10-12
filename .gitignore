@@ -1,0 +1,35 @@
+# Dados brutos e derivados - nunca versionar
+02-dados/dataset/
+02-dados/**/*.dcm
+02-dados/**/*.nii
+02-dados/**/*.nii.gz
+*.dcm
+
+# Saidas geradas (PDF de submissao, versoes anonimizadas)
+03-escrita/build/
+
+# Word: arquivos temporarios de bloqueio
+~$*.docx
+
+# Modelos e checkpoints
+*.pth
+*.pt
+*.ckpt
+*.onnx
+04-experimentos/**/checkpoints/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Credenciais
+.env
+kaggle.json
