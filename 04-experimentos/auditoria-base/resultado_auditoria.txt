@@ -1,0 +1,499 @@
+{
+"Normal": {
+"n": 4427,
+"erros": [],
+"nerros": 0,
+"presenca": {
+"PixelSpacing": 4427,
+"RescaleSlope": 4427,
+"RescaleIntercept": 4427
+},
+"tags": {
+"Rows": {
+"512": 4273,
+"574": 16,
+"540": 15,
+"636": 15,
+"658": 14,
+"692": 14,
+"_distintos": 13
+},
+"Columns": {
+"512": 4396,
+"611": 16,
+"546": 15,
+"_distintos": 3
+},
+"BitsStored": {
+"16": 3060,
+"12": 1199,
+"13": 168,
+"_distintos": 3
+},
+"BitsAllocated": {
+"16": 4427,
+"_distintos": 1
+},
+"PixelRepresentation": {
+"1": 2835,
+"0": 1592,
+"_distintos": 2
+},
+"PhotometricInterpretation": {
+"MONOCHROME2": 4427,
+"_distintos": 1
+},
+"RescaleSlope": {
+"1": 4427,
+"_distintos": 1
+},
+"RescaleIntercept": {
+"-1024": 2770,
+"0": 1231,
+"-8192": 393,
+"-1200": 33,
+"_distintos": 4
+},
+"RescaleType": {
+"US": 2356,
+"HU": 2038,
+"H": 33,
+"_distintos": 3
+},
+"PixelSpacing": {
+"0.488x0.488": 1034,
+"0.459x0.459": 376,
+"0.449x0.449": 240,
+"0.43x0.43": 200,
+"0.391x0.391": 115,
+"0.477x0.477": 109,
+"_distintos": 114
+},
+"SliceThickness": {
+"5": 2002,
+"5.000000": 971,
+"2.500000": 509,
+"4": 399,
+"5.0": 299,
+"1.250000": 55,
+"_distintos": 14
+},
+"Modality": {
+"None": 4427,
+"_distintos": 1
+},
+"Manufacturer": {
+"None": 4427,
+"_distintos": 1
+},
+"WindowCenter": {
+"40": 2321,
+"[35, 700]": 1092,
+"35": 709,
+"[40, 40, 40]": 168,
+"40.000000": 36,
+"[45.000000, 400.000000]": 33,
+"_distintos": 9
+},
+"WindowWidth": {
+"100": 1498,
+"[80, 3200]": 1092,
+"120": 788,
+"80": 644,
+"[100, 100, 100]": 143,
+"200": 59,
+"_distintos": 16
+},
+"PixelPaddingValue": {
+"None": 2823,
+"-2000": 1590,
+"63536": 14,
+"_distintos": 3
+},
+"SamplesPerPixel": {
+"1": 4427,
+"_distintos": 1
+}
+}
+},
+"Ischemia": {
+"n": 1130,
+"erros": [],
+"nerros": 0,
+"presenca": {
+"PixelSpacing": 1130,
+"RescaleSlope": 1130,
+"RescaleIntercept": 1130
+},
+"tags": {
+"Rows": {
+"512": 1090,
+"552": 11,
+"563": 10,
+"562": 8,
+"623": 4,
+"600": 3,
+"_distintos": 8
+},
+"Columns": {
+"512": 1130,
+"_distintos": 1
+},
+"BitsStored": {
+"16": 777,
+"12": 353,
+"_distintos": 2
+},
+"BitsAllocated": {
+"16": 1130,
+"_distintos": 1
+},
+"PixelRepresentation": {
+"1": 789,
+"0": 341,
+"_distintos": 2
+},
+"PhotometricInterpretation": {
+"MONOCHROME2": 1130,
+"_distintos": 1
+},
+"RescaleSlope": {
+"1": 1130,
+"_distintos": 1
+},
+"RescaleIntercept": {
+"-1024": 896,
+"0": 232,
+"-8192": 2,
+"_distintos": 3
+},
+"RescaleType": {
+"HU": 737,
+"US": 392,
+"None": 1,
+"_distintos": 3
+},
+"PixelSpacing": {
+"0.488x0.488": 297,
+"0.625x0.625": 49,
+"0.586x0.586": 41,
+"0.469x0.469": 34,
+"0.559x0.559": 30,
+"0.643x0.643": 23,
+"_distintos": 88
+},
+"SliceThickness": {
+"2.500000": 382,
+"5.000000": 156,
+"5.0": 123,
+"2": 113,
+"5": 83,
+"3.00": 46,
+"_distintos": 17
+},
+"Modality": {
+"None": 1130,
+"_distintos": 1
+},
+"Manufacturer": {
+"None": 1130,
+"_distintos": 1
+},
+"WindowCenter": {
+"40": 688,
+"[40, 700]": 166,
+"50": 58,
+"[35, 700]": 56,
+"35": 34,
+"45": 33,
+"_distintos": 16
+},
+"WindowWidth": {
+"100": 541,
+"120": 208,
+"[120, 3200]": 164,
+"[80, 3200]": 56,
+"80": 33,
+"110": 25,
+"_distintos": 17
+},
+"PixelPaddingValue": {
+"None": 573,
+"-2000": 506,
+"-69": 13,
+"-68": 5,
+"-67": 4,
+"-71": 4,
+"_distintos": 20
+},
+"SamplesPerPixel": {
+"1": 1130,
+"_distintos": 1
+}
+}
+},
+"Bleeding": {
+"n": 1093,
+"erros": [],
+"nerros": 0,
+"presenca": {
+"PixelSpacing": 1093,
+"RescaleSlope": 1093,
+"RescaleIntercept": 1093
+},
+"tags": {
+"Rows": {
+"512": 1077,
+"759": 7,
+"525": 5,
+"584": 4,
+"_distintos": 4
+},
+"Columns": {
+"512": 1086,
+"565": 7,
+"_distintos": 2
+},
+"BitsStored": {
+"16": 672,
+"12": 405,
+"13": 16,
+"_distintos": 3
+},
+"BitsAllocated": {
+"16": 1093,
+"_distintos": 1
+},
+"PixelRepresentation": {
+"1": 685,
+"0": 408,
+"_distintos": 2
+},
+"PhotometricInterpretation": {
+"MONOCHROME2": 1093,
+"_distintos": 1
+},
+"RescaleSlope": {
+"1": 1093,
+"_distintos": 1
+},
+"RescaleIntercept": {
+"-1024": 749,
+"0": 341,
+"-8192": 3,
+"_distintos": 3
+},
+"RescaleType": {
+"US": 671,
+"HU": 422,
+"_distintos": 2
+},
+"PixelSpacing": {
+"0.488x0.488": 392,
+"0.486x0.486": 75,
+"0.429x0.429": 56,
+"0.449x0.449": 28,
+"0.594x0.594": 19,
+"0.448x0.448": 19,
+"_distintos": 77
+},
+"SliceThickness": {
+"5.0": 234,
+"2.500000": 222,
+"5": 184,
+"3": 112,
+"5.000000": 97,
+"4": 72,
+"_distintos": 14
+},
+"Modality": {
+"None": 1093,
+"_distintos": 1
+},
+"Manufacturer": {
+"None": 1093,
+"_distintos": 1
+},
+"WindowCenter": {
+"40": 593,
+"[35, 700]": 107,
+"[40, 40]": 104,
+"[40, 700]": 69,
+"[00040, 00040]": 53,
+"45": 39,
+"_distintos": 15
+},
+"WindowWidth": {
+"100": 286,
+"120": 230,
+"80": 122,
+"[80, 3200]": 107,
+"[120, 3200]": 68,
+"[80, 80]": 59,
+"_distintos": 19
+},
+"PixelPaddingValue": {
+"None": 739,
+"-2000": 344,
+"-17116": 3,
+"36": 3,
+"24100": 2,
+"-8668": 2,
+"_distintos": 6
+},
+"SamplesPerPixel": {
+"1": 1093,
+"_distintos": 1
+}
+}
+},
+"External_Test": {
+"n": 200,
+"erros": [],
+"nerros": 0,
+"presenca": {
+"PixelSpacing": 200,
+"RescaleSlope": 200,
+"RescaleIntercept": 200
+},
+"tags": {
+"Rows": {
+"512": 193,
+"579": 1,
+"574": 1,
+"788": 1,
+"578": 1,
+"554": 1,
+"_distintos": 8
+},
+"Columns": {
+"512": 199,
+"565": 1,
+"_distintos": 2
+},
+"BitsStored": {
+"16": 143,
+"12": 55,
+"13": 2,
+"_distintos": 3
+},
+"BitsAllocated": {
+"16": 200,
+"_distintos": 1
+},
+"PixelRepresentation": {
+"1": 137,
+"0": 63,
+"_distintos": 2
+},
+"PhotometricInterpretation": {
+"MONOCHROME2": 200,
+"_distintos": 1
+},
+"RescaleSlope": {
+"1": 200,
+"_distintos": 1
+},
+"RescaleIntercept": {
+"-1024": 127,
+"0": 63,
+"-8192": 9,
+"-1200": 1,
+"_distintos": 4
+},
+"RescaleType": {
+"US": 100,
+"HU": 99,
+"H": 1,
+"_distintos": 3
+},
+"PixelSpacing": {
+"0.488x0.488": 46,
+"0.449x0.449": 13,
+"0.43x0.43": 9,
+"0.468x0.468": 7,
+"0.451x0.451": 7,
+"0.459x0.459": 4,
+"_distintos": 84
+},
+"SliceThickness": {
+"5": 67,
+"5.000000": 44,
+"5.0": 23,
+"2.500000": 21,
+"4": 16,
+"2": 5,
+"_distintos": 17
+},
+"Modality": {
+"None": 200,
+"_distintos": 1
+},
+"Manufacturer": {
+"None": 200,
+"_distintos": 1
+},
+"WindowCenter": {
+"40": 115,
+"[35, 700]": 29,
+"35": 18,
+"[40, 700]": 13,
+"50": 7,
+"[50, 700]": 3,
+"_distintos": 15
+},
+"WindowWidth": {
+"100": 71,
+"120": 48,
+"[80, 3200]": 29,
+"80": 20,
+"[120, 3200]": 13,
+"[00080, 00080]": 3,
+"_distintos": 18
+},
+"PixelPaddingValue": {
+"None": 125,
+"-2000": 72,
+"-8668": 1,
+"-58": 1,
+"63536": 1,
+"_distintos": 5
+},
+"SamplesPerPixel": {
+"1": 200,
+"_distintos": 1
+}
+}
+}
+}
+== IDs sobrepostos entre grupos
+Ischemia Normal 0
+Bleeding Normal 0
+Bleeding Ischemia 0
+Bleeding External_Test 0
+External_Test Normal 0
+External_Test Ischemia 0
+== duplicatas exatas PixelData: grupos 20 imagens 40 entre pastas 1
+[['Normal/11129.dcm', 'Normal/14293.dcm'], ['Bleeding/10039.dcm', 'Bleeding/11123.dcm'], ['Bleeding/10766.dcm', 'Bleeding/13806.dcm'], ['Bleeding/10809.dcm', 'Bleeding/16862.dcm'], ['Bleeding/10865.dcm', 'Bleeding/12837.dcm']]
+== labels
+200 Counter({'0': 130, '1': 70}) ids fora 0 0
+== mascaras External
+Counter({((512, 512, 3), 'RGB'): 192, ((579, 512, 3), 'RGB'): 1, ((574, 512, 3), 'RGB'): 1, ((512, 565, 3), 'RGB'): 1, ((788, 512, 3), 'RGB'): 1, ((578, 512, 3), 'RGB'): 1, ((554, 512, 3), 'RGB'): 1, ((640, 512, 3), 'RGB'): 1, ((552, 512, 3), 'RGB'): 1})
+[((0,), 137), ((0, 255), 63)]
+[(('0', (0,)), 130), (('1', (0, 255)), 63), (('1', (0,)), 7)]
+== overlay vs png (amostra 200 por grupo)
+Ischemia mesmos nomes PNG True [(('RGBA', (512, 512), (512, 512, 3)), 190), (('RGBA', (512, 552), (552, 512, 3)), 6), (('RGBA', (512, 562), (562, 512, 3)), 1)] fração px alterados med 0.016752243041992188 zeros 0 de 200 [((1, -1, -1), 197), ((1, -1, 1), 3)]
+Bleeding mesmos nomes PNG True [(('RGBA', (512, 512), (512, 512, 3)), 196), (('RGBA', (512, 759), (759, 512, 3)), 2), (('RGBA', (565, 512), (512, 565, 3)), 2)] fração px alterados med 0.006961822509765625 zeros 0 de 200 [((1, -1, -1), 197), ((-1, -1, -1), 3)]
+External_Test mesmos nomes PNG True [(('RGBA', (512, 512), (512, 512, 3)), 192), (('RGBA', (512, 579), (579, 512, 3)), 1), (('RGBA', (512, 574), (574, 512, 3)), 1)] fração px alterados med 0.0 zeros 137 de 200 [((1, -1, -1), 62), ((1, -1, 1), 1)]
+
+== validar_mascaras.py
+External: Dice MASK vs (OVERLAY-PNG): n 63 med 1.0 min 1.0 p5 1.0 Counter({'ambas vazias': 137})
+Ischemia 1130 {'R': 1129, 'RB': 1} area med 0.0151 max 0.117 suspeitos 0 []
+Bleeding 1093 {'R': 1088, 'outro': 5} area med 0.0066 max 0.064 suspeitos 5 [('12512.png', 0.001, 'outro'), ('12817.png', 0.0, 'outro'), ('15054.png', 0.0, 'outro'), ('15241.png', 0.0, 'outro'), ('16020.png', 0.0, 'outro')]
+External_Test 200 {'R': 63, 'vazio': 137} area med 0.0 max 0.091 suspeitos 0 []
+
+== comparar_kaggle.py (2026-11-06)
+Kaggle: versao 3, atualizada em 2025-03-24; licenca "Other (specified in description)"
+remoto 16324 arquivos, 1530251813 bytes; local 16324 arquivos, 1530251813 bytes
+so no Kaggle 0; so local 0; tamanho diferente 0
+Copia local obtida em 2026-09-08 (informado pela autora)
