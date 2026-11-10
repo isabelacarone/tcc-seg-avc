@@ -73,6 +73,9 @@ None yet.
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Init] Projeto em pasta OneDrive — checkpoints devem ir para pasta gitignored fora do sync (Phase 1)
 - [Init] Sem PatientID nos DICOMs — split por imagem; limitação declarada em todo relatório
+- [Phase 1] **GPU de treino: RTX 2060, 6144 MiB (verificado por `nvidia-smi`, driver 610.88, Turing sm_75).** 6 GB de VRAM é restrição dura para as Phases 3 e 4: U-Net 2D em 512×512 exige batch pequeno + AMP, e o nnU-Net autoconfigura a partir da VRAM disponível. O schema YAML da Phase 1 já deve prever `batch_size` e `usar_amp` para a Phase 3 não precisar alterar artefato versionado e citável.
+- [Phase 1] **O `.venv` nasceria dentro do OneDrive (~5 GB; a wheel do torch cu130 sozinha tem 1,99 GB).** OneDrive não lê `.gitignore`, então tentaria sincronizar tudo. Resolvido via `UV_PROJECT_ENVIRONMENT` apontando para fora do sync — tarefa própria na Phase 1, junto da raiz de saída.
+- [Phase 1] **Par torch/torchvision é frágil:** só `cu130` oferece par completo para cp312/win (`torch==2.14.1` + `torchvision==0.29.1`). Pinar com `==`, não `>=` — um `uv lock` posterior subiria para 2.15 e quebraria o par. Revalidar a tabela de índices se a fase não for executada em ~2 semanas.
 
 ## Deferred Items
 
