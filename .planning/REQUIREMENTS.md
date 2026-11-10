@@ -1,0 +1,79 @@
+# Requirements: Pipeline AVC-TC (Brain Stroke CT Dataset v3)
+
+**Defined:** 2026-11-10
+**Core Value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
+
+## v1 Requirements
+
+### Pré-processamento e Dados (PREP)
+
+- [ ] **PREP-01**: Pipeline lê DICOMs da base e converte valores para Unidades Hounsfield via RescaleSlope/RescaleIntercept
+- [ ] **PREP-02**: Pipeline aplica as janelas operacionais do protocolo (parênquima WL 40/WW 80 e ampla WL 80/WW 200) gerando entradas normalizadas para os modelos
+- [ ] **PREP-03**: Base é deduplicada por hash de PixelData antes de qualquer split, com lista de exclusão versionada no repositório
+- [ ] **PREP-04**: Máscaras de treino de Ischemia/Bleeding são derivadas de OVERLAY−PNG, com tratamento dos overlays de cor atípica e resize consistente aplicado a imagem E máscara quando ≠ 512×512
+- [ ] **PREP-05**: Splits estratificados 70/15/15 (semente 42) materializados em CSVs versionados, gerados uma única vez
+- [ ] **PREP-06**: Código de treino aceita apenas os splits de treino/validação; o teste congelado só é lido pelo script de avaliação final
+
+### Trilha B — Segmentação de Hemorragia (SEG)
+
+- [ ] **SEG-01**: U-Net de referência treina na tarefa de segmentação de hemorragia usando a PerdaCombinada (CE ponderada + Dice suavizado) já implementada
+- [ ] **SEG-02**: Loop de treino registra curvas de perda/métricas, salva checkpoints em pasta fora do sync do OneDrive e aplica critério de parada definido no plano
+- [ ] **SEG-03**: nnU-Net 2D treina via framework oficial (nnunetv2) com a base convertida para o formato nnU-Net, respeitando exatamente os mesmos splits versionados
+- [ ] **SEG-04**: Inferência determinística gera máscaras preditas para os conjuntos de validação e teste, prontas para o módulo de avaliação
+
+### Trilha A — Classificação (CLS)
+
+- [ ] **CLS-01**: ResNet-50 ajustada (fine-tuning) realiza detecção binária AVC vs. normal
+- [ ] **CLS-02**: ResNet-50 realiza classificação ternária (normal / isquemia / hemorragia)
+- [ ] **CLS-03**: ResNet-50 realiza classificação de subtipos conforme o protocolo
+- [ ] **CLS-04**: Classificadores são avaliados com métricas apropriadas (sensibilidade, especificidade, AUC) e ICs por bootstrap no teste congelado
+
+### Análises Exploratórias (EXP)
+
+- [ ] **EXP-01**: Análise exploratória de isquemia executada e documentada conforme o protocolo
+- [ ] **EXP-02**: Análise de posição da lesão executada e documentada
+
+### Avaliação de Segmentação (AVAL)
+
+- [ ] **AVAL-01**: Dice médio por imagem positiva calculado para cada modelo de segmentação
+- [ ] **AVAL-02**: Falsos positivos em imagens negativas e erro de área reportados
+- [ ] **AVAL-03**: HD95 e distância média simétrica de contorno (ASSD) calculadas sobre as máscaras preditas
+- [ ] **AVAL-04**: Intervalos de confiança por bootstrap para todas as métricas principais
+- [ ] **AVAL-05**: Relatório consolidado de resultados declara explicitamente a limitação de ausência de IDs de pacientes nos metadados DICOM
+
+### Reprodutibilidade (REPRO)
+
+- [ ] **REPRO-01**: Dependências pinadas em requirements.txt com versões exatas e ambiente virtual documentado
+- [ ] **REPRO-02**: Manifesto de integridade da base (tamanhos/hashes) commitado no repositório
+- [ ] **REPRO-03**: Sementes fixas e configuração de cada experimento registradas (aderência ao checklist CLAIM 2024)
+
+## v2 Requirements
+
+(Nenhum — escopo fechado pelo protocolo do artigo; extensões entram só por revisão do protocolo.)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Split por paciente | DICOMs anonimizados sem PatientID/StudyInstanceUID; declarado como limitação |
+| Segmentação de isquemia como eixo principal | Protocolo define Ischemia apenas nas exploratórias |
+| Base INSTANCE2022 | Diretório vazio sem decisão registrada; fora até o protocolo pedir |
+| Submissão ao CBIS | Template usado só como formato; artigo de resultados em 2027/1 |
+| Modelos 3D / volumes | Base é de cortes axiais isolados; unidade de análise é a imagem |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| (preenchido na criação do roadmap) | | |
+
+**Coverage:**
+- v1 requirements: 21 total
+- Mapped to phases: 0
+- Unmapped: 21 ⚠️
+
+---
+*Requirements defined: 2026-11-10*
+*Last updated: 2026-11-10 after initial definition*
