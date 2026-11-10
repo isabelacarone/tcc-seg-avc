@@ -67,12 +67,35 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (preenchido na criação do roadmap) | | |
+| REPRO-01 | Phase 1 | Pending |
+| REPRO-02 | Phase 1 | Pending |
+| REPRO-03 | Phase 1 | Pending |
+| PREP-01 | Phase 2 | Pending |
+| PREP-02 | Phase 2 | Pending |
+| PREP-03 | Phase 2 | Pending |
+| PREP-04 | Phase 2 | Pending |
+| PREP-05 | Phase 2 | Pending |
+| PREP-06 | Phase 2 | Pending |
+| SEG-01 | Phase 3 | Pending |
+| SEG-02 | Phase 3 | Pending |
+| SEG-04 | Phase 3 | Pending |
+| SEG-03 | Phase 4 | Pending |
+| AVAL-01 | Phase 5 | Pending |
+| AVAL-02 | Phase 5 | Pending |
+| AVAL-03 | Phase 5 | Pending |
+| AVAL-04 | Phase 5 | Pending |
+| AVAL-05 | Phase 5 | Pending |
+| CLS-01 | Phase 6 | Pending |
+| CLS-02 | Phase 6 | Pending |
+| CLS-03 | Phase 6 | Pending |
+| CLS-04 | Phase 6 | Pending |
+| EXP-01 | Phase 7 | Pending |
+| EXP-02 | Phase 7 | Pending |
 
 **Coverage:**
-- v1 requirements: 21 total
-- Mapped to phases: 0
-- Unmapped: 21 ⚠️
+- v1 requirements: 24 total
+- Mapped to phases: 24
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-11-10*

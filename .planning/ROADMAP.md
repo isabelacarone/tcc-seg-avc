@@ -1,0 +1,142 @@
+# Roadmap: Pipeline AVC-TC (Brain Stroke CT Dataset v3)
+
+## Overview
+
+Do repositório auditado até os resultados do artigo: primeiro a fundação reprodutível (ambiente pinado, manifesto, infra de experimentos), depois o pré-processamento com splits congelados — o ponto de não retorno do protocolo —, então as duas trilhas de modelagem (segmentação U-Net/nnU-Net como eixo principal, classificação ResNet-50 como secundária), a avaliação rigorosa com bootstrap e, por fim, as análises exploratórias que fecham o protocolo.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+- [ ] **Phase 1: Fundação e Reprodutibilidade** - Ambiente pinado, manifesto de integridade e infra de experimentos (seeds, configs, checkpoints fora do sync)
+- [ ] **Phase 2: Pré-processamento e Splits Congelados** - DICOM→HU, janelas, dedup por hash, máscaras derivadas e CSVs de split versionados com teste congelado
+- [ ] **Phase 3: Trilha B — U-Net de Referência** - Dataset/dataloader, treino com PerdaCombinada e inferência determinística
+- [ ] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência
+- [ ] **Phase 5: Avaliação de Segmentação** - Dice, FP em negativas, erro de área, HD95, ASSD, ICs por bootstrap e relatório com limitações
+- [ ] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs
+- [ ] **Phase 7: Análises Exploratórias** - Isquemia e posição da lesão, documentadas conforme o protocolo
+
+## Phase Details
+
+### Phase 1: Fundação e Reprodutibilidade
+**Goal**: Qualquer experimento futuro roda em ambiente pinado, com sementes e configuração registradas, e a integridade da base é auditável por manifesto commitado
+**Depends on**: Nothing (first phase)
+**Requirements**: [REPRO-01, REPRO-02, REPRO-03]
+**Success Criteria** (what must be TRUE):
+  1. `requirements.txt` com versões exatas existe e um venv documentado reproduz o ambiente
+  2. Manifesto de tamanhos/hashes da base está commitado e um script o verifica contra `02-dados/dataset/`
+  3. Módulo de experimento fixa sementes (random/numpy/torch) e grava a configuração de cada execução em arquivo
+  4. Checkpoints e saídas pesadas vão para pasta gitignored fora do sync do OneDrive
+**Plans**: 2 plans
+
+Plans:
+- [ ] 01-01: Ambiente pinado (requirements.txt + venv) e manifesto de integridade da base
+- [ ] 01-02: Infra de experimentos — sementes, registro de configuração, diretórios de saída/checkpoints
+
+### Phase 2: Pré-processamento e Splits Congelados
+**Goal**: A base está deduplicada, convertida para HU com as janelas do protocolo, com máscaras de treino derivadas e splits 70/15/15 (semente 42) materializados em CSVs versionados — o teste fica congelado daqui em diante
+**Depends on**: Phase 1
+**Requirements**: [PREP-01, PREP-02, PREP-03, PREP-04, PREP-05, PREP-06]
+**Success Criteria** (what must be TRUE):
+  1. Pipeline converte qualquer DICOM da base para HU via RescaleSlope/Intercept e aplica as janelas 40/80 e 80/200
+  2. Lista de exclusão de duplicatas (hash de PixelData) está versionada e aplicada antes do split
+  3. Máscaras OVERLAY−PNG são geradas para Ischemia/Bleeding, com overlays atípicos tratados e resize consistente imagem+máscara quando ≠ 512×512
+  4. CSVs de split treino/val/teste estratificados (semente 42) estão commitados e um script valida estratificação e ausência de duplicatas entre splits
+  5. Código de carga de dados de treino recusa o split de teste por construção
+**Plans**: 3 plans
+
+Plans:
+- [ ] 02-01: Conversão DICOM→HU e janelamento operacional
+- [ ] 02-02: Deduplicação por hash e derivação/tratamento das máscaras de treino
+- [ ] 02-03: Geração e validação dos CSVs de split estratificado com guarda do teste congelado
+
+### Phase 3: Trilha B — U-Net de Referência
+**Goal**: U-Net de referência treina em GPU local com a PerdaCombinada e produz máscaras preditas determinísticas para validação
+**Depends on**: Phase 2
+**Requirements**: [SEG-01, SEG-02, SEG-04]
+**Success Criteria** (what must be TRUE):
+  1. Treino da U-Net roda fim a fim em GPU local consumindo apenas os splits de treino/validação
+  2. Curvas de perda/métricas são registradas e checkpoints salvos em pasta fora do sync, com critério de parada aplicado
+  3. Script de inferência gera máscaras preditas reprodutíveis (mesma entrada → mesma saída) para um split dado
+  4. Smoke test em CPU (subset pequeno) passa, provando que o pipeline não depende de ambiente específico
+**Plans**: 3 plans
+
+Plans:
+- [ ] 03-01: Dataset/dataloader sobre os splits versionados (janelas como canais de entrada)
+- [ ] 03-02: Loop de treino da U-Net com PerdaCombinada, logging e checkpoints
+- [ ] 03-03: Inferência determinística e smoke test fim a fim
+
+### Phase 4: Trilha B — nnU-Net 2D
+**Goal**: nnU-Net 2D (nnunetv2 oficial) treina sobre exatamente os mesmos splits versionados e produz predições comparáveis às da U-Net
+**Depends on**: Phase 2
+**Requirements**: [SEG-03]
+**Success Criteria** (what must be TRUE):
+  1. Base convertida para o formato nnU-Net com script versionado e auditável
+  2. Splits do nnU-Net correspondem 1:1 aos CSVs versionados (sem re-split interno)
+  3. Treino nnunetv2 completa em GPU local e as predições de validação são exportadas no mesmo formato usado pela avaliação
+**Plans**: 2 plans
+
+Plans:
+- [ ] 04-01: Conversão da base para o formato nnU-Net com imposição dos splits versionados
+- [ ] 04-02: Treino nnunetv2 2D e exportação de predições
+
+### Phase 5: Avaliação de Segmentação
+**Goal**: Métricas do protocolo calculadas sobre o teste congelado para U-Net e nnU-Net, com ICs por bootstrap e relatório que declara as limitações
+**Depends on**: Phase 3, Phase 4
+**Requirements**: [AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05]
+**Success Criteria** (what must be TRUE):
+  1. Módulo de métricas calcula Dice por imagem positiva, FP em negativas, erro de área, HD95 e ASSD sobre pares máscara real/predita
+  2. ICs por bootstrap são gerados para todas as métricas principais
+  3. Avaliação no teste congelado roda uma única vez por modelo, via script dedicado, e os resultados ficam registrados em arquivo versionado
+  4. Relatório consolidado compara U-Net vs. nnU-Net e declara explicitamente a ausência de IDs de pacientes
+**Plans**: 2 plans
+
+Plans:
+- [ ] 05-01: Módulo de métricas de segmentação + bootstrap (validado contra casos sintéticos)
+- [ ] 05-02: Avaliação no teste congelado e relatório consolidado de resultados
+
+### Phase 6: Trilha A — Classificação ResNet-50
+**Goal**: ResNet-50 ajustada cobre detecção binária, classificação ternária e subtipos, avaliada com ICs no teste congelado
+**Depends on**: Phase 2
+**Requirements**: [CLS-01, CLS-02, CLS-03, CLS-04]
+**Success Criteria** (what must be TRUE):
+  1. ResNet-50 com fine-tuning treina para a tarefa binária (AVC vs. normal) usando os mesmos splits versionados
+  2. Variantes ternária e de subtipos treinam reutilizando a mesma infra de treino
+  3. Sensibilidade, especificidade e AUC com ICs por bootstrap são reportadas no teste congelado para as três tarefas
+**Plans**: 3 plans
+
+Plans:
+- [ ] 06-01: Infra de classificação e ResNet-50 binária
+- [ ] 06-02: Variantes ternária e de subtipos
+- [ ] 06-03: Avaliação das três tarefas com ICs no teste congelado
+
+### Phase 7: Análises Exploratórias
+**Goal**: Análises exploratórias de isquemia e posição da lesão executadas e documentadas, fechando o protocolo
+**Depends on**: Phase 5, Phase 6
+**Requirements**: [EXP-01, EXP-02]
+**Success Criteria** (what must be TRUE):
+  1. Análise exploratória de isquemia executada e documentada em arquivo versionado
+  2. Análise de posição da lesão executada e documentada em arquivo versionado
+  3. Resultados exploratórios integrados ao relatório consolidado com rótulo explícito de "exploratório"
+**Plans**: 2 plans
+
+Plans:
+- [ ] 07-01: Análise exploratória de isquemia
+- [ ] 07-02: Análise de posição da lesão
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 podem rodar em paralelo a 3/5 após a Phase 2)
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Fundação e Reprodutibilidade | 0/2 | Not started | - |
+| 2. Pré-processamento e Splits Congelados | 0/3 | Not started | - |
+| 3. Trilha B — U-Net de Referência | 0/3 | Not started | - |
+| 4. Trilha B — nnU-Net 2D | 0/2 | Not started | - |
+| 5. Avaliação de Segmentação | 0/2 | Not started | - |
+| 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
+| 7. Análises Exploratórias | 0/2 | Not started | - |
