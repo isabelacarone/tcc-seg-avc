@@ -25,9 +25,9 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 **Depends on**: Nothing (first phase)
 **Requirements**: [REPRO-01, REPRO-02, REPRO-03]
 **Success Criteria** (what must be TRUE):
-  1. `requirements.txt` com versões exatas existe e um venv documentado reproduz o ambiente
-  2. Manifesto de tamanhos/hashes da base está commitado e um script o verifica contra `02-dados/dataset/`
-  3. Módulo de experimento fixa sementes (random/numpy/torch) e grava a configuração de cada execução em arquivo
+  1. `pyproject.toml` + `uv.lock` commitados fixam Python 3.12 e versões exatas das dependências; `uv sync` reproduz o ambiente
+  2. Manifesto CSV de tamanhos/SHA-256 da base está commitado e um script o verifica contra `02-dados/dataset/`
+  3. Módulo de experimento fixa sementes (random/numpy/torch) e grava, por execução, a configuração efetiva, o commit git, as versões de ambiente e as métricas
   4. Checkpoints e saídas pesadas vão para pasta gitignored fora do sync do OneDrive
 **Plans**: 2 plans
 
