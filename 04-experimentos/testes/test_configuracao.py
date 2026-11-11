@@ -126,3 +126,17 @@ def test_diretorio_de_execucao_recusa_escapar_da_raiz(tmp_path):
     ).resolve()
     with pytest.raises(ValueError, match=r"escaparia da raiz"):
         resolver_diretorio_execucao(tmp_path, "../fora-da-raiz")
+
+
+def test_raiz_relativa_dentro_do_sync_e_recusada(tmp_path, monkeypatch):
+    """WR-01: o marcador precisa ser testado no caminho RESOLVIDO.
+
+    Um caminho relativo nunca contém "onedrive" no valor cru, e o cwd desta
+    máquina fica dentro da pasta sincronizada por padrão.
+    """
+    sincronizada = tmp_path / "OneDrive" / "projeto"
+    sincronizada.mkdir(parents=True)
+    monkeypatch.chdir(sincronizada)
+
+    with pytest.raises(ValueError, match=r"pasta sincronizada"):
+        resolver_raiz_saida("saidas")

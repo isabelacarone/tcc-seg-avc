@@ -63,6 +63,9 @@ VAR_AMBIENTE_RAIZ_SAIDA = "TCC_RAIZ_SAIDA"
 # Heurística de pasta sincronizada do Windows (ver docstring do módulo).
 MARCADOR_PASTA_SINCRONIZADA = "onedrive"
 
+# Sonda de escrita da raiz de saída: `os.access` não serve no Windows.
+ARQUIVO_SONDA_ESCRITA = ".tcc-escrita-ok"
+
 # Literais aceitos como booleano em `--set`, em português e em inglês.
 _VERDADEIROS = frozenset({"true", "1", "sim", "yes"})
 _FALSOS = frozenset({"false", "0", "nao", "não", "no"})
@@ -345,10 +348,15 @@ def resolver_raiz_saida(valor_config: str | None) -> Path:
             "Nenhum default é assumido de propósito."
         )
 
-    raiz = Path(bruto).expanduser()
+    # `resolve()` antes de testar o marcador: um caminho RELATIVO
+    # (`--set saida.raiz=runs`) nunca contém "onedrive" no valor cru e passaria
+    # pela heurística mesmo com o cwd dentro da pasta sincronizada, que é o
+    # cenário padrão desta máquina. Também normaliza junction e nome 8.3.
+    # `strict=False` é o padrão, logo caminho inexistente é válido aqui.
+    raiz = Path(bruto).expanduser().resolve()
     # A heurística roda ANTES de criar o diretório: recusar depois de escrever
     # já teria colocado uma pasta de experimento dentro do sync.
-    if MARCADOR_PASTA_SINCRONIZADA in str(raiz).replace("\\", "/").lower():
+    if MARCADOR_PASTA_SINCRONIZADA in raiz.as_posix().lower():
         raise ValueError(
             "raiz de saída está dentro da pasta sincronizada do OneDrive; "
             f"recebido {raiz}. Escrita intensa de checkpoints lá conflita com "
@@ -356,8 +364,19 @@ def resolver_raiz_saida(valor_config: str | None) -> Path:
         )
 
     raiz.mkdir(parents=True, exist_ok=True)
-    if not os.access(raiz, os.W_OK):
-        raise ValueError(f"raiz de saída não é gravável; recebido {raiz}")
+    # RESTRIÇÃO DA PLATAFORMA: `os.access(..., W_OK)` em diretório retorna
+    # True praticamente sempre no Windows (ignora ACLs), conforme o CPython
+    # documenta — seria verificação morta no único ambiente declarado. A
+    # tentativa de escrita é o único teste confiável aqui, e falhar agora é
+    # muito melhor que falhar horas depois, no primeiro checkpoint.
+    sonda = raiz / ARQUIVO_SONDA_ESCRITA
+    try:
+        sonda.write_bytes(b"")
+        sonda.unlink()
+    except OSError as erro:
+        raise ValueError(
+            f"raiz de saída não é gravável; recebido {raiz}: {erro}"
+        ) from erro
     return raiz
 
 
