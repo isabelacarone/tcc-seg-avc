@@ -127,11 +127,34 @@ def criar_execucao(
 
     `repositorio` (`None` = diretório corrente) é repassado à coleta de
     proveniência para que os testes apontem para um repositório git temporário
-    em vez de lerem o estado real do projeto.
+    em vez de lerem o estado real do projeto. A CLI passa a raiz do repositório
+    derivada do próprio módulo, nunca `None` (ver `execucao.py`).
+
+    ORDEM OBRIGATÓRIA: `fixar_sementes(config.semente)` tem de ser chamada
+    ANTES desta função. A verificação é explícita e levanta `RuntimeError` —
+    um artefato de proveniência que afirma uma semente nunca aplicada é pior
+    que uma execução interrompida.
 
     Não treina nada: esta função apenas prepara e registra. O laço de treino é
     da Phase 3.
     """
+    # Prova de que a semente foi aplicada, antes de gravar qualquer artefato:
+    # `torch.initial_seed()` reflete o último `manual_seed`, não o que a
+    # configuração afirma. Sem esta verificação, um chamador que esquecesse
+    # `fixar_sementes` gravaria `semente_aplicada: 42` sobre geradores nunca
+    # semeados — e `ambiente_execucao` registraria os defaults do PyTorch em
+    # vez dos flags de cuDNN do treino. Import local: ver proveniencia.py.
+    import torch
+
+    semente_efetiva = int(torch.initial_seed())
+    if semente_efetiva != config.semente:
+        raise RuntimeError(
+            "as sementes não foram fixadas antes de criar a execução; "
+            f"config.semente={config.semente}, "
+            f"torch.initial_seed()={semente_efetiva}. "
+            "Chame fixar_sementes(config.semente) antes de criar_execucao (D-15)."
+        )
+
     raiz = resolver_raiz_saida(config.saida.raiz)
     carimbo = datetime.now().strftime(FORMATO_CARIMBO)
     diretorio = resolver_diretorio_execucao(
@@ -171,6 +194,7 @@ def criar_execucao(
     # Metadados de semente ficam FORA do schema citável (ver (a) abaixo).
     git["semente_aplicada"] = config.semente
     git["semente_padrao_do_protocolo"] = SEMENTE_PROTOCOLO
+    git["torch_initial_seed"] = semente_efetiva
 
     # (a) configuração efetiva, PURA e recarregável por carregar_configuracao.
     # Nada é acrescentado aqui: `_construir` recusa chaves desconhecidas, e

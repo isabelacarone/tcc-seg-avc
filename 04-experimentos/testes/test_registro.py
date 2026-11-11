@@ -19,18 +19,25 @@ from treinamento.configuracao import (
     carregar_yaml,
     construir_configuracao,
 )
-from treinamento.execucao import RAIZ_REPOSITORIO, construir_parser, principal
 from treinamento import registro
+from treinamento.execucao import RAIZ_REPOSITORIO, construir_parser, principal
 from treinamento.registro import (
     ARTEFATOS_D13,
     criar_execucao,
     ler_metricas,
     registrar_metricas_da_epoca,
 )
+from treinamento.sementes import SEMENTE_PROTOCOLO, fixar_sementes
 
 YAML_REFERENCIA = (
     Path(__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
 )
+
+
+@pytest.fixture(autouse=True)
+def sementes_fixadas():
+    """`criar_execucao` exige que as sementes já estejam aplicadas (CR-04)."""
+    fixar_sementes(SEMENTE_PROTOCOLO)
 
 
 @pytest.fixture
@@ -214,3 +221,22 @@ def test_colisao_de_carimbo_falha_em_vez_de_sobrescrever(
 
     # As métricas da primeira execução seguem lá.
     assert [linha["epoca"] for linha in ler_metricas(execucao)] == ["1"]
+
+
+def test_semente_nao_aplicada_e_erro(config_em, repositorio_git):
+    """CR-04: `semente_aplicada` nao pode ser uma afirmacao nao verificada."""
+    import torch
+
+    torch.manual_seed(999)
+    with pytest.raises(RuntimeError, match=r"fixar_sementes"):
+        criar_execucao(config_em(), repositorio=repositorio_git)
+
+
+def test_proveniencia_registra_semente_efetiva(config_em, repositorio_git):
+    """A prova fica no artefato (b): o estado real do RNG, nao a config."""
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    git = json.loads(
+        (execucao.diretorio / "proveniencia_git.json").read_text(encoding="utf-8")
+    )
+    assert git["torch_initial_seed"] == SEMENTE_PROTOCOLO
+    assert git["semente_aplicada"] == SEMENTE_PROTOCOLO
