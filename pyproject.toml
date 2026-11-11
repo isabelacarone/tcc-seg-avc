@@ -1,0 +1,59 @@
+[project]
+name = "tcc-avc-tc"
+version = "0.1.0"
+description = "Pipeline reprodutível de segmentação e classificação de AVC em TC de crânio (TCC)"
+requires-python = "==3.12.*"
+dependencies = [
+    # Aprendizado profundo (build CUDA via [tool.uv.sources] abaixo)
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+    # Imagem médica
+    "pydicom==3.0.2",
+    "simpleitk==2.5.7",
+    # Numérico e processamento de imagem
+    "numpy==2.5.4",
+    "scipy==1.18.1",
+    "scikit-image==0.26.0",
+    "pillow==13.0.0",
+    # Dados tabulares e figuras
+    "pandas==3.1.1",
+    "matplotlib==3.11.2",
+    # Configuração de experimento (D-11) e progresso
+    "pyyaml==6.0.3",
+    "tqdm==4.70.1",
+]
+
+# nnU-Net isolado (D-05): instalado na Phase 4 com `uv sync --group nnunet`.
+# Declarado agora porque a resolução do conjunto completo já foi verificada.
+[dependency-groups]
+nnunet = ["nnunetv2==2.8.1"]
+dev = ["pytest==9.2.0"]
+
+[tool.uv]
+# Projeto de pesquisa, não biblioteca instalável: nada é construído.
+# Evita exigir [build-system] e evita instalar o próprio projeto na venv.
+package = false
+
+# D-03: índice oficial PyTorch CUDA. `explicit = true` restringe este índice
+# aos pacotes mapeados em [tool.uv.sources] — sem isso, uv procuraria TODOS
+# os pacotes aqui e poderia pegar versões antigas de numpy/pillow do mirror.
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu130", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cu130", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+# D-16/D-17: pacote em pasta numerada, não instalável. `04-experimentos` começa
+# com dígito e nunca pode aparecer num import; o pacote de nível superior é
+# `treinamento`, alcançado por este pythonpath.
+[tool.pytest.ini_options]
+pythonpath = ["04-experimentos"]
+testpaths = ["04-experimentos/testes"]
+addopts = "-q --strict-markers"

@@ -87,3 +87,56 @@ powershell -NoProfile -Command '"sonda" | Out-File "C:\tcc-runs\.sonda"; Remove-
 # O interpretador resolvido é 3.12 e está fora do OneDrive.
 source 01-ambiente/guarda_ambiente.sh && uv run python -c "import sys; print(sys.version_info[:2], sys.prefix)"
 ```
+
+## Ambiente declarado (REPRO-01)
+
+| Item | Valor |
+|---|---|
+| Gerenciador | `uv` 0.12.23 |
+| Python | CPython 3.12.15, fixado por `.python-version` e `requires-python = "==3.12.*"` |
+| Build de GPU | `torch==2.14.1+cu130`, `torchvision==0.29.1+cu130` |
+| Índice CUDA | `https://download.pytorch.org/whl/cu130`, com `explicit = true` |
+| Pacotes resolvidos | 107 no lock; 37 instalados no ambiente padrão + `dev` |
+| Testes | `pytest==9.2.0` (grupo `dev`) |
+
+`requires-python` usa `==3.12.*`, e **não** `>=3.12`: com `>=`, o `uv` resolveria para o
+Python mais novo disponível (3.14 nesta máquina) e o lock deixaria de representar 3.12.
+
+`torch` e `torchvision` são pinados com `==` porque `cu130` é o único índice que oferece
+par completo para `cp312`/`win_amd64`. Um `uv lock` posterior subiria o torch para 2.15 e
+quebraria o par. **Se esta fase ficar ~2 semanas sem execução, revalidar a tabela de
+índices torch/torchvision antes de qualquer novo lock.**
+
+## Comandos
+
+```bash
+# Desenvolvimento: pode atualizar o lock se o pyproject.toml mudou.
+source 01-ambiente/guarda_ambiente.sh && uv sync
+
+# RODADAS DE RESULTADOS: usa o lock exatamente como está e falha se ele
+# estiver obsoleto. É este o comando para qualquer número que vá para o
+# artigo — `uv sync` simples poderia mudar o ambiente silenciosamente.
+source 01-ambiente/guarda_ambiente.sh && uv sync --frozen
+
+# Suíte de testes.
+source 01-ambiente/guarda_ambiente.sh && uv run pytest -q
+
+# nnU-Net (D-05): declarado agora, instalado só na Phase 4.
+source 01-ambiente/guarda_ambiente.sh && uv sync --group nnunet
+
+# Re-exportar requirements.txt (REPRO-01). A flag --no-header e obrigatoria:
+# sem ela o uv embute a linha de comando que gerou o arquivo, e qualquer
+# re-exportacao difere do arquivo commitado so por esse cabecalho, tornando
+# impossivel checar divergencia. Nao usar `-o -`: o uv grava um arquivo
+# chamado literalmente `-` em vez de escrever em stdout.
+source 01-ambiente/guarda_ambiente.sh && uv export --format requirements-txt \
+    --no-hashes --no-emit-project --no-header -o requirements.txt
+
+# O indice do PyTorch nao serviu nenhum pacote nao-torch.
+source 01-ambiente/guarda_ambiente.sh && uv run python 01-ambiente/verificar_indice_lock.py
+
+# Integridade da base (REPRO-02), sob demanda: ~5,5 s morno, ~50 s a frio.
+source 01-ambiente/guarda_ambiente.sh && uv run python \
+    04-experimentos/integridade/verificar_integridade.py \
+    02-dados/dataset 02-dados/manifesto_integridade.csv
+```
