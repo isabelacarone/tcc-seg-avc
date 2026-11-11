@@ -1,0 +1,56 @@
+# Configuração do experimento de referência da Trilha B (Seção 2.6 do protocolo).
+#
+# Este arquivo é versionado e citável: é a resposta literal ao item 25 do
+# checklist CLAIM 2024 ("indicate the values that were used for every
+# hyperparameter"). Uma cópia dele, já com os overrides de `--set` aplicados, é
+# gravada no diretório de cada execução (D-13).
+#
+# O schema está COMPLETO de propósito: chaves que só a Phase 3 vai ler
+# (batch_size, usar_amp, taxa_aprendizado, epocas) nascem aqui porque mudar o
+# schema depois invalidaria um YAML já versionado e citado no artigo.
+
+nome_experimento: unet-base
+
+# Semente do protocolo (D-15). O valor canônico vive em
+# treinamento/sementes.py; aqui ele é declarado para constar do artefato
+# citável e para permitir override em estudos de sensibilidade.
+semente: 42
+
+dados:
+  raiz_dataset: 02-dados/dataset
+  split_treino: 02-dados/splits/treino.csv
+  split_validacao: 02-dados/splits/validacao.csv
+  # O split de TESTE não aparece aqui, e a ausência é a regra: o conjunto de
+  # teste é congelado desde o split e jamais participa de treino nem de
+  # cálculo de pesos (PREP-06; ver treinamento/perdas.py, linhas 19-22).
+
+janela:
+  # Janelas operacionais do protocolo (Seção 2.4), em unidades Hounsfield.
+  parenquima:
+    centro: 40
+    largura: 80
+  ampla:
+    centro: 80
+    largura: 200
+
+modelo:
+  arquitetura: unet
+  canais_entrada: 1
+  n_classes: 2
+
+treino:
+  # Hiperparâmetros do item 25 do CLAIM 2024.
+  epocas: 100
+  batch_size: 4 # RTX 2060 com 6 GB de VRAM: acima disso estoura.
+  taxa_aprendizado: 1.0e-4
+  otimizador: adam
+  usar_amp: true # Tensor Cores FP16 da arquitetura Turing (sm_75).
+  n_workers: 4
+  paciencia_parada: 15 # Épocas sem ganho de Dice na validação antes de parar.
+  peso_hemorragia: null # null = razão dinâmica por lote (Seção 2.7, perdas.py).
+
+saida:
+  # D-12: raiz FORA de qualquer pasta sincronizada. Se ausente ou null, cai na
+  # variável de ambiente TCC_RAIZ_SAIDA; se essa também faltar, é erro
+  # explicativo, nunca um default silencioso como "./saidas".
+  raiz: null
