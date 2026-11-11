@@ -38,6 +38,12 @@ from treinamento.sementes import fixar_sementes  # noqa: E402
 
 CONFIGURACAO_PADRAO = "04-experimentos/configuracoes/unet-base.yaml"
 
+# Raiz do repositório derivada da localização DESTE módulo, nunca do diretório
+# corrente: o script é invocável por caminho absoluto de qualquer pasta, e com
+# `cwd` o git coletado seria o de outro repositório — um commit plausível e
+# errado no artefato (b), com `--exigir-arvore-limpa` validando a árvore errada.
+RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
+
 
 def construir_parser() -> argparse.ArgumentParser:
     """Parser da CLI, exposto para que o teste o exercite sem subprocesso."""
@@ -83,7 +89,9 @@ def principal(argumentos: list[str] | None = None) -> int:
     config = carregar_configuracao(opcoes.config, opcoes.overrides)
     fixar_sementes(config.semente)
     execucao = criar_execucao(
-        config, exigir_arvore_limpa=opcoes.exigir_arvore_limpa
+        config,
+        exigir_arvore_limpa=opcoes.exigir_arvore_limpa,
+        repositorio=RAIZ_REPOSITORIO,
     )
 
     print(f"execucao: semente {execucao.semente}, diretório {execucao.diretorio}")

@@ -84,11 +84,18 @@ def _git(*argumentos: str, repositorio: Path | None = None) -> str:
 
 
 def commit_git(repositorio: Path | None = None) -> dict[str, Any]:
-    """Commit, forma curta e branch da árvore em `repositorio`."""
+    """Commit, forma curta, branch e raiz da árvore em `repositorio`.
+
+    `raiz_arvore` (`git rev-parse --show-toplevel`) é gravada junto do commit
+    porque o commit sozinho não prova DE QUAL árvore ele veio: um commit
+    plausível coletado no repositório errado é indistinguível do correto no
+    artefato (b) da D-13.
+    """
     return {
         "commit": _git("rev-parse", "HEAD", repositorio=repositorio),
         "commit_curto": _git("rev-parse", "--short", "HEAD", repositorio=repositorio),
         "branch": _git("rev-parse", "--abbrev-ref", "HEAD", repositorio=repositorio),
+        "raiz_arvore": _git("rev-parse", "--show-toplevel", repositorio=repositorio),
     }
 
 

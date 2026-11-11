@@ -8,6 +8,7 @@ estado da árvore git vem sempre da fixture `repositorio_git` pelo parâmetro
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from treinamento.configuracao import (
     carregar_yaml,
     construir_configuracao,
 )
-from treinamento.execucao import construir_parser
+from treinamento.execucao import RAIZ_REPOSITORIO, construir_parser, principal
 from treinamento.registro import (
     ARTEFATOS_D13,
     criar_execucao,
@@ -146,3 +147,31 @@ def test_registro_nao_importa_servico_remoto():
 
 def test_configuracao_de_referencia_segue_carregavel():
     assert carregar_configuracao(YAML_REFERENCIA).nome_experimento == "unet-base"
+
+
+def test_cli_coleta_proveniencia_do_repositorio_do_projeto(tmp_path, monkeypatch):
+    """CR-01: a proveniência vem do repositório do código, não do cwd.
+
+    Rodado de um diretório que NÃO é repositório git, `principal` precisa
+    continuar registrando o commit do projeto: com `cwd=None` o git falhava ou,
+    pior, registrava o commit de outro repositório.
+    """
+    monkeypatch.chdir(tmp_path)
+    saida = tmp_path / "runs"
+
+    codigo = principal(
+        [
+            "--config",
+            str(YAML_REFERENCIA),
+            "--set",
+            f"saida.raiz={saida}",
+        ]
+    )
+    assert codigo == 0
+
+    diretorios = [caminho for caminho in saida.iterdir() if caminho.is_dir()]
+    assert len(diretorios) == 1
+    git = json.loads(
+        (diretorios[0] / "proveniencia_git.json").read_text(encoding="utf-8")
+    )
+    assert Path(git["raiz_arvore"]).resolve() == RAIZ_REPOSITORIO.resolve()

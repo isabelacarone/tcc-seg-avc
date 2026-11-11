@@ -7,6 +7,8 @@ real limpo ou sujo não altera o resultado de nenhum teste deste arquivo.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from treinamento.proveniencia import (
@@ -65,3 +67,9 @@ def test_ambiente_execucao_funciona_sem_gpu():
     assert ambiente["python"].startswith("3.12")
     assert isinstance(ambiente["cuda_disponivel"], bool)
     assert isinstance(ambiente["gpus"], list)
+
+
+def test_commit_git_registra_a_arvore_de_origem(repositorio_git):
+    """CR-01: o commit sozinho não prova de qual árvore veio."""
+    dados = commit_git(repositorio_git)
+    assert Path(dados["raiz_arvore"]).resolve() == repositorio_git.resolve()
