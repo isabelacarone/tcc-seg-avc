@@ -5,6 +5,12 @@
 02-dados/**/*.nii.gz
 *.dcm
 
+# Excecao: o manifesto de integridade (REPRO-02) E versionado - ele e a fonte
+# de verdade da base, que em si fica fora do git. Fica irmao de dataset/, nao
+# dentro, para que a regra ampla acima nao possa engoli-lo; esta negacao e
+# cinto de seguranca. Verificar com: git check-ignore -v (deve sair 1).
+!02-dados/manifesto_integridade.csv
+
 # Saidas geradas (PDF de submissao, versoes anonimizadas)
 03-escrita/build/
 
