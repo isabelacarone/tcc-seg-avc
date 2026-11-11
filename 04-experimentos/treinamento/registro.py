@@ -40,8 +40,9 @@ from __future__ import annotations
 
 import csv
 import json
+import sys
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -189,12 +190,19 @@ def criar_execucao(
                 "as pendências antes de uma rodada de resultados."
             )
         git["aviso"] = aviso
-        print(aviso)
+        # stderr, não stdout: o aviso de que o resultado NÃO é rastreável até
+        # um commit não pode se perder entre milhares de linhas de progresso
+        # de um treino com stdout redirecionado para arquivo.
+        print(aviso, file=sys.stderr)
 
     # Metadados de semente ficam FORA do schema citável (ver (a) abaixo).
     git["semente_aplicada"] = config.semente
     git["semente_padrao_do_protocolo"] = SEMENTE_PROTOCOLO
     git["torch_initial_seed"] = semente_efetiva
+    # O instante da execucao vivia APENAS no nome do diretorio: renomear ou
+    # copiar a pasta apagava a informacao que o item 42 do CLAIM pede. ISO com
+    # fuso, para nao depender do fuso de quem le o artefato depois.
+    git["inicio_execucao"] = datetime.now(timezone.utc).astimezone().isoformat()
 
     # (a) configuração efetiva, PURA e recarregável por carregar_configuracao.
     # Nada é acrescentado aqui: `_construir` recusa chaves desconhecidas, e
@@ -248,7 +256,16 @@ def registrar_metricas_da_epoca(
             "Chame criar_execucao antes de registrar métricas."
         )
     with destino_csv.open("r", encoding="utf-8", newline="") as fh:
-        colunas = next(csv.reader(fh))
+        # `next` com default: um CSV de 0 byte (execução interrompida entre o
+        # mkdir e a inicialização) levantaria `StopIteration` nua, que dentro
+        # de gerador ou código assíncrono é engolida e abortaria o laço de
+        # treino sem mensagem alguma.
+        colunas = next(csv.reader(fh), None)
+    if not colunas:
+        raise RuntimeError(
+            f"CSV de métricas está sem cabeçalho; recebido {destino_csv}. "
+            "Chame criar_execucao antes de registrar métricas."
+        )
 
     desconhecidas = sorted(set(metricas) - set(colunas))
     with destino_csv.open("a", encoding="utf-8", newline="") as fh:

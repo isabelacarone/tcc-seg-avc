@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -120,7 +121,8 @@ def test_arvore_suja_apenas_avisa_por_padrao(config_em, repositorio_git, capsys)
 
     assert execucao.arvore_suja is True
     assert execucao.diretorio.is_dir()  # concluiu
-    assert "SUJA" in capsys.readouterr().out
+    # WR-06: o aviso vai para stderr para nao se perder no log de treino.
+    assert "SUJA" in capsys.readouterr().err
     assert "aviso" in (execucao.diretorio / "proveniencia_git.json").read_text(
         encoding="utf-8"
     )
@@ -240,3 +242,22 @@ def test_proveniencia_registra_semente_efetiva(config_em, repositorio_git):
     )
     assert git["torch_initial_seed"] == SEMENTE_PROTOCOLO
     assert git["semente_aplicada"] == SEMENTE_PROTOCOLO
+
+
+def test_csv_de_metricas_vazio_e_erro_explicativo(config_em, repositorio_git):
+    """WR-05: CSV de 0 byte levantava `StopIteration` nua."""
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    execucao.metricas_csv.write_bytes(b"")
+
+    with pytest.raises(RuntimeError, match=r"sem cabeçalho"):
+        registrar_metricas_da_epoca(execucao, {"epoca": 1})
+
+
+def test_proveniencia_registra_o_instante_da_execucao(config_em, repositorio_git):
+    """WR-07: o "quando" nao pode viver apenas no nome do diretorio."""
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    git = json.loads(
+        (execucao.diretorio / "proveniencia_git.json").read_text(encoding="utf-8")
+    )
+    instante = datetime.fromisoformat(git["inicio_execucao"])
+    assert instante.tzinfo is not None
