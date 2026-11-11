@@ -12,12 +12,16 @@
 
 ## Runtime
 
-**Environment:**
-- Python 3.14 instalado globalmente no Windows (sem venv no projeto)
-- Windows 11, OneDrive sincroniza a pasta do projeto
+**Environment** (atualizado em 2026-11-11, após a Phase 1):
+- **Python 3.12.15**, fixado por `.python-version` e gerenciado pelo uv (o 3.14.7 global do Windows não é mais usado pelo projeto)
+- Ambiente virtual em `C:\tcc-venv\venv-tcc` (~3,4 GB), deliberadamente fora do repositório
+- Windows 11. O projeto vive em `C:\tcc` — **fora de pasta sincronizada**; saídas e checkpoints em `C:\tcc-runs`
+- `torch 2.14.1+cu130` / `torchvision 0.29.1+cu130`, com CUDA funcional na RTX 2060 (sm_75)
 
 **Package Manager:**
-- pip (global). **Não há** `requirements.txt`, `pyproject.toml` ou lockfile — dependências não estão pinadas.
+- **uv** em modo projeto: `pyproject.toml` + `uv.lock` (lock com hashes). `requirements.txt` é derivado do lock via `uv export --no-header --frozen`, não editado à mão.
+- Todo comando `uv` roda como `source 01-ambiente/guarda_ambiente.sh && uv ...` na mesma invocação de shell — ver `01-ambiente/AMBIENTE.md`.
+- `nnunetv2` declarado como grupo opcional `nnunet` (PEP 735), instalado só na Phase 4.
 
 ## Frameworks
 

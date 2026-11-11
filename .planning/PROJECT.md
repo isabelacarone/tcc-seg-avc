@@ -43,7 +43,9 @@ Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) 
 - Codebase mapeado em `.planning/codebase/` (ARCHITECTURE, STACK, CONCERNS etc.).
 - Base em `02-dados/dataset/` (gitignored): grupos Normal/Ischemia/Bleeding/External_Test com DICOM/PNG e OVERLAY quando há lesão; MASKS só no External_Test.
 - Riscos metodológicos já levantados (CONCERNS.md): 20 grupos de duplicatas exatas (40 imagens); ~3/200 overlays com assinatura de cor atípica; imagens ≠ 512×512 (13 valores distintos de Rows) exigem resize consistente em imagem E máscara; qualquer uso do teste em escolha de limiar/hiperparâmetro invalida o protocolo.
-- Projeto em pasta OneDrive — checkpoints de treino devem ir para pasta ignorada pelo sync.
+- Projeto movido para `C:\tcc` em 2026-11-11, fora de qualquer pasta sincronizada (antes vivia em `OneDrive\Desktop\tcc`). Consequência a não esquecer: o backup off-machine passa a ser **exclusivamente** o remoto git (`github.com/isabelacarone/tcc-seg-avc`), onde os `.docx` do artigo também estão versionados — commitar e enviar com regularidade é a única proteção contra perda de máquina.
+- Raízes externas ao repositório, por tamanho: `C:\tcc-venv` (ambiente uv, ~3,4 GB) e `C:\tcc-runs` (saídas e checkpoints). A guarda `01-ambiente/guarda_ambiente.sh` continua válida e segue recusando raiz de saída dentro de pasta sincronizada.
+- Hardware de treino verificado: **RTX 2060, 6 GB de VRAM** (driver 610.88, Turing sm_75) — restrição dura para as Phases 3 e 4.
 
 ## Constraints
 

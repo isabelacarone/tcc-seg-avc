@@ -3,18 +3,35 @@
 Este documento é o registro do ambiente declarado que o CLAIM 2024 exige: qualquer número
 que chegue ao artigo de resultados precisa ser rastreável até o ambiente descrito aqui.
 
-## Por que existem duas raízes fora do OneDrive
+## Onde o projeto vive
 
-O repositório vive dentro da pasta sincronizada do OneDrive
-(`C:\Users\<usuária>\OneDrive\Desktop\tcc`). Duas consequências práticas:
+**Desde 2026-11-11 o repositório está em `C:\tcc`, fora de qualquer pasta sincronizada.**
+Antes vivia em `C:\Users\<usuária>\OneDrive\Desktop\tcc`, e foi essa condição que motivou
+o desenho descrito abaixo.
 
-1. **O OneDrive não lê `.gitignore`.** Um diretório ignorado pelo git continua sendo
-   sincronizado. O ambiente virtual do projeto passa de 5 GB — a wheel do `torch` com
-   build CUDA `cu130` tem 1,99 GB sozinha — e o sync tentaria subir tudo.
-2. **Checkpoints e saídas de treino são escrita intensa e repetida.** Sincronizar um
-   `.pth` reescrito a cada época trava a máquina sem nenhum ganho.
+Duas consequências de ter saído do OneDrive:
 
-Por isso duas raízes distintas, ambas **fora** da árvore sincronizada (D-12):
+- **O risco que originou este documento desapareceu.** Sync concorrendo com escrita de
+  checkpoints não é mais possível.
+- **O backup off-machine agora é só o git.** O remoto é
+  `github.com/isabelacarone/tcc-seg-avc`, e os `.docx` do artigo estão versionados nele.
+  Commits não enviados são trabalho sem cópia fora da máquina. A base de 1,5 GB não está
+  no git, mas é redownloadável do Kaggle e verificável pelo manifesto de integridade.
+
+## Por que as duas raízes externas continuam existindo
+
+As raízes `C:\tcc-venv` e `C:\tcc-runs` **seguem fora do repositório**, agora por motivos
+de versionamento e tamanho, não de sincronização:
+
+1. **O ambiente virtual não pertence ao repositório.** Passa de 3,4 GB — a wheel do `torch`
+   com build CUDA `cu130` tem 1,99 GB sozinha — e é reconstruível com `uv sync --frozen`.
+2. **Checkpoints e saídas de treino são escrita intensa e repetida**, e não são artefato
+   versionável: o que o artigo cita é a configuração e o registro da execução, não o `.pth`.
+
+A guarda abaixo permanece válida e continua recusando raiz dentro de pasta sincronizada —
+é cinto de segurança para o caso de alguém apontar a saída para um caminho do OneDrive.
+
+As duas raízes (D-12):
 
 | Variável de ambiente (escopo `User`) | Valor | Papel |
 |---|---|---|
@@ -28,8 +45,10 @@ Por isso duas raízes distintas, ambas **fora** da árvore sincronizada (D-12):
 
 O escopo `User` de uma variável de ambiente do Windows **nunca** é herdado por um processo
 já em execução, e "reabra o shell" não é um passo executável por um agente. Sem a guarda,
-o primeiro `uv sync` criaria um `.venv` de ~5 GB dentro do OneDrive — e qualquer
-verificação posterior só descobriria o problema com o dano feito.
+o primeiro `uv sync` criaria um `.venv` de mais de 3 GB dentro do repositório — hoje isso
+custaria versionamento sujo e espaço desperdiçado; quando o projeto estava no OneDrive,
+custaria o sync de 5 GB. Em qualquer dos casos, a verificação posterior só descobriria o
+problema com o dano feito, e é por isso que a guarda falha **antes** de agir.
 
 Regra operacional, sem exceção: **todo** comando `uv` roda na forma abaixo, dentro da
 **mesma** invocação de shell.

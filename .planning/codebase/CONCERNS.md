@@ -25,19 +25,16 @@
 
 ## Tech Debt
 
-**Dependências não pinadas:**
-- Issue: sem `requirements.txt`/venv; torch (CPU) instalado globalmente em 2026-11-10
-- Impact: reprodutibilidade fraca — CLAIM 2024 pede versões declaradas
-- Fix approach: criar `requirements.txt` com versões exatas (pydicom, numpy, Pillow, torch) quando o pipeline estabilizar
+**~~Dependências não pinadas~~ — RESOLVIDO na Phase 1 (2026-11-11):**
+- `pyproject.toml` + `uv.lock` fixam Python 3.12 e versões exatas; `requirements.txt` exportado do lock para satisfazer REPRO-01 literalmente. Ambiente em `C:\tcc-venv`.
 
-**Dataset fora do versionamento:**
-- Issue: `02-dados/dataset/` gitignored (correto pelo tamanho), sem manifesto de hashes commitado
-- Current mitigation: `comparar_kaggle.py` confirmou paridade byte a byte com a v3 do Kaggle em 2026-11-06
-- Fix approach: commitar o JSON de tamanhos/hashes gerado pelo script como manifesto de integridade
+**~~Dataset fora do versionamento~~ — RESOLVIDO na Phase 1 (2026-11-11):**
+- `02-dados/manifesto_integridade.csv` commitado: caminho relativo, tamanho e SHA-256 dos 16.324 arquivos. `verificar_integridade.py` confere a base sob demanda em ~9 s e distingue faltando / sobrando / divergente.
+- Já provou seu valor: validou a cópia integral da base na mudança para `C:\tcc` (zero divergências).
 
-**Projeto em pasta OneDrive:**
-- Risk: sincronização pode conflitar com escrita intensa de checkpoints durante treino
-- Recommendation: gravar checkpoints em pasta já ignorada e, se houver treino longo, considerar excluir a subpasta da sincronização
+**~~Projeto em pasta OneDrive~~ — RESOLVIDO em 2026-11-11:**
+- O projeto foi movido para `C:\tcc`, fora de qualquer pasta sincronizada. O risco de conflito entre sync e escrita de checkpoints deixou de existir.
+- **Novo risco em troca:** sem o OneDrive, o único backup off-machine é o remoto git (`github.com/isabelacarone/tcc-seg-avc`). Os `.docx` do artigo estão versionados, então a escrita está coberta — desde que os commits sejam enviados. A base de 1,5 GB não está no git, mas é redownloadável do Kaggle e verificável pelo manifesto.
 
 ## Known Bugs
 
