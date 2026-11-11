@@ -46,6 +46,7 @@ Exemplo de uso
 
 from __future__ import annotations
 
+import copy
 import os
 from dataclasses import asdict, dataclass, fields, is_dataclass
 from pathlib import Path
@@ -54,7 +55,7 @@ from typing import Any, Sequence, Union, get_args, get_origin, get_type_hints
 
 import yaml
 
-from treinamento.sementes import SEMENTE_PROTOCOLO
+from treinamento.sementes import LIMITE_SEMENTE, SEMENTE_PROTOCOLO
 
 # Nome canônico da variável de ambiente que carrega a raiz de saída (D-12).
 # Fixado em 01-ambiente/AMBIENTE.md; não criar nome alternativo.
@@ -173,8 +174,12 @@ class ConfiguracaoExperimento:
             raise ValueError(
                 f"nome_experimento deve ser não vazio; recebido {self.nome_experimento!r}"
             )
-        if self.semente < 0:
-            raise ValueError(f"semente deve ser >= 0; recebido {self.semente}")
+        # Mesma faixa de `fixar_sementes`: a configuração não pode aceitar uma
+        # semente que o módulo de sementes recusaria depois (WR-02).
+        if not 0 <= self.semente < LIMITE_SEMENTE:
+            raise ValueError(
+                f"semente deve estar em [0, {LIMITE_SEMENTE}); recebido {self.semente}"
+            )
 
 
 def _tipo_do_campo(classe: type, partes: Sequence[str], expressao: str) -> Any:
@@ -260,7 +265,12 @@ def aplicar_overrides(
     para o tipo declarado no campo da dataclass correspondente, e chave
     inexistente é erro — nunca um parâmetro novo criado em silêncio.
     """
-    efetivo = yaml.safe_load(yaml.safe_dump(dados)) if dados else {}
+    # Cópia profunda por `copy.deepcopy`, não por round-trip de YAML: o
+    # round-trip falha com qualquer objeto não representável e pode devolver
+    # tipo diferente do que entrou (datetime, "on", "1.0e-4"). Num módulo cujo
+    # proposito é "a configuração gravada é idêntica à usada", transformar
+    # valores em silêncio é o risco errado a correr por uma cópia (WR-03).
+    efetivo = copy.deepcopy(dados) if dados else {}
     for expressao in overrides:
         if "=" not in expressao:
             raise ValueError(

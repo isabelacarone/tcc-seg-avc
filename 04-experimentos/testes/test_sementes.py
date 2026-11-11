@@ -15,7 +15,12 @@ import numpy as np
 import pytest
 import torch
 
-from treinamento.sementes import SEMENTE_PROTOCOLO, fixar_sementes, semear_worker
+from treinamento.sementes import (
+    LIMITE_SEMENTE,
+    SEMENTE_PROTOCOLO,
+    fixar_sementes,
+    semear_worker,
+)
 
 RAIZ_EXPERIMENTOS = Path(__file__).resolve().parents[1]
 ATRIBUICAO_SEMENTE = re.compile(r"^SEMENTE_PROTOCOLO\s*=", re.MULTILINE)
@@ -80,3 +85,9 @@ def test_semear_worker_propaga_para_numpy_e_random():
     torch.manual_seed(123)
     semear_worker(0)
     assert (random.random(), float(np.random.rand())) == primeira
+
+
+def test_semente_fora_da_faixa_de_numpy_e_recusada():
+    """WR-02: numpy exige [0, 2**32); a validação antiga só olhava o sinal."""
+    with pytest.raises(ValueError, match=r"\[0, 4294967296\)"):
+        fixar_sementes(LIMITE_SEMENTE)

@@ -55,6 +55,12 @@ import torch
 # definida; `configuracao.py` e `registro.py` a importam daqui.
 SEMENTE_PROTOCOLO = 42
 
+# RESTRIÇÃO DE BIBLIOTECA: `torch.manual_seed` aceita até 2**64-1, mas
+# `np.random.seed` exige [0, 2**32). Validar a faixa menor aqui faz um estudo
+# de sensibilidade com semente fora do intervalo falhar com mensagem citando o
+# valor, e falhar ANTES de `random.seed` deixar o processo parcialmente semeado.
+LIMITE_SEMENTE = 2**32
+
 
 def fixar_sementes(semente: int = SEMENTE_PROTOCOLO) -> torch.Generator:
     """Semeia `random`, `numpy` e `torch` e devolve o gerador do DataLoader.
@@ -65,8 +71,10 @@ def fixar_sementes(semente: int = SEMENTE_PROTOCOLO) -> torch.Generator:
     O `torch.Generator` devolvido **deve** ser passado ao DataLoader junto de
     `semear_worker` — ver a docstring daquela função.
     """
-    if semente < 0:
-        raise ValueError(f"semente deve ser >= 0; recebido {semente}")
+    if not 0 <= semente < LIMITE_SEMENTE:
+        raise ValueError(
+            f"semente deve estar em [0, {LIMITE_SEMENTE}); recebido {semente}"
+        )
 
     random.seed(semente)
     np.random.seed(semente)

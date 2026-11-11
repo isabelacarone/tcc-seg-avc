@@ -140,3 +140,11 @@ def test_raiz_relativa_dentro_do_sync_e_recusada(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match=r"pasta sincronizada"):
         resolver_raiz_saida("saidas")
+
+
+def test_configuracao_recusa_semente_fora_da_faixa():
+    """WR-02: a config não pode aceitar o que `fixar_sementes` recusaria."""
+    dados = carregar_yaml(YAML_REFERENCIA)
+    dados["semente"] = 2**32
+    with pytest.raises(ValueError, match=r"\[0, 4294967296\)"):
+        construir_configuracao(dados)
