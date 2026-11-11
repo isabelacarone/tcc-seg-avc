@@ -12,9 +12,10 @@ garantia, com outro alvo.
 
 Decisões de implementação que o código não revela
 -------------------------------------------------
-- A travessia é cega à taxonomia de pastas (`rglob("*")`): não há lista fixa
-  de grupos nem subpasta `DICOM` embutida, para que o manifesto continue
-  correto se a base mudar de organização.
+- A travessia é cega à taxonomia de pastas: não há lista fixa de grupos nem
+  subpasta `DICOM` embutida, para que o manifesto continue correto se a base
+  mudar de organização. Ela é, porém, explícita quanto ao ambiente — exclui
+  lixo de sistema e não segue junction/symlink (ver `listar_arquivos`).
 - Sem paralelismo. Economizaria ~40 s no pior caso e custaria a ordenação
   determinística, da qual depende o diff do git e o teste de determinismo.
 """
@@ -24,10 +25,15 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import os
 import sys
 from pathlib import Path
 
 COLUNAS_MANIFESTO = ("caminho", "bytes", "sha256")
+
+# Lixo de sistema do Windows/macOS, excluido do manifesto: muda por conta do
+# sistema e do sync, nao da base. O proprio .gitignore do projeto o reconhece.
+ARQUIVOS_DE_SISTEMA = frozenset({"desktop.ini", "thumbs.db", ".ds_store"})
 
 
 def sha256_do_arquivo(caminho: Path) -> str:
@@ -42,10 +48,35 @@ def sha256_do_arquivo(caminho: Path) -> str:
 
 
 def listar_arquivos(raiz: Path) -> list[Path]:
-    """Arquivos da base em ordem determinística de caminho POSIX relativo."""
+    """Arquivos da base em ordem determinística de caminho POSIX relativo.
+
+    Travessia própria em vez de `rglob("*")` por duas restrições do ambiente
+    que o padrão não cobre:
+
+    - **Lixo de sistema** (`desktop.ini`, `Thumbs.db`) muda por conta do
+      Windows e do sync, não da base, e entraria no manifesto produzindo
+      divergências `sobrando`/`divergente` espúrias — ruído que treina o
+      operador a ignorar o verificador antes de uma rodada de resultados.
+    - **Junction e symlink de diretório** são seguidos por `rglob`, o que
+      duplicaria arquivos no manifesto ou recursaria sem fim.
+    """
     if not raiz.is_dir():
         raise ValueError(f"raiz da base não é um diretório: {raiz}")
-    arquivos = [caminho for caminho in raiz.rglob("*") if caminho.is_file()]
+
+    arquivos: list[Path] = []
+    pendentes = [raiz]
+    while pendentes:
+        atual = pendentes.pop()
+        with os.scandir(atual) as entradas:
+            for entrada in entradas:
+                if entrada.is_symlink() or os.path.isjunction(entrada.path):
+                    continue
+                if entrada.is_dir():
+                    pendentes.append(Path(entrada.path))
+                elif entrada.is_file():
+                    if entrada.name.lower() in ARQUIVOS_DE_SISTEMA:
+                        continue
+                    arquivos.append(Path(entrada.path))
     arquivos.sort(key=lambda caminho: caminho.relative_to(raiz).as_posix())
     return arquivos
 

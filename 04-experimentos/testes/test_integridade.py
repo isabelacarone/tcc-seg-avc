@@ -137,3 +137,17 @@ def test_raiz_inexistente_cita_valor(tmp_path):
     ausente = tmp_path / "nao-existe"
     with pytest.raises(ValueError, match=r"nao-existe"):
         gerar_manifesto(ausente, tmp_path / "manifesto.csv")
+
+
+def test_manifesto_ignora_lixo_de_sistema(base_minima, tmp_path_factory):
+    """WR-10: desktop.ini e Thumbs.db mudam pelo sistema, nao pela base."""
+    raiz, esperado = base_minima
+    (raiz / "desktop.ini").write_bytes(b"[.ShellClassInfo]\n")
+    (raiz / "Normal" / "Thumbs.db").write_bytes(b"cache")
+
+    destino = tmp_path_factory.mktemp("saida") / "manifesto.csv"
+    assert gerar_manifesto(raiz, destino) == len(esperado)
+
+    registros = ler_manifesto(destino)
+    assert "desktop.ini" not in registros
+    assert "Normal/Thumbs.db" not in registros
