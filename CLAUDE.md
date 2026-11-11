@@ -22,14 +22,14 @@ Pipeline computacional completo e reprodutível do protocolo experimental do TCC
 ## Technology Stack
 
 ## Languages
-- Python 3.14 — todos os scripts de análise e o módulo de treinamento (`__pycache__/perdas.cpython-314.pyc` confirma a versão)
+- Python 3.12 — todos os scripts de análise e o módulo de treinamento; a versão executável é pinada em `pyproject.toml` (`requires-python = "==3.12.*"`) e em `.python-version`, que são a fonte de verdade
 - Nenhuma. Os demais artefatos do repositório são documentos Word (.docx) do artigo e da proposta.
 ## Runtime
-- Python 3.14 instalado globalmente no Windows (sem venv no projeto)
-- Windows 11, OneDrive sincroniza a pasta do projeto
-- pip (global). **Não há** `requirements.txt`, `pyproject.toml` ou lockfile — dependências não estão pinadas.
+- Python 3.12.15 gerenciado pelo uv (venv em `C:\tcc-venv\venv-tcc`, fora do repositório)
+- Windows 11. O projeto vive em `C:\tcc`, fora de pasta sincronizada; saídas e checkpoints em `C:\tcc-runs`
+- **uv** em modo projeto: `pyproject.toml` + `uv.lock` com hashes; dependências pinadas (CLAIM 2024, item 23).
 ## Frameworks
-- PyTorch (build CPU, instalado em 2026-11-10) — perdas e treinamento em `04-experimentos/treinamento/perdas.py`
+- PyTorch 2.14.1+cu130 (build CUDA, pinado no lock) — perdas e treinamento em `04-experimentos/treinamento/perdas.py`
 - Nenhum framework. Validação por scripts ad-hoc com `assert` (fora do repositório).
 - Nenhum. Scripts executados diretamente com `python script.py <args>`.
 ## Key Dependencies

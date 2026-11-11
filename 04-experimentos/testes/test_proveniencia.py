@@ -7,6 +7,7 @@ real limpo ou sujo não altera o resultado de nenhum teste deste arquivo.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -66,7 +67,10 @@ def test_serializacao_mantem_acentos_legiveis(repositorio_git):
 
 def test_ambiente_execucao_funciona_sem_gpu():
     ambiente = ambiente_execucao()
-    assert ambiente["python"].startswith("3.12")
+    # WR-11: o teste prova que a coleta FUNCIONA e reporta algo plausivel. A
+    # versao pinada e assunto do pyproject.toml/.python-version; acopla-la
+    # aqui transformaria uma atualizacao futura em falha que nao indica defeito.
+    assert re.fullmatch(r"\d+\.\d+\.\d+", ambiente["python"]), ambiente["python"]
     assert isinstance(ambiente["cuda_disponivel"], bool)
     assert isinstance(ambiente["gpus"], list)
 

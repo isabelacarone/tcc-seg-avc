@@ -5,7 +5,7 @@
 ## Languages
 
 **Primary:**
-- Python 3.14 — todos os scripts de análise e o módulo de treinamento (`__pycache__/perdas.cpython-314.pyc` confirma a versão)
+- Python 3.12 — todos os scripts de análise e o módulo de treinamento; a versão executável é pinada em `pyproject.toml` (`requires-python = "==3.12.*"`) e em `.python-version`, que são a fonte de verdade
 
 **Secondary:**
 - Nenhuma. Os demais artefatos do repositório são documentos Word (.docx) do artigo e da proposta.
@@ -26,7 +26,7 @@
 ## Frameworks
 
 **Core:**
-- PyTorch (build CPU, instalado em 2026-11-10) — perdas e treinamento em `04-experimentos/treinamento/perdas.py`
+- PyTorch 2.14.1+cu130 (build CUDA, pinado no lock) — perdas e treinamento em `04-experimentos/treinamento/perdas.py`
 
 **Testing:**
 - Nenhum framework. Validação por scripts ad-hoc com `assert` (fora do repositório).
