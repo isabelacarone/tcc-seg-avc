@@ -32,8 +32,8 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 **Plans**: 2 plans
 
 Plans:
-- [ ] 01-01: Ambiente pinado (requirements.txt + venv) e manifesto de integridade da base
-- [ ] 01-02: Infra de experimentos — sementes, registro de configuração, diretórios de saída/checkpoints
+- [ ] 01-01-PLAN.md — Ambiente pinado com uv (pyproject/uv.lock/requirements.txt), raízes fora do OneDrive, pytest e manifesto de integridade da base
+- [ ] 01-02-PLAN.md — Infra de experimentos: sementes, configuração YAML, proveniência por execução e registro de métricas
 
 ### Phase 2: Pré-processamento e Splits Congelados
 **Goal**: A base está deduplicada, convertida para HU com as janelas do protocolo, com máscaras de treino derivadas e splits 70/15/15 (semente 42) materializados em CSVs versionados — o teste fica congelado daqui em diante
