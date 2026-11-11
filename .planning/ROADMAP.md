@@ -32,7 +32,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 **Plans**: 2 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Ambiente pinado com uv (pyproject/uv.lock/requirements.txt), raízes fora do OneDrive, pytest e manifesto de integridade da base
+- [x] 01-01-PLAN.md — Ambiente pinado com uv (pyproject/uv.lock/requirements.txt), raízes fora do OneDrive, pytest e manifesto de integridade da base
 - [ ] 01-02-PLAN.md — Infra de experimentos: sementes, configuração YAML, proveniência por execução e registro de métricas
 
 ### Phase 2: Pré-processamento e Splits Congelados
@@ -133,7 +133,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Fundação e Reprodutibilidade | 0/2 | Not started | - |
+| 1. Fundação e Reprodutibilidade | 1/2 | In Progress|  |
 | 2. Pré-processamento e Splits Congelados | 0/3 | Not started | - |
 | 3. Trilha B — U-Net de Referência | 0/3 | Not started | - |
 | 4. Trilha B — nnU-Net 2D | 0/2 | Not started | - |

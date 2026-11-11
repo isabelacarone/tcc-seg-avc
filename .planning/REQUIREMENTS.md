@@ -43,8 +43,8 @@
 
 ### Reprodutibilidade (REPRO)
 
-- [ ] **REPRO-01**: Dependências pinadas em requirements.txt com versões exatas e ambiente virtual documentado
-- [ ] **REPRO-02**: Manifesto de integridade da base (tamanhos/hashes) commitado no repositório
+- [x] **REPRO-01**: Dependências pinadas em requirements.txt com versões exatas e ambiente virtual documentado
+- [x] **REPRO-02**: Manifesto de integridade da base (tamanhos/hashes) commitado no repositório
 - [ ] **REPRO-03**: Sementes fixas e configuração de cada experimento registradas (aderência ao checklist CLAIM 2024)
 
 ## v2 Requirements
@@ -67,8 +67,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REPRO-01 | Phase 1 | Pending |
-| REPRO-02 | Phase 1 | Pending |
+| REPRO-01 | Phase 1 | Complete |
+| REPRO-02 | Phase 1 | Complete |
 | REPRO-03 | Phase 1 | Pending |
 | PREP-01 | Phase 2 | Pending |
 | PREP-02 | Phase 2 | Pending |
