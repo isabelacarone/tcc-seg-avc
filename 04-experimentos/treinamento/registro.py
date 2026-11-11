@@ -137,7 +137,20 @@ def criar_execucao(
     diretorio = resolver_diretorio_execucao(
         raiz, f"{config.nome_experimento}-{carimbo}"
     )
-    diretorio.mkdir(parents=True, exist_ok=True)
+    # Criação EXCLUSIVA: com exist_ok=True, duas execuções do mesmo
+    # experimento iniciadas no mesmo segundo (o carimbo tem resolução de 1 s)
+    # compartilhariam o diretório, e a segunda truncaria metricas.csv e
+    # sobrescreveria os artefatos (a), (b) e (c) da primeira em silêncio.
+    # Falhar é mais fiel ao estilo do módulo que inventar um sufixo.
+    diretorio.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        diretorio.mkdir()
+    except FileExistsError as erro:
+        raise RuntimeError(
+            f"diretório de execução já existe; recebido {diretorio}. "
+            "Duas execuções no mesmo segundo sobrescreveriam os artefatos da "
+            "D-13; aguarde um segundo ou use outro nome_experimento."
+        ) from erro
 
     git = proveniencia_git(repositorio)
     if git["arvore_suja"]:

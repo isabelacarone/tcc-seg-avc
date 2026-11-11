@@ -20,6 +20,7 @@ from treinamento.configuracao import (
     construir_configuracao,
 )
 from treinamento.execucao import RAIZ_REPOSITORIO, construir_parser, principal
+from treinamento import registro
 from treinamento.registro import (
     ARTEFATOS_D13,
     criar_execucao,
@@ -193,3 +194,23 @@ def test_cli_coleta_proveniencia_do_repositorio_do_projeto(tmp_path, monkeypatch
         (diretorios[0] / "proveniencia_git.json").read_text(encoding="utf-8")
     )
     assert Path(git["raiz_arvore"]).resolve() == RAIZ_REPOSITORIO.resolve()
+
+
+def test_colisao_de_carimbo_falha_em_vez_de_sobrescrever(
+    config_em, repositorio_git, monkeypatch
+):
+    """CR-03: o carimbo tem resolução de 1 s; a colisão não pode ser silenciosa.
+
+    O formato é fixado em algo constante para forçar, de modo determinístico, o
+    mesmo diretório nas duas chamadas — o que antes truncava `metricas.csv`.
+    """
+    monkeypatch.setattr(registro, "FORMATO_CARIMBO", "carimbo-fixo")
+
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    registrar_metricas_da_epoca(execucao, {"epoca": 1, "dice_validacao": 0.71})
+
+    with pytest.raises(RuntimeError, match=r"já existe"):
+        criar_execucao(config_em(), repositorio=repositorio_git)
+
+    # As métricas da primeira execução seguem lá.
+    assert [linha["epoca"] for linha in ler_metricas(execucao)] == ["1"]
