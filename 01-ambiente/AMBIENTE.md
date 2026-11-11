@@ -13,10 +13,31 @@ Duas consequências de ter saído do OneDrive:
 
 - **O risco que originou este documento desapareceu.** Sync concorrendo com escrita de
   checkpoints não é mais possível.
-- **O backup off-machine agora é só o git.** O remoto é
-  `github.com/isabelacarone/tcc-seg-avc`, e os `.docx` do artigo estão versionados nele.
-  Commits não enviados são trabalho sem cópia fora da máquina. A base de 1,5 GB não está
-  no git, mas é redownloadável do Kaggle e verificável pelo manifesto de integridade.
+- **O backup deixou de ser automático e passou a ser deliberado.** Ver a seção
+  "Backup: três pernas" abaixo.
+
+### A prova de que as raízes de escrita não são sincronizadas
+
+A guarda `guarda_ambiente.sh` recusa caminho que contenha a substring `OneDrive`, o que é
+**heurística**: pega a configuração padrão do Windows, não uma pasta sincronizada com outro
+nome. A confirmação de fato vem do registro, e foi feita em 2026-11-11:
+
+```powershell
+# A unica raiz de sincronizacao desta maquina.
+Get-ChildItem "HKCU:\Software\Microsoft\OneDrive\Accounts" |
+  ForEach-Object { (Get-ItemProperty $_.PSPath).UserFolder }
+# -> C:\Users\<usuaria>\OneDrive        (conta Personal)
+# -> (vazio)                            (conta Business1, nao configurada)
+```
+
+Só existe uma raiz, `C:\Users\<usuária>\OneDrive`. `C:\tcc`, `C:\tcc-venv` e `C:\tcc-runs`
+estão fora dela, portanto o OneDrive não tem por onde alcançá-los. Isso satisfaz o
+checkpoint humano da Task 5 do plano 01-01 com evidência, não com inspeção visual.
+
+**Reavaliar se:** a conta `Business1` passar a ter `UserFolder` preenchido, ou se alguma
+pasta nova for adicionada ao sync. A Área de Trabalho e Documentos **são** redirecionados
+para dentro do OneDrive, então salvar qualquer artefato do TCC no Desktop o devolve ao
+sync — os caminhos canônicos acima são os únicos lugares seguros.
 
 ## Por que as duas raízes externas continuam existindo
 
@@ -40,6 +61,51 @@ As duas raízes (D-12):
 
 `TCC_RAIZ_SAIDA` é o **nome canônico** consumido pelo módulo de configuração do plano
 01-02. Não criar um nome alternativo.
+
+## Backup: três pernas
+
+Sair do OneDrive eliminou o risco de sync concorrendo com escrita de checkpoints e, em
+troca, tirou o backup automático. O desenho deliberado que substituiu isso:
+
+| Perna | O que cobre | Como se atualiza |
+|---|---|---|
+| `C:\tcc` | trabalho corrente | é a cópia de trabalho |
+| GitHub privado `isabelacarone/tcc-seg-avc` | código, `.planning/`, `.docx` do artigo, manifesto | `git push` — **manual** |
+| SSD externo (`<unidade>:\backup-tcc`) | tudo, inclusive a base de 1,5 GB | `01-ambiente/backup-ssd.ps1` |
+
+```powershell
+# Backup completo e verificado. Incremental: rodadas seguintes copiam só o que mudou.
+powershell -File 01-ambiente/backup-ssd.ps1 -Destino E:   # ajuste a letra da unidade
+```
+
+O script faz três coisas, e a terceira é a que distingue backup de cópia:
+
+1. Espelha a árvore com `robocopy /MIR`, incluindo o `.git` e a base gitignored, excluindo
+   só caches reconstrutíveis (`__pycache__`, `.pytest_cache`).
+2. Mantém um `git clone --mirror` separado — se o `.git` da cópia corromper, o histórico
+   ainda sai do mirror.
+3. Roda `verificar_integridade.py` **contra a base já copiada no SSD**, comparando com o
+   manifesto SHA-256. Um backup que não confere byte a byte não é backup. Em 2026-11-11:
+   0 faltando, 0 sobrando, 0 divergente, em 2,4 min.
+
+Duas guardas do script, para quem for mexer nele: recusa destino no mesmo disco da origem
+ou dentro do OneDrive, e recusa espelhar sobre pasta que tenha conteúdo sem o marcador
+`.backup-tcc.json` — `/MIR` apaga no destino o que não existe na origem, e isso não pode
+atingir arquivos alheios no SSD. O marcador é escrito **antes** da cópia, de propósito:
+escrito no fim, uma execução interrompida se trancaria para fora da própria pasta.
+
+### O que nenhuma das três pernas cobre
+
+As três cópias ficam no mesmo local físico. Isso protege contra falha de disco e erro de
+operação, que são os riscos prováveis, mas **não** contra incêndio, roubo ou enchente. O
+GitHub é a única perna fora de casa e não tem a base.
+
+A consequência prática é a hierarquia do que é insubstituível: os `.docx` do artigo e o
+código **estão** no GitHub e sobrevivem à perda da casa, desde que os commits sejam
+enviados — commit não enviado é trabalho sem cópia fora da máquina. A base de 1,5 GB não
+está em nenhuma perna remota, mas é redownloadável do Kaggle, e o manifesto versionado
+prova que o que for rebaixado é a mesma base, bit a bit. Nenhum resultado do artigo
+depende de um arquivo que só exista aqui.
 
 ## A guarda `guarda_ambiente.sh` é obrigatória
 
