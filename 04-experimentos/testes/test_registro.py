@@ -57,11 +57,29 @@ def test_execucao_grava_quatro_artefatos(config_em, repositorio_git):
         encoding="utf-8"
     )
     assert "batch_size: 4" in efetiva
-    assert "semente_aplicada: 42" in efetiva
     assert "split_teste" not in efetiva
+    # A semente vive no artefato (b): o (a) é configuração pura (CR-02).
+    assert "semente_aplicada" not in efetiva
 
     git = (execucao.diretorio / "proveniencia_git.json").read_text(encoding="utf-8")
     assert '"commit"' in git and '"arvore_suja"' in git
+    assert '"semente_aplicada": 42' in git
+
+
+def test_configuracao_efetiva_e_recarregavel(config_em, repositorio_git):
+    """CR-02: o YAML citado pelo artigo tem de re-executar o experimento.
+
+    Falhava porque `criar_execucao` acrescentava `semente_aplicada` e
+    `semente_padrao_do_protocolo` ao dicionário, e o loader recusa chaves
+    desconhecidas — reproduzir exigia editar o artefato à mão.
+    """
+    config = config_em()
+    execucao = criar_execucao(config, repositorio=repositorio_git)
+
+    recarregada = carregar_configuracao(
+        execucao.diretorio / "configuracao_efetiva.yaml"
+    )
+    assert recarregada == config
 
     ambiente = (execucao.diretorio / "ambiente.json").read_text(encoding="utf-8")
     assert '"torch"' in ambiente and '"python"' in ambiente

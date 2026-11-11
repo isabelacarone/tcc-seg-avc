@@ -6,8 +6,8 @@ construção) e grava os **quatro artefatos da D-13**:
 
 | Artefato | Arquivo | CLAIM 2024 |
 |---|---|---|
-| (a) configuração efetiva após overrides + semente usada | `configuracao_efetiva.yaml` | item 25 |
-| (b) commit git e estado da árvore de trabalho | `proveniencia_git.json` | item 42 |
+| (a) configuração efetiva após overrides (pura e recarregável) | `configuracao_efetiva.yaml` | item 25 |
+| (b) commit git, estado da árvore e semente efetivamente aplicada | `proveniencia_git.json` | item 42 |
 | (c) versões de pacotes e ambiente (Python, torch, CUDA, GPU) | `ambiente.json` | item 23 |
 | (d) métricas por época | `metricas.csv` + `metricas.jsonl` | item 25 |
 
@@ -155,10 +155,16 @@ def criar_execucao(
         git["aviso"] = aviso
         print(aviso)
 
-    # (a) configuração efetiva + semente usada.
+    # Metadados de semente ficam FORA do schema citável (ver (a) abaixo).
+    git["semente_aplicada"] = config.semente
+    git["semente_padrao_do_protocolo"] = SEMENTE_PROTOCOLO
+
+    # (a) configuração efetiva, PURA e recarregável por carregar_configuracao.
+    # Nada é acrescentado aqui: `_construir` recusa chaves desconhecidas, e
+    # metadados misturados ao schema tornariam o YAML citável do artigo
+    # impossível de re-executar sem edição manual (D-13). A semente efetiva
+    # vive no artefato (b), junto da prova de que foi aplicada.
     efetiva = configuracao_como_dicionario(config)
-    efetiva["semente_aplicada"] = config.semente
-    efetiva["semente_padrao_do_protocolo"] = SEMENTE_PROTOCOLO
     _gravar_texto(
         diretorio / ARQUIVO_CONFIGURACAO_EFETIVA,
         yaml.safe_dump(efetiva, allow_unicode=True, sort_keys=False),
