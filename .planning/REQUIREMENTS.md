@@ -43,7 +43,7 @@
 
 ### Reprodutibilidade (REPRO)
 
-- [x] **REPRO-01**: Dependências pinadas em requirements.txt com versões exatas e ambiente virtual documentado
+- [x] **REPRO-01**: Dependências pinadas com versões exatas e ambiente virtual documentado. O contrato efetivo é `pyproject.toml` + `uv.lock` (reproduzido por `uv sync --frozen`); o `requirements.txt` existe como exportação do lock, para leitores sem `uv`
 - [x] **REPRO-02**: Manifesto de integridade da base (tamanhos/hashes) commitado no repositório
 - [x] **REPRO-03**: Sementes fixas e configuração de cada experimento registradas (aderência ao checklist CLAIM 2024)
 
