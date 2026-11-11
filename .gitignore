@@ -25,6 +25,19 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 
+# uv - o ambiente virtual vive FORA do projeto (UV_PROJECT_ENVIRONMENT)
+# porque o OneDrive sincronizaria os ~5 GB da venv; ver 01-ambiente/AMBIENTE.md.
+# As regras abaixo sao cinto de seguranca caso alguem rode uv sem a guarda.
+.venv*/
+uv-cache/
+
+# Saidas de experimento - a raiz canonica e TCC_RAIZ_SAIDA (fora do OneDrive);
+# estas regras cobrem o caso de alguem apontar a raiz para dentro do repositorio.
+saidas/
+runs/
+04-experimentos/**/saidas/
+04-experimentos/**/runs/
+
 # Sistema
 Thumbs.db
 desktop.ini

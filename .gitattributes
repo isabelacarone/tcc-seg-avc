@@ -1,0 +1,8 @@
+# Scripts de shell precisam de fim de linha LF mesmo no Windows: com CRLF o
+# bash falha ao interpretar o proprio script, e 01-ambiente/guarda_ambiente.sh
+# e pre-condicao de todo comando uv desta fase.
+*.sh text eol=lf
+
+# O manifesto de integridade (REPRO-02) e comparado byte a byte por diff para
+# provar determinismo; conversao de fim de linha quebraria essa comparacao.
+*.csv text eol=lf
