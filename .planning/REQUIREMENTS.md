@@ -45,7 +45,7 @@
 
 - [x] **REPRO-01**: Dependências pinadas em requirements.txt com versões exatas e ambiente virtual documentado
 - [x] **REPRO-02**: Manifesto de integridade da base (tamanhos/hashes) commitado no repositório
-- [ ] **REPRO-03**: Sementes fixas e configuração de cada experimento registradas (aderência ao checklist CLAIM 2024)
+- [x] **REPRO-03**: Sementes fixas e configuração de cada experimento registradas (aderência ao checklist CLAIM 2024)
 
 ## v2 Requirements
 
@@ -69,7 +69,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | REPRO-01 | Phase 1 | Complete |
 | REPRO-02 | Phase 1 | Complete |
-| REPRO-03 | Phase 1 | Pending |
+| REPRO-03 | Phase 1 | Complete |
 | PREP-01 | Phase 2 | Pending |
 | PREP-02 | Phase 2 | Pending |
 | PREP-03 | Phase 2 | Pending |

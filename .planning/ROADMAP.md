@@ -10,7 +10,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
-- [ ] **Phase 1: Fundação e Reprodutibilidade** - Ambiente pinado, manifesto de integridade e infra de experimentos (seeds, configs, checkpoints fora do sync)
+- [x] **Phase 1: Fundação e Reprodutibilidade** - Ambiente pinado, manifesto de integridade e infra de experimentos (seeds, configs, checkpoints fora do sync) (completed 2026-11-11)
 - [ ] **Phase 2: Pré-processamento e Splits Congelados** - DICOM→HU, janelas, dedup por hash, máscaras derivadas e CSVs de split versionados com teste congelado
 - [ ] **Phase 3: Trilha B — U-Net de Referência** - Dataset/dataloader, treino com PerdaCombinada e inferência determinística
 - [ ] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência
@@ -33,7 +33,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 
 Plans:
 - [x] 01-01-PLAN.md — Ambiente pinado com uv (pyproject/uv.lock/requirements.txt), raízes fora do OneDrive, pytest e manifesto de integridade da base
-- [ ] 01-02-PLAN.md — Infra de experimentos: sementes, configuração YAML, proveniência por execução e registro de métricas
+- [x] 01-02-PLAN.md — Infra de experimentos: sementes, configuração YAML, proveniência por execução e registro de métricas
 
 ### Phase 2: Pré-processamento e Splits Congelados
 **Goal**: A base está deduplicada, convertida para HU com as janelas do protocolo, com máscaras de treino derivadas e splits 70/15/15 (semente 42) materializados em CSVs versionados — o teste fica congelado daqui em diante
@@ -133,7 +133,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Fundação e Reprodutibilidade | 1/2 | In Progress|  |
+| 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
 | 2. Pré-processamento e Splits Congelados | 0/3 | Not started | - |
 | 3. Trilha B — U-Net de Referência | 0/3 | Not started | - |
 | 4. Trilha B — nnU-Net 2D | 0/2 | Not started | - |
