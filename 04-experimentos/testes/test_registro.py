@@ -1,0 +1,148 @@
+"""Testes de `treinamento.registro` e da CLI de `treinamento.execucao`
+(D-13, D-14, D-17; REPRO-03).
+
+Nenhum teste treina modelo nem exige GPU. `tmp_path` é a raiz de saída, e o
+estado da árvore git vem sempre da fixture `repositorio_git` pelo parâmetro
+`repositorio` — jamais do repositório real.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+from treinamento.configuracao import (
+    carregar_configuracao,
+    carregar_yaml,
+    construir_configuracao,
+)
+from treinamento.execucao import construir_parser
+from treinamento.registro import (
+    ARTEFATOS_D13,
+    criar_execucao,
+    ler_metricas,
+    registrar_metricas_da_epoca,
+)
+
+YAML_REFERENCIA = (
+    Path(__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
+)
+
+
+@pytest.fixture
+def config_em(tmp_path):
+    """Fabrica uma configuração de referência apontando para `tmp_path`."""
+
+    def construir(nome_experimento: str = "unet-base"):
+        dados = carregar_yaml(YAML_REFERENCIA)
+        dados["saida"]["raiz"] = str(tmp_path)
+        dados["nome_experimento"] = nome_experimento
+        return construir_configuracao(dados)
+
+    return construir
+
+
+def test_execucao_grava_quatro_artefatos(config_em, repositorio_git):
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+
+    for nome in ARTEFATOS_D13:
+        artefato = execucao.diretorio / nome
+        assert artefato.is_file(), nome
+        assert artefato.read_text(encoding="utf-8").strip(), f"{nome} está vazio"
+
+    efetiva = (execucao.diretorio / "configuracao_efetiva.yaml").read_text(
+        encoding="utf-8"
+    )
+    assert "batch_size: 4" in efetiva
+    assert "semente_aplicada: 42" in efetiva
+    assert "split_teste" not in efetiva
+
+    git = (execucao.diretorio / "proveniencia_git.json").read_text(encoding="utf-8")
+    assert '"commit"' in git and '"arvore_suja"' in git
+
+    ambiente = (execucao.diretorio / "ambiente.json").read_text(encoding="utf-8")
+    assert '"torch"' in ambiente and '"python"' in ambiente
+
+
+def test_metricas_csv_ida_e_volta(config_em, repositorio_git):
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    registrar_metricas_da_epoca(
+        execucao,
+        {"epoca": 1, "perda_treino": 0.51, "perda_validacao": 0.62, "dice_validacao": 0.71},
+    )
+    registrar_metricas_da_epoca(
+        execucao,
+        {"epoca": 2, "perda_treino": 0.33, "perda_validacao": 0.41, "dice_validacao": 0.78},
+    )
+
+    linhas = ler_metricas(execucao)
+    assert [linha["epoca"] for linha in linhas] == ["1", "2"]
+    assert [linha["dice_validacao"] for linha in linhas] == ["0.71", "0.78"]
+
+    # Nenhum \r: sem newline="" + lineterminator="\n" o Windows grava \r\r\n.
+    assert b"\r" not in execucao.metricas_csv.read_bytes()
+    assert execucao.metricas_jsonl.read_text(encoding="utf-8").count("\n") == 2
+
+
+def test_arvore_suja_apenas_avisa_por_padrao(config_em, repositorio_git, capsys):
+    (repositorio_git / "pendente.py").write_text("# nao commitado\n", encoding="utf-8")
+
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+
+    assert execucao.arvore_suja is True
+    assert execucao.diretorio.is_dir()  # concluiu
+    assert "SUJA" in capsys.readouterr().out
+    assert "aviso" in (execucao.diretorio / "proveniencia_git.json").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_exigir_arvore_limpa_falha_com_arvore_suja(config_em, repositorio_git):
+    (repositorio_git / "pendente.py").write_text("# nao commitado\n", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match=r"pendente\.py"):
+        criar_execucao(
+            config_em(), exigir_arvore_limpa=True, repositorio=repositorio_git
+        )
+
+
+def test_cli_expoe_exigir_arvore_limpa():
+    parser = construir_parser()
+
+    sem_flag = parser.parse_args(["--config", str(YAML_REFERENCIA)])
+    assert sem_flag.exigir_arvore_limpa is False
+    assert sem_flag.overrides == []
+
+    com_flag = parser.parse_args(
+        [
+            "--config",
+            str(YAML_REFERENCIA),
+            "--set",
+            "treino.batch_size=2",
+            "--exigir-arvore-limpa",
+        ]
+    )
+    assert com_flag.exigir_arvore_limpa is True
+    assert com_flag.overrides == ["treino.batch_size=2"]
+
+
+def test_diretorio_de_execucao_fica_dentro_da_raiz(config_em, repositorio_git, tmp_path):
+    with pytest.raises(ValueError, match=r"escaparia da raiz"):
+        criar_execucao(
+            config_em(nome_experimento="../fuga"), repositorio=repositorio_git
+        )
+    assert not (tmp_path.parent / "fuga").exists()
+
+
+def test_registro_nao_importa_servico_remoto():
+    """D-14: nenhum metadado de experimento sai para a nuvem."""
+    import treinamento.registro  # noqa: F401
+
+    assert "torch.utils.tensorboard" not in sys.modules
+    assert "wandb" not in sys.modules
+
+
+def test_configuracao_de_referencia_segue_carregavel():
+    assert carregar_configuracao(YAML_REFERENCIA).nome_experimento == "unet-base"

@@ -159,3 +159,80 @@ source 01-ambiente/guarda_ambiente.sh && uv run python \
     04-experimentos/integridade/verificar_integridade.py \
     02-dados/dataset 02-dados/manifesto_integridade.csv
 ```
+
+## O diretório de uma execução (REPRO-03)
+
+Cada execução de experimento cria um diretório próprio dentro da raiz de saída
+(`TCC_RAIZ_SAIDA`, hoje `C:\tcc-runs`), nomeado
+`<nome_experimento>-<AAAAMMDD-HHMMSS>`. A raiz vem da precedência
+`--set saida.raiz=...` > chave `saida.raiz` do YAML > `TCC_RAIZ_SAIDA` >
+**erro explicativo**. Não existe default silencioso: um `./saidas` recriaria
+exatamente o problema que a D-12 existe para evitar.
+
+O diretório contém os quatro artefatos da D-13:
+
+| Arquivo | Conteúdo | Item do CLAIM 2024 |
+|---|---|---|
+| `configuracao_efetiva.yaml` | configuração após os overrides de `--set`, mais a semente aplicada | **25** |
+| `proveniencia_git.json` | commit, forma curta, branch, `arvore_suja`, lista de caminhos sujos e o aviso quando houver | **42** |
+| `ambiente.json` | versões dos pacotes relevantes, dump completo das distribuições instaladas, Python, torch, CUDA, cuDNN e GPUs detectadas | **23** |
+| `metricas.csv` (+ `metricas.jsonl`) | métricas por época; CSV é a tabela do artigo, JSONL aceita campos extras | **25** |
+
+Preparar uma execução:
+
+```bash
+source 01-ambiente/guarda_ambiente.sh && uv run python \
+    04-experimentos/treinamento/execucao.py \
+    --config 04-experimentos/configuracoes/unet-base.yaml \
+    --set treino.batch_size=2
+```
+
+O laço de treino em si é da Phase 3; nesta fase o ponto de entrada apenas
+prepara e registra a execução.
+
+### `--exigir-arvore-limpa`
+
+A flag é **opt-in e desligada por padrão**. Com ela desligada, uma árvore de
+trabalho suja apenas gera aviso — no console e dentro de
+`proveniencia_git.json` — e a execução segue, porque exploração diária não
+pode ser bloqueada por um arquivo não commitado. Com ela ligada, a execução
+**falha** antes de qualquer escrita, citando os caminhos sujos.
+
+> **Recomendação para a Phase 5:** ligar `--exigir-arvore-limpa` em **todas** as
+> rodadas de resultados. É o que garante que nenhum número do artigo venha de
+> código que não existe em nenhum commit.
+
+A detecção usa `git status --porcelain`, nunca `git describe --dirty`: o
+`--dirty` ignora arquivos **não rastreados**, e um módulo novo ainda não
+adicionado ao índice é exatamente o caso que invalida a rastreabilidade de um
+resultado.
+
+### Determinismo declarado (D-15)
+
+A semente do protocolo é 42, fixada em `random`, `numpy` e `torch` por
+`treinamento/sementes.py`, com `cudnn.benchmark` **ligado** e determinismo
+estrito **desligado**. A consequência é declarada, não acidental: as execuções
+**não são bit a bit idênticas**, e a variação residual entra no artigo como
+limitação. O par `worker_init_fn` + `generator` do DataLoader é obrigatório —
+sem ele, `num_workers > 0` torna a execução irreproduzível mesmo com
+`torch.manual_seed`.
+
+### Logging local, sem terceiros (D-14)
+
+O registro é CSV/JSONL + console. TensorBoard, Weights & Biases e qualquer
+serviço remoto são **proibidos**: são dados médicos, e o protocolo precisa ser
+auditável sem depender de terceiros. As figuras do artigo são geradas depois,
+com matplotlib, a partir destes arquivos.
+
+### Aderência ao CLAIM 2024 — o que já está entregue e o que foi diferido
+
+Os itens **23**, **25** e **42** do checklist CLAIM 2024 são atendidos pelos
+artefatos acima, produzidos a cada execução, somados a `uv.lock` e
+`requirements.txt` commitados. O item **24** fica parcialmente atendido: a
+semente é registrada, mas a distribuição de inicialização dos pesos e a origem
+dos pesos pré-treinados da ResNet-50 (Trilha A) só podem ser registradas quando
+os modelos existirem, nas Phases 3 e 6.
+
+> **Diferido para a Phase 5:** o item **43** pede o depósito de todo o código em
+> **repositório publicamente acessível**. Está fora do escopo da Phase 1 por
+> decisão da usuária e deve ser retomado junto da escrita dos resultados.
