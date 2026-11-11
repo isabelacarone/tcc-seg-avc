@@ -68,13 +68,27 @@ TIMEOUT_GIT_SEGUNDOS = 20
 
 def _git(*argumentos: str, repositorio: Path | None = None) -> str:
     """Executa um comando git e devolve a saída, com erro explicativo."""
-    resultado = subprocess.run(
-        ("git", *argumentos),
-        cwd=str(repositorio) if repositorio is not None else None,
-        capture_output=True,
-        text=True,
-        timeout=TIMEOUT_GIT_SEGUNDOS,
-    )
+    # `git` ausente do PATH e timeout sao reerguidos com contexto: sem isso o
+    # treino aborta com um traceback que nao diz que o problema esta na coleta
+    # de proveniencia, e nao no modelo.
+    try:
+        resultado = subprocess.run(
+            ("git", *argumentos),
+            cwd=str(repositorio) if repositorio is not None else None,
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_GIT_SEGUNDOS,
+        )
+    except FileNotFoundError as erro:
+        raise RuntimeError(
+            "git não encontrado no PATH; a proveniência da D-13 não pode ser "
+            f"coletada (comando: git {' '.join(argumentos)})"
+        ) from erro
+    except subprocess.TimeoutExpired as erro:
+        raise RuntimeError(
+            f"git {' '.join(argumentos)} excedeu {TIMEOUT_GIT_SEGUNDOS}s em "
+            f"{repositorio or 'diretório corrente'}"
+        ) from erro
     if resultado.returncode != 0:
         raise RuntimeError(
             f"git {' '.join(argumentos)} falhou (código {resultado.returncode}); "
@@ -144,11 +158,28 @@ def versoes_pacotes(
 
 
 def distribuicoes_instaladas() -> dict[str, str | None]:
-    """Todas as distribuições do ambiente, inclusive transitivas (item 23)."""
+    """Todas as distribuições do ambiente, inclusive transitivas (item 23).
+
+    Dois casos-limite que o código trata de propósito: um `.dist-info`
+    truncado deixa `distribuicao.metadata` inutilizável, e abortar a coleta
+    inteira por causa de um pacote irrelevante seria perder a proveniência
+    toda; e o mesmo nome visível em dois caminhos do `sys.path` era
+    sobrescrito em silêncio, escondendo justamente o conflito de versões que
+    mais interessa registrar.
+    """
     completo: dict[str, str | None] = {}
     for distribuicao in metadata.distributions():
-        nome = distribuicao.metadata["Name"]
-        if nome:
+        try:
+            metadados = distribuicao.metadata
+            nome = metadados["Name"] if metadados is not None else None
+        except Exception:
+            continue
+        if not nome:
+            continue
+        anterior = completo.get(nome)
+        if anterior is not None and anterior != distribuicao.version:
+            completo[nome] = f"{anterior} / {distribuicao.version} (DUPLICADO)"
+        else:
             completo[nome] = distribuicao.version
     return dict(sorted(completo.items(), key=lambda par: par[0].lower()))
 

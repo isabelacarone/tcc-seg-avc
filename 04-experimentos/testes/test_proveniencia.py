@@ -11,9 +11,13 @@ from pathlib import Path
 
 import pytest
 
+from treinamento import proveniencia
 from treinamento.proveniencia import (
+    TIMEOUT_GIT_SEGUNDOS,
+    _git,
     ambiente_execucao,
     commit_git,
+    distribuicoes_instaladas,
     estado_da_arvore,
     proveniencia_git,
     serializar,
@@ -43,8 +47,6 @@ def test_pacote_ausente_vira_none():
 
 
 def test_comando_git_invalido_cita_contexto(repositorio_git):
-    from treinamento.proveniencia import _git
-
     with pytest.raises(RuntimeError, match=r"código \d+"):
         _git("rev-parse", "ref-que-nao-existe", repositorio=repositorio_git)
 
@@ -73,3 +75,61 @@ def test_commit_git_registra_a_arvore_de_origem(repositorio_git):
     """CR-01: o commit sozinho não prova de qual árvore veio."""
     dados = commit_git(repositorio_git)
     assert Path(dados["raiz_arvore"]).resolve() == repositorio_git.resolve()
+
+
+def test_git_ausente_do_path_cita_a_proveniencia(monkeypatch):
+    """WR-08: `FileNotFoundError` nu nao diz que o problema e a coleta."""
+    import subprocess as sp
+
+    def recusar(*_, **__):
+        raise FileNotFoundError(2, "git")
+
+    monkeypatch.setattr(sp, "run", recusar)
+    with pytest.raises(RuntimeError, match=r"git não encontrado no PATH"):
+        _git("rev-parse", "HEAD")
+
+
+def test_git_lento_cita_o_timeout(monkeypatch):
+    """WR-08: o timeout de 20 s e alcancavel em repositorio grande."""
+    import subprocess as sp
+
+    def estourar(*_, **__):
+        raise sp.TimeoutExpired(("git",), TIMEOUT_GIT_SEGUNDOS)
+
+    monkeypatch.setattr(sp, "run", estourar)
+    with pytest.raises(RuntimeError, match=r"excedeu 20s"):
+        _git("rev-parse", "HEAD")
+
+
+def test_distribuicao_com_metadados_defeituosos_nao_aborta_a_coleta(monkeypatch):
+    """WR-09: um `.dist-info` truncado derrubava a proveniencia inteira."""
+
+    class Defeituosa:
+        version = "0.0.0"
+
+        @property
+        def metadata(self):
+            raise FileNotFoundError("dist-info truncado")
+
+    class Boa:
+        version = "1.2.3"
+        metadata = {"Name": "pacote-bom"}
+
+    monkeypatch.setattr(
+        proveniencia.metadata, "distributions", lambda: [Defeituosa(), Boa()]
+    )
+    assert distribuicoes_instaladas() == {"pacote-bom": "1.2.3"}
+
+
+def test_versao_duplicada_e_sinalizada(monkeypatch):
+    """WR-09: o mesmo nome em dois caminhos era sobrescrito em silencio."""
+
+    class Dist:
+        def __init__(self, versao):
+            self.version = versao
+            self.metadata = {"Name": "duplicado"}
+
+    monkeypatch.setattr(
+        proveniencia.metadata, "distributions", lambda: [Dist("1.0"), Dist("2.0")]
+    )
+    assert "DUPLICADO" in distribuicoes_instaladas()["duplicado"]
