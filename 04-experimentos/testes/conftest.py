@@ -8,6 +8,7 @@ ambiente vivem nas tarefas de verificação do plano, não aqui.
 from __future__ import annotations
 
 import hashlib
+import subprocess
 
 import pytest
 
@@ -35,3 +36,38 @@ def base_minima(tmp_path):
         for relativo, conteudo in arquivos.items()
     }
     return tmp_path, esperado
+
+
+@pytest.fixture
+def repositorio_git(tmp_path_factory):
+    """Repositorio git temporario com um arquivo commitado e arvore limpa.
+
+    Existe para que os testes de proveniencia NUNCA leiam o repositorio real:
+    o estado da arvore de trabalho do projeto varia conforme o trabalho em
+    andamento, e um teste de "arvore suja" que o lesse passaria ou falharia por
+    motivo sem relacao com o que ele verifica.
+
+    `user.email`/`user.name` sao gravados no escopo local e `commit.gpgsign` e
+    desligado: sem isso o commit depende da configuracao global da maquina e o
+    teste falharia em outro ambiente.
+    """
+    raiz = tmp_path_factory.mktemp("repositorio")
+
+    def git(*argumentos):
+        return subprocess.run(
+            ("git", *argumentos),
+            cwd=raiz,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=20,
+        )
+
+    git("init", "--initial-branch=principal")
+    git("config", "user.email", "teste@exemplo.invalid")
+    git("config", "user.name", "Teste Automatizado")
+    git("config", "commit.gpgsign", "false")
+    (raiz / "rastreado.txt").write_text("conteudo inicial\n", encoding="utf-8")
+    git("add", "rastreado.txt")
+    git("commit", "-m", "chore: commit inicial da fixture")
+    return raiz
