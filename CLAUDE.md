@@ -40,10 +40,10 @@ Pipeline computacional completo e reprodutível do protocolo experimental do TCC
 - nnU-Net (modo 2D) para a Trilha B
 - torchvision/ResNet-50 para a Trilha A
 ## Configuration
-- Sem arquivos de configuração de código. Caminhos entram por `sys.argv` nos scripts de auditoria.
+- Configuração de experimento em **YAML versionado** (`04-experimentos/configuracoes/unet-base.yaml`), carregado por `treinamento/configuracao.py` com override tipado por `--set` (D-11). Os scripts de `auditoria-base/` continuam recebendo caminhos por `sys.argv` — são ferramentas descartáveis, não o padrão do pipeline.
 - `.gitignore` exclui dados brutos (`02-dados/dataset/`), checkpoints (`*.pth`, `*.pt`, `*.ckpt`, `*.onnx`), builds de escrita (`03-escrita/build/`) e credenciais (`.env`, `kaggle.json`).
 ## Notas
-- O treino real exigirá GPU; o torch instalado é CPU-only (suficiente para desenvolvimento e validação de código).
+- O torch instalado é build **CUDA** (`2.14.1+cu130`), com GPU detectada: NVIDIA GeForce RTX 2060, 6 GB. Os 6 GB de VRAM são restrição dura para as Phases 3 e 4 — batch pequeno e AMP.
 - Semente padrão do protocolo: 42. Split estratificado 70/15/15 por imagem axial.
 <!-- GSD:stack-end -->
 
