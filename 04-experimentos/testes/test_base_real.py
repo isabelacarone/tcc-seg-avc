@@ -513,3 +513,48 @@ def test_rotulo_externo_vem_do_labels_csv(raiz_base):
         and int(linha["rotulo"]) != rotulos[int(linha["id"])]
     ]
     assert not divergentes, f"rótulo externo divergente do labels.csv: {divergentes[:20]}"
+
+
+@pytest.mark.base
+def test_validar_splits_na_base_real():
+    """Roda o validador do critério 4 do ROADMAP sobre os CSVs REALMENTE gerados.
+
+    A lógica do split já é coberta por fixture em `test_splits.py`. O que este
+    teste acrescenta — e é o que importa num artefato congelado — é a
+    conferência do arquivo que de fato vai para o repositório: uma fixture
+    verde com um CSV real errado seria o pior resultado possível aqui.
+    """
+    from preprocessamento.validar_splits import validar
+
+    pasta = RAIZ_REPOSITORIO_BASE / "02-dados" / "splits"
+    interno = pasta / "split_interno.csv"
+    externo = pasta / "split_externo.csv"
+    if not (interno.is_file() and externo.is_file()):
+        pytest.skip(f"splits ainda não gerados em {pasta}")
+
+    passou, relatorio = validar(interno, externo, pasta / "exclusoes.csv")
+    assert passou, "\n".join(relatorio)
+
+
+@pytest.mark.base
+def test_regeneracao_dos_splits_reais_e_byte_identica(tmp_path):
+    """Regerar a partição real precisa devolver os mesmos bytes (PREP-05).
+
+    Se a regeneração divergisse, o "congelamento" seria ficção: ninguém
+    conseguiria auditar a partição que produziu os números do artigo.
+    """
+    from preprocessamento.gerar_splits import gerar_splits
+
+    pasta = RAIZ_REPOSITORIO_BASE / "02-dados" / "splits"
+    indice = Path(os.environ.get("TCC_RAIZ_SAIDA", "")) / "preproc" / "v1" / "indice_cache.csv"
+    if not (indice.is_file() and (pasta / "split_interno.csv").is_file()):
+        pytest.skip(f"cache ou splits ausentes ({indice})")
+
+    gerar_splits(
+        indice,
+        pasta / "exclusoes.csv",
+        PREPROCESSAMENTO / "afericao_hu.csv",
+        tmp_path,
+    )
+    for arquivo in ("split_interno.csv", "split_externo.csv", "estratos.json"):
+        assert (tmp_path / arquivo).read_bytes() == (pasta / arquivo).read_bytes(), arquivo
