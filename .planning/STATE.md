@@ -26,11 +26,13 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 02 (pr-processamento-e-splits-congelados) — EM EXECUÇÃO
-Plan: 1 of 6 executados (02-01 completo)
-Status: Bloqueador de decodificação removido. Os 3 plugins estão pinados no lock, o
-        `requirements.txt` foi reexportado, o marcador `base` existe e a Wave 0 de testes
-        está no lugar. Suíte em 62 testes. Próximo passo: plano 02-02 (conversão HU).
-Last activity: 2026-11-12 -- Plano 02-01 executado
+Plan: 2 of 6 executados (02-01 e 02-02 completos)
+Status: Conversão HU (PREP-01) e janelamento de 2 canais (PREP-02) implementados em
+        `treinamento/imagem.py`, com o clamp [-1024, 3071] dentro da própria conversão.
+        Âncoras físicos verificados em 160 imagens da base real e as 15 imagens
+        JPEG-LS P14 aferidas (15/15 dentro da tolerância). Suíte em 91 testes.
+        Próximo passo: plano 02-03 (geometria).
+Last activity: 2026-11-12 -- Plano 02-02 executado
 
 **Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
 confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão por HU (02-05) e
@@ -63,6 +65,7 @@ Progress: [█░░░░░░░░░] 14% (1 de 7 fases)
 | Phase 01 P01 | 30m | 4 tasks | 16 files |
 | Phase 01 P02 | ~40 min | 4 tasks | 12 files |
 | Phase 02 P01 | ~25 min | 3 tasks | 7 files |
+| Phase 02 P02 | ~35 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -85,8 +88,11 @@ None yet.
 
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
+- [02-02] **Candidata a exclusão por HU implausível: `Normal/DICOM/14113.dcm`** — moda do parênquima 3,0 HU (tolerância 10–70), com o ar em −969 HU, isto é, conversão correta e imagem atípica. É 1 em 160 (0,6%); a expectativa da pesquisa era zero. **Nenhuma exclusão aplicada**: entra em `exclusoes.csv` com motivo `hu_implausivel` no plano 02-04 e é decisão da usuária no checkpoint do 02-05
 - [Phase 2] **A External_Test não tem subtipo.** Seu `labels.csv` é `image_id,Stroke` com valor **binário** — 130 negativas e 70 positivas —, então não se sabe se uma positiva é isquêmica ou hemorrágica (verificado no disco em 2026-11-12). **Consequência para o artigo:** a validação externa pode reportar desempenho global, mas **não por subtipo**. Isso precisa estar declarado nas limitações, e nenhuma tabela de resultados externos pode ser quebrada por Ischemia/Bleeding.
 - [RESOLVIDO 2026-11-12 no plano 02-01] ~~**15 DICOMs não decodificam no ambiente atual** (`JPEG Lossless Process 14 SV1`; 14 em Ischemia, 1 na External_Test). A base inteira é comprimida e os outros 6.835 só funcionam porque o Pillow serve de plugin J2K por acaso, sem declaração. Tratamento: D-29 acrescenta `pylibjpeg` + 2 plugins ao ambiente pinado, como primeira tarefa da Phase 2.~~ Executado: os 15 decodificam e o teste `-k sintaxe` verifica todos eles. Pillow e pylibjpeg provaram equivalência bit a bit em 100 imagens, então o cache dos próximos planos não depende do plugin instalado.
+- [02-02] **Open Question 4 fechada:** os 15 DICOM de `(intercepto 0, BitsStored 12, PixelRepresentation 1)` — os JPEG-LS P14 — convertem pela fórmula simples, 15/15 dentro da tolerância (ar −1001..−975 HU, parênquima 27..33 HU). **Nenhuma das 7 combinações da base exige tratamento especial.** Evidência em `04-experimentos/preprocessamento/afericao_hu_jpegls_p14.txt`
+- [02-02] A lacuna **2 canais (D-28) vs. 3 canais esperados pelo ResNet-50 pré-treinado** foi deliberadamente NÃO resolvida: acrescentar uma terceira janela seria mudança de protocolo disfarçada de implementação. É pendência da **Phase 6**; registrada na docstring de `montar_canais`
 - [Phase 2] `RescaleIntercept` tem 4 valores distintos, incluindo **−8192 em 393 imagens** do grupo Normal, e `RescaleType` mistura `US`/`HU`/`H`; `BitsStored` varia 12/13/16 e `PixelRepresentation` 0/1. Conversão HU errada corrompe janelamento, treino e métricas **sem quebrar nada**. Delegado à pesquisa da Phase 2, que deve propor validação (ar ≈ −1000 HU, água ≈ 0 HU) como teste pytest.
 - [RESOLVIDO 2026-11-11] ~~Projeto em pasta OneDrive~~ — o projeto foi movido para `C:\tcc`, fora de qualquer pasta sincronizada. Base copiada com integridade verificada pelo manifesto (zero divergências nos 16.324 arquivos). A cópia antiga em `OneDrive\Desktop\tcc` foi deletada em 2026-11-11, conferida antes (base byte a byte idêntica, árvore limpa, nenhum commit exclusivo). Confirmado por registro que a única raiz de sync é `C:\Users\<usuária>\OneDrive`, logo as raízes de escrita estão fora dela — isso fecha o checkpoint humano da Task 5 do plano 01-01.
 - [RESOLVIDO 2026-11-11] ~~Único backup off-machine é o git~~ — backup de três pernas: máquina, GitHub privado e SSD externo via `01-ambiente/backup-ssd.ps1` (verificado contra o manifesto). **Risco residual aceito:** as três cópias ficam no mesmo local físico, então incêndio/roubo não estão cobertos; o GitHub é a única perna fora de casa e não contém a base. Mitigação: a base é redownloadável do Kaggle e o manifesto versionado prova a identidade bit a bit. **Hábito necessário:** `git push` ao fim de cada sessão — commit não enviado é trabalho sem cópia fora da máquina.

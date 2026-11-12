@@ -54,7 +54,7 @@ Plans:
 
 Plans:
 - [x] 02-01: Plugins de decodificação, infraestrutura de teste e aferição inicial (PREP-01)
-- [ ] 02-02: Conversão DICOM→HU com clamp e janelamento operacional (PREP-01, PREP-02)
+- [x] 02-02: Conversão DICOM→HU com clamp e janelamento operacional (PREP-01, PREP-02)
 - [ ] 02-03: Geometria isotrópica e derivação das máscaras OVERLAY−PNG (PREP-04)
 - [ ] 02-04: Configuração de pré-processamento e deduplicação por hash (PREP-03, PREP-06)
 - [ ] 02-05: Materialização do cache HU e aferição de 100% da base (PREP-01, PREP-02)
