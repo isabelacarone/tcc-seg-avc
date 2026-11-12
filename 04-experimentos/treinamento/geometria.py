@@ -138,8 +138,9 @@ def redimensionar_par(
     mascara: np.ndarray,
     linhas: int,
     colunas: int,
-    spacing_linha: float = 1.0,
-    spacing_coluna: float = 1.0,
+    *,
+    spacing_linha: float,
+    spacing_coluna: float,
 ) -> ResultadoGeometria:
     """Reamostra imagem e máscara para 512×512 com o MESMO shape e fator (D-27).
 

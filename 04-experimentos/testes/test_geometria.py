@@ -65,7 +65,7 @@ def test_a_identidade_fisica_vale_nos_cinco_shapes_reais(linhas, colunas):
 def test_imagem_e_mascara_saem_com_o_mesmo_shape(linhas, colunas):
     """512×512 nas duas, e região válida coerente com o fator."""
     hu, mascara = _par_sintetico(linhas, colunas)
-    resultado = redimensionar_par(hu, mascara, linhas, colunas)
+    resultado = redimensionar_par(hu, mascara, linhas, colunas, spacing_linha=0.4734, spacing_coluna=0.4731)
 
     assert isinstance(resultado, ResultadoGeometria)
     assert resultado.hu.shape == (LADO_ALVO, LADO_ALVO)
@@ -83,7 +83,7 @@ def test_imagem_e_mascara_saem_com_o_mesmo_shape(linhas, colunas):
 def test_mascara_reamostrada_contem_apenas_zero_e_um(linhas, colunas):
     """`order=0` + binarização: nenhum rótulo fracionário na borda (D-27)."""
     hu, mascara = _par_sintetico(linhas, colunas)
-    resultado = redimensionar_par(hu, mascara, linhas, colunas)
+    resultado = redimensionar_par(hu, mascara, linhas, colunas, spacing_linha=0.4734, spacing_coluna=0.4731)
     assert set(np.unique(resultado.mascara)).issubset({0, 1})
     assert resultado.mascara.sum() > 0, "a lesão sintética desapareceu na reamostragem"
 
@@ -104,7 +104,7 @@ def test_ida_e_volta_preserva_a_posicao_do_retangulo(par_overlay_png_sintetico):
     ] = True
     hu = np.where(mascara, 60.0, -1000.0).astype(np.float32)
 
-    resultado = redimensionar_par(hu, mascara, linhas, colunas)
+    resultado = redimensionar_par(hu, mascara, linhas, colunas, spacing_linha=0.4734, spacing_coluna=0.4731)
     fator = resultado.fator
     antes_colunas = (LADO_ALVO - resultado.colunas_validas) // 2
     antes_linhas = (LADO_ALVO - resultado.linhas_validas) // 2
@@ -125,7 +125,7 @@ def test_ida_e_volta_preserva_a_posicao_do_retangulo(par_overlay_png_sintetico):
 def test_preenchimento_da_imagem_usa_hu_minimo():
     """Pad em -1024 HU (ar). Pad em 0 HU viraria tecido na janela [0,80]."""
     hu, mascara = _par_sintetico(574, 512)
-    resultado = redimensionar_par(hu, mascara, 574, 512)
+    resultado = redimensionar_par(hu, mascara, 574, 512, spacing_linha=0.4734, spacing_coluna=0.4731)
     antes = (LADO_ALVO - resultado.colunas_validas) // 2
     assert antes > 0, "o caso escolhido precisa ter faixa de pad"
     assert np.all(resultado.hu[:, :antes] == HU_MINIMO)
@@ -135,7 +135,7 @@ def test_preenchimento_da_imagem_usa_hu_minimo():
 def test_preenchimento_da_mascara_usa_zero():
     """O pad é fundo também no alvo — senão o modelo aprenderia a borda."""
     hu, mascara = _par_sintetico(512, 759)
-    resultado = redimensionar_par(hu, mascara, 512, 759)
+    resultado = redimensionar_par(hu, mascara, 512, 759, spacing_linha=0.4734, spacing_coluna=0.4731)
     antes = (LADO_ALVO - resultado.linhas_validas) // 2
     assert antes > 0, "o caso escolhido precisa ter faixa de pad"
     assert not resultado.mascara[:antes, :].any()
@@ -145,7 +145,7 @@ def test_preenchimento_da_mascara_usa_zero():
 def test_imagem_512_nao_e_alterada():
     """Fator 1,0: nenhuma interpolação em 96,3% da base."""
     hu, mascara = _par_sintetico(512, 512)
-    resultado = redimensionar_par(hu, mascara, 512, 512)
+    resultado = redimensionar_par(hu, mascara, 512, 512, spacing_linha=0.4734, spacing_coluna=0.4731)
     assert resultado.fator == 1.0
     assert np.array_equal(resultado.hu, hu)
     assert np.array_equal(resultado.mascara.astype(bool), mascara)
@@ -156,10 +156,17 @@ def test_shape_discordante_dos_metadados_levanta_valueerror():
     """Metadado e pixel data discordando é falha fechada, por D-18."""
     hu, mascara = _par_sintetico(512, 512)
     with pytest.raises(ValueError, match="Rows"):
-        redimensionar_par(hu, mascara, 574, 512)
+        redimensionar_par(hu, mascara, 574, 512, spacing_linha=0.4734, spacing_coluna=0.4731)
 
 
 def test_mascara_com_shape_diferente_da_imagem_levanta_valueerror():
     hu, _ = _par_sintetico(512, 512)
     with pytest.raises(ValueError, match="mesmo shape"):
-        redimensionar_par(hu, np.zeros((256, 256), dtype=bool), 512, 512)
+        redimensionar_par(
+            hu,
+            np.zeros((256, 256), dtype=bool),
+            512,
+            512,
+            spacing_linha=0.4734,
+            spacing_coluna=0.4731,
+        )
