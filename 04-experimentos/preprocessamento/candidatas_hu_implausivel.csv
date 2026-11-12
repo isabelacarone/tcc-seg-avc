@@ -1,0 +1,13 @@
+id,grupo,caminho_origem,rescale_intercept,bits_stored,pixel_representation,ar_mediana_hu,parenquima_moda_hu,motivo,aprovada
+10472,Normal,Normal/DICOM/10472.dcm,0,16,1,-997.0,1.0,parenquima_fora_da_tolerancia,nao
+10717,Normal,Normal/DICOM/10717.dcm,-1024,16,1,-997.0,1.0,parenquima_fora_da_tolerancia,nao
+11014,Normal,Normal/DICOM/11014.dcm,0,16,1,-996.0,71.0,parenquima_fora_da_tolerancia,nao
+12774,Normal,Normal/DICOM/12774.dcm,-1024,16,1,-992.0,7.0,parenquima_fora_da_tolerancia,nao
+13462,Normal,Normal/DICOM/13462.dcm,-1024,16,1,-991.0,9.0,parenquima_fora_da_tolerancia,nao
+13949,Normal,Normal/DICOM/13949.dcm,-8192,16,0,-1000.0,9.0,parenquima_fora_da_tolerancia,nao
+14075,Normal,Normal/DICOM/14075.dcm,0,16,1,-998.0,9.0,parenquima_fora_da_tolerancia,nao
+14131,Normal,Normal/DICOM/14131.dcm,-1024,16,1,-995.0,9.0,parenquima_fora_da_tolerancia,nao
+14477,Normal,Normal/DICOM/14477.dcm,0,16,1,-986.0,9.0,parenquima_fora_da_tolerancia,nao
+14844,Normal,Normal/DICOM/14844.dcm,-1024,16,1,-994.0,7.0,parenquima_fora_da_tolerancia,nao
+14880,Normal,Normal/DICOM/14880.dcm,0,16,1,-996.0,1.0,parenquima_fora_da_tolerancia,nao
+15296,Normal,Normal/DICOM/15296.dcm,-1024,16,1,-990.0,7.0,parenquima_fora_da_tolerancia,nao

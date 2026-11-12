@@ -24,8 +24,19 @@ from pydicom.uid import ExplicitVRLittleEndian
 
 from preprocessamento.deduplicar import COLUNAS_EXCLUSOES, ESCOPO_TOTAL, ESCOPO_TRILHA_B
 from preprocessamento.materializar import (
+    AMOSTRAS_AR_MINIMO,
+    AR_HU_MAXIMO,
+    AR_HU_MINIMO,
+    COLUNAS_AFERICAO,
+    COLUNAS_CANDIDATAS,
     COLUNAS_INDICE,
+    FRACAO_MINIMA_PARENQUIMA,
     NOME_INDICE,
+    PARENQUIMA_HU_MAXIMO,
+    PARENQUIMA_HU_MINIMO,
+    VEREDITO_AR_FORA,
+    VEREDITO_INDETERMINADO,
+    candidata_de,
     materializar,
     rotulo_da_imagem,
 )
@@ -140,7 +151,7 @@ def _indice(destino):
 def test_hu_e_int16_e_mascara_e_uint8_no_shape_alvo(base_sintetica):
     """Os dtypes do cache são contrato: `float64` dobraria 5 GiB para 20 GiB."""
     raiz, destino, exclusoes = base_sintetica
-    linhas = materializar(raiz, destino, exclusoes)
+    linhas, _ = materializar(raiz, destino, exclusoes)
     assert len(linhas) == len(MINI_BASE)
 
     for linha in linhas:
@@ -154,7 +165,7 @@ def test_hu_e_int16_e_mascara_e_uint8_no_shape_alvo(base_sintetica):
 def test_mascara_reamostrada_so_tem_0_e_1(base_sintetica):
     """T-02-18: interpolação de ordem > 0 inventaria rótulo fracionário na borda."""
     raiz, destino, exclusoes = base_sintetica
-    for linha in materializar(raiz, destino, exclusoes):
+    for linha in materializar(raiz, destino, exclusoes)[0]:
         valores = set(np.unique(np.load(destino / linha["caminho_mascara"])).tolist())
         assert valores <= {0, 1}, f"{linha['grupo']}/{linha['id']}: valores {sorted(valores)}"
 
@@ -169,7 +180,7 @@ def test_normal_recebe_mascara_zero_sem_abrir_overlay(base_sintetica):
     raiz, destino, exclusoes = base_sintetica
     assert not (raiz / "Normal" / "OVERLAY").exists()
 
-    linhas = materializar(raiz, destino, exclusoes)
+    linhas, _ = materializar(raiz, destino, exclusoes)
     normais = [linha for linha in linhas if linha["grupo"] == "Normal"]
     assert len(normais) == 2
     for linha in normais:
@@ -275,7 +286,8 @@ def test_exclusao_total_sai_do_cache_e_trilha_b_permanece(base_sintetica):
             {"id": "500", "grupo": "External_Test", "motivo": "mascara_vazia", "escopo": ESCOPO_TRILHA_B},
         ],
     )
-    identificadores = {int(linha["id"]) for linha in materializar(raiz, destino, exclusoes)}
+    linhas, _ = materializar(raiz, destino, exclusoes)
+    identificadores = {int(linha["id"]) for linha in linhas}
     assert 301 not in identificadores
     assert 500 in identificadores
 
@@ -302,3 +314,82 @@ def test_rotulo_externo_ausente_no_labels_para_o_script():
     assert rotulo_da_imagem("External_Test", 501, {501: 0}) == 0
     with pytest.raises(ValueError, match="não está em labels.csv"):
         rotulo_da_imagem("External_Test", 999, {500: 1})
+
+
+def test_afericao_cobre_toda_imagem_materializada(base_sintetica, tmp_path):
+    """Cobertura, não amostragem: um conjunto aferido menor que o materializado
+    tornaria a afirmação do artigo ("a conversão está correta na base") falsa
+    por omissão, e nada no pipeline acusaria."""
+    raiz, destino, exclusoes = base_sintetica
+    afericao_csv = tmp_path / "afericao.csv"
+    candidatas_csv = tmp_path / "candidatas.csv"
+    linhas, afericoes = materializar(
+        raiz,
+        destino,
+        exclusoes,
+        destino_afericao=afericao_csv,
+        destino_candidatas=candidatas_csv,
+    )
+
+    with afericao_csv.open("r", encoding="utf-8", newline="") as fh:
+        gravadas = list(csv.DictReader(fh))
+    assert list(gravadas[0]) == list(COLUNAS_AFERICAO)
+    assert {(l["grupo"], l["id"]) for l in gravadas} == {
+        (l["grupo"], l["id"]) for l in linhas
+    }
+    assert len(gravadas) == len(linhas) == len(afericoes)
+
+
+def test_indeterminado_nao_vira_candidata(base_sintetica, tmp_path):
+    """Ausência de medida não é evidência de defeito (T-02-10).
+
+    A mini-base é sintética e não tem anatomia: nenhuma imagem dela tem ar nem
+    parênquima medíveis, então TODAS saem `indeterminado` — e é exatamente por
+    isso que ela é o caso-limite certo para este teste. Se `indeterminado`
+    virasse candidata, o arquivo teria 7 linhas aqui, e na base real o script
+    proporia excluir toda fatia de vértice.
+    """
+    raiz, destino, exclusoes = base_sintetica
+    candidatas_csv = tmp_path / "candidatas.csv"
+    _, afericoes = materializar(
+        raiz, destino, exclusoes, destino_candidatas=candidatas_csv
+    )
+    assert {a["veredito"] for a in afericoes} == {VEREDITO_INDETERMINADO}
+    for afericao in afericoes:
+        assert afericao["ar_mediana_hu"] == "" or afericao["parenquima_moda_hu"] == ""
+
+    with candidatas_csv.open("r", encoding="utf-8", newline="") as fh:
+        gravadas = list(csv.DictReader(fh))
+    assert gravadas == [], f"indeterminado virou candidata: {gravadas}"
+
+
+def test_candidata_nasce_sem_aprovacao():
+    """A coluna `aprovada` nasce vazia: é a decisão da usuária que a preenche."""
+    afericao = {
+        "id": "1",
+        "grupo": "Bleeding",
+        "rescale_intercept": "-1024",
+        "bits_stored": "16",
+        "pixel_representation": "1",
+        "ar_mediana_hu": "-1200.0",
+        "parenquima_moda_hu": "35.0",
+        "veredito": VEREDITO_AR_FORA,
+    }
+    candidata = candidata_de(afericao, "Bleeding/DICOM/1.dcm")
+    assert list(candidata) == list(COLUNAS_CANDIDATAS)
+    assert candidata["aprovada"] == ""
+    assert candidata["motivo"] == VEREDITO_AR_FORA
+
+
+def test_tolerancias_do_script_e_dos_testes_sao_as_mesmas():
+    """Espelho validado: duas cópias das tolerâncias que divergissem em silêncio
+    fariam a suíte aprovar uma base que o artefato reprova, e vice-versa."""
+    from testes import test_base_real as reais
+
+    assert (AR_HU_MINIMO, AR_HU_MAXIMO) == (reais.AR_HU_MINIMO, reais.AR_HU_MAXIMO)
+    assert (PARENQUIMA_HU_MINIMO, PARENQUIMA_HU_MAXIMO) == (
+        reais.PARENQUIMA_HU_MINIMO,
+        reais.PARENQUIMA_HU_MAXIMO,
+    )
+    assert AMOSTRAS_AR_MINIMO == reais.PIXELS_DE_AR_MINIMO
+    assert FRACAO_MINIMA_PARENQUIMA == reais.FRACAO_MINIMA_PARENQUIMA

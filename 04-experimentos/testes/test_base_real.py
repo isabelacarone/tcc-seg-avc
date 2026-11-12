@@ -343,3 +343,173 @@ def test_dice_referencia_da_mascara_derivada_contra_as_masks(raiz_base):
         f"{PARES_ANOTADOS_MINIMO}); a travessia encontrou "
         f"{len(mascaras_referencia)} MASKS, das quais {vazios} vazias"
     )
+
+
+# ---------------------------------------------------------------------------
+# Cache materializado e aferição de HU (plano 02-05)
+# ---------------------------------------------------------------------------
+#
+# Estes testes leem os ARTEFATOS COMMITADOS (`afericao_hu.csv`,
+# `candidatas_hu_implausivel.csv`, `exclusoes.csv`) e a base. O índice do cache
+# vive fora do repositório (D-12) e por isso é opcional: sua ausência pula o
+# teste que o lê, em vez de deixar a suíte vermelha em quem acabou de clonar.
+
+import csv  # noqa: E402
+import os  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from preprocessamento.materializar import (  # noqa: E402
+    NOME_INDICE,
+    VEREDITO_INDETERMINADO,
+    VEREDITOS_CANDIDATOS,
+    imagens_a_materializar,
+    raiz_do_cache,
+)
+from treinamento.configuracao import (  # noqa: E402
+    ConfiguracaoPreprocessamento,
+    VAR_AMBIENTE_RAIZ_SAIDA,
+    resolver_raiz_saida,
+)
+
+RAIZ_REPOSITORIO_BASE = Path(__file__).resolve().parents[2]
+PREPROCESSAMENTO = RAIZ_REPOSITORIO_BASE / "04-experimentos" / "preprocessamento"
+AFERICAO_CSV = PREPROCESSAMENTO / "afericao_hu.csv"
+CANDIDATAS_CSV = PREPROCESSAMENTO / "candidatas_hu_implausivel.csv"
+EXCLUSOES_CSV = RAIZ_REPOSITORIO_BASE / "02-dados" / "splits" / "exclusoes.csv"
+MOTIVO_HU = "hu_implausivel"
+
+
+def _ler_csv(caminho):
+    if not caminho.is_file():
+        pytest.skip(f"artefato ausente: {caminho} (gere com materializar.py)")
+    with caminho.open("r", encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _indice_do_cache():
+    """Índice do cache materializado, ou `skip` quando ele não foi gerado aqui."""
+    if not os.environ.get(VAR_AMBIENTE_RAIZ_SAIDA):
+        pytest.skip(f"{VAR_AMBIENTE_RAIZ_SAIDA} não definida (D-12)")
+    versao = ConfiguracaoPreprocessamento().versao_cache
+    caminho = raiz_do_cache(resolver_raiz_saida(None), versao) / NOME_INDICE
+    if not caminho.is_file():
+        pytest.skip(f"cache não materializado em {caminho}")
+    return _ler_csv(caminho)
+
+
+@pytest.mark.base
+def test_afericao_cobre_todas_as_materializadas(raiz_base):
+    """Cobertura, não amostragem (PREP-01).
+
+    O conjunto aferido é DECLARADO: a base menos as exclusões de
+    `escopo = total`. O teste exige a igualdade exata dos dois conjuntos —
+    "quase todas" é indistinguível de "as fáceis", e é sobre este número que o
+    artigo afirma que a conversão está correta na base inteira.
+    """
+    aferidas = {(linha["grupo"], int(linha["id"])) for linha in _ler_csv(AFERICAO_CSV)}
+    esperadas = {
+        (caminho.parent.parent.name, int(caminho.stem))
+        for caminho in imagens_a_materializar(raiz_base, EXCLUSOES_CSV)
+    }
+    faltando = esperadas - aferidas
+    sobrando = aferidas - esperadas
+    assert not faltando and not sobrando, (
+        f"{len(faltando)} imagem(ns) materializada(s) sem aferição e "
+        f"{len(sobrando)} aferição(ões) sem imagem; faltando: "
+        f"{sorted(faltando)[:10]}; sobrando: {sorted(sobrando)[:10]}"
+    )
+
+
+@pytest.mark.base
+def test_indeterminado_nao_vira_candidata():
+    """Ausência de medida não é evidência de defeito (T-02-10).
+
+    `indeterminado` existe porque as tolerâncias foram medidas em 319 imagens e
+    a base tem 6.850, com fatias de vértice e de base de crânio sem referência
+    medível. Promovê-las a candidatas mudaria o pool de um split irreversível.
+    """
+    afericao = _ler_csv(AFERICAO_CSV)
+    candidatas = {linha["id"] for linha in _ler_csv(CANDIDATAS_CSV)}
+    indeterminadas = {
+        linha["id"] for linha in afericao if linha["veredito"] == VEREDITO_INDETERMINADO
+    }
+    intrusas = indeterminadas & candidatas
+    assert not intrusas, f"indeterminadas propostas para exclusão: {sorted(intrusas)[:20]}"
+
+    # A recíproca: toda candidata tem um veredito de violação, nunca outro.
+    vereditos = {linha["id"]: linha["veredito"] for linha in afericao}
+    for id_candidata in candidatas:
+        assert vereditos[id_candidata] in VEREDITOS_CANDIDATOS, (
+            f"candidata {id_candidata} com veredito {vereditos[id_candidata]!r}"
+        )
+
+
+@pytest.mark.base
+def test_hu_implausivel_so_vem_de_candidata_com_aprovacao():
+    """Toda exclusão por HU é rastreável a uma candidata aprovada pela usuária.
+
+    Deliberadamente NÃO se afirma "zero linhas `hu_implausivel`": isso passaria
+    agora e quebraria no minuto seguinte ao aprovado do checkpoint, que é
+    justamente quando as linhas entram. O que o teste trava é a procedência —
+    nenhuma exclusão por HU pode nascer de execução de script.
+    """
+    aprovadas = {
+        linha["id"]
+        for linha in _ler_csv(CANDIDATAS_CSV)
+        if linha["aprovada"].strip().lower() == "sim"
+    }
+    excluidas = {
+        linha["id"] for linha in _ler_csv(EXCLUSOES_CSV) if linha["motivo"] == MOTIVO_HU
+    }
+    sem_aprovacao = excluidas - aprovadas
+    assert not sem_aprovacao, (
+        f"exclusões por HU sem candidata aprovada: {sorted(sem_aprovacao)}. "
+        "Nenhuma linha hu_implausivel pode entrar em exclusoes.csv sem decisão "
+        "explícita da usuária."
+    )
+
+
+@pytest.mark.base
+def test_indice_tem_sha256_pixeldata_por_imagem():
+    """O hash de `PixelData` em TODAS as linhas, não só nas duplicadas.
+
+    É o que permite ao plano 02-06 detectar duplicata entre splits por
+    conteúdo. `sha256_origem` não serve: cópias com pixels idênticos têm
+    cabeçalho DICOM diferente, logo o hash do arquivo difere e a verificação
+    passaria sempre, por construção.
+    """
+    linhas = _indice_do_cache()
+    vazios = [linha["id"] for linha in linhas if not linha["sha256_pixeldata"].strip()]
+    assert not vazios, f"{len(vazios)} linha(s) sem sha256_pixeldata: {vazios[:20]}"
+    assert len({len(linha["sha256_pixeldata"]) for linha in linhas}) == 1
+    # Os dois hashes são grandezas diferentes e não podem coincidir em linha
+    # nenhuma: se coincidissem, um dos dois estaria sendo calculado errado.
+    iguais = [l["id"] for l in linhas if l["sha256_pixeldata"] == l["sha256_origem"]]
+    assert not iguais, f"sha256_pixeldata igual ao do arquivo em {iguais[:10]}"
+
+
+@pytest.mark.base
+def test_rotulo_externo_vem_do_labels_csv(raiz_base):
+    """O rótulo da `External_Test` é o do `labels.csv`, imagem a imagem.
+
+    A `External_Test` traz rótulo **binário**, sem subtipo: não há como saber
+    se uma positiva é isquêmica ou hemorrágica. É propriedade da base e limita
+    o que a validação externa pode afirmar no artigo.
+    """
+    rotulos = {}
+    with (raiz_base / "External_Test" / "labels.csv").open(
+        "r", encoding="utf-8", newline=""
+    ) as fh:
+        for linha in csv.DictReader(fh):
+            rotulos[int(linha["image_id"])] = int(linha["Stroke"])
+    assert set(rotulos.values()) == {0, 1}, (
+        f"labels.csv deixou de ser binário: valores {sorted(set(rotulos.values()))}"
+    )
+
+    divergentes = [
+        linha["id"]
+        for linha in _indice_do_cache()
+        if linha["grupo"] == "External_Test"
+        and int(linha["rotulo"]) != rotulos[int(linha["id"])]
+    ]
+    assert not divergentes, f"rótulo externo divergente do labels.csv: {divergentes[:20]}"

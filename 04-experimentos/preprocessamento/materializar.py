@@ -87,7 +87,13 @@ from treinamento.configuracao import (  # noqa: E402
     resolver_raiz_saida,
 )
 from treinamento.geometria import redimensionar_par  # noqa: E402
-from treinamento.imagem import converter_para_hu, ler_bruto  # noqa: E402
+from treinamento.imagem import (  # noqa: E402
+    HU_MINIMO,
+    amostrar_ar,
+    converter_para_hu,
+    ler_bruto,
+    moda_do_parenquima,
+)
 from treinamento.mascaras import mascara_vazia, medir_area  # noqa: E402
 
 COLUNAS_INDICE = (
@@ -128,6 +134,76 @@ ROTULO_POR_GRUPO = {"Normal": 0, "Ischemia": 1, "Bleeding": 1}
 
 # Bloco de leitura do hash do arquivo inteiro.
 BLOCO_HASH = 1 << 20
+
+# ---------------------------------------------------------------------------
+# Aferição da conversão HU (PREP-01)
+# ---------------------------------------------------------------------------
+#
+# Por que aferir TODA imagem materializada, e não uma amostra
+# ------------------------------------------------------------
+# O artigo afirma que a conversão está correta na base inteira. A única forma
+# honesta de sustentar isso é medir a base inteira: as 319 imagens da pesquisa
+# estabeleceram as TOLERÂNCIAS, não a conformidade. `afericao_hu.csv` é a
+# evidência citável dessa afirmação.
+
+COLUNAS_AFERICAO = (
+    "id",
+    "grupo",
+    "rescale_intercept",
+    "rescale_type",
+    "bits_stored",
+    "pixel_representation",
+    "n_amostras_ar",
+    "ar_mediana_hu",
+    "n_px_parenquima",
+    "parenquima_moda_hu",
+    "fracao_pixels_sentinela",
+    "veredito",
+)
+
+COLUNAS_CANDIDATAS = (
+    "id",
+    "grupo",
+    "caminho_origem",
+    "rescale_intercept",
+    "bits_stored",
+    "pixel_representation",
+    "ar_mediana_hu",
+    "parenquima_moda_hu",
+    "motivo",
+    "aprovada",
+)
+
+VEREDITO_OK = "ok"
+VEREDITO_AR_FORA = "ar_fora_da_tolerancia"
+VEREDITO_PARENQUIMA_FORA = "parenquima_fora_da_tolerancia"
+# O quarto veredito, e o que impede este script de mudar um split irreversível.
+# As tolerâncias foram medidas em 319 imagens; em 6.850 há fatias de vértice e
+# de base de crânio sem parênquima suficiente para a medida significar algo.
+# **Ausência de medida não é evidência de defeito.** Sem este veredito o script
+# pararia na primeira fatia de vértice (falha fechada) ou marcaria imagens
+# válidas como implausíveis — e isso mudaria o pool do split (T-02-10).
+VEREDITO_INDETERMINADO = "indeterminado"
+
+VEREDITOS_CANDIDATOS = frozenset({VEREDITO_AR_FORA, VEREDITO_PARENQUIMA_FORA})
+
+# Tolerâncias dos âncoras físicos, medidas em 319 imagens desta base (ar
+# -1025..-957; parênquima 15..61), com ~25 HU de folga em cada ponta. São as
+# mesmas de `test_base_real.py` — repetidas aqui porque o script não importa
+# dos testes, e o teste de aferição exige igualdade entre os dois lados.
+AR_HU_MINIMO = -1050.0
+AR_HU_MAXIMO = -930.0
+PARENQUIMA_HU_MINIMO = 10.0
+PARENQUIMA_HU_MAXIMO = 70.0
+
+# Abaixo disto o campo de visão é justo demais para a estatística do ar valer.
+AMOSTRAS_AR_MINIMO = 500
+
+# Fração MÍNIMA da imagem na faixa de parênquima para que a moda seja um âncora
+# APLICÁVEL — critério de aplicabilidade, não tolerância estatística. Derivado
+# de medição: `Normal/14113` tem 3,8% (fatia dominada por osso), ar em -969 HU,
+# isto é, conversão correta; o que não se aplica é a medida.
+FRACAO_MINIMA_PARENQUIMA = 0.05
 
 
 @dataclass(frozen=True)
@@ -218,6 +294,110 @@ def mascara_nativa(raiz: Path, grupo: str, id_imagem: int, metadados: MetadadosD
     return mascara_da_imagem(raiz, grupo, id_imagem)
 
 
+def aferir_conversao(
+    hu: np.ndarray, grupo: str, id_imagem: int, metadados: MetadadosDicom
+) -> dict[str, str]:
+    """Mede os âncoras físicos de uma imagem e emite o veredito (PREP-01).
+
+    Ordem das verificações, e por quê
+    ---------------------------------
+    A aplicabilidade é decidida **antes** da conformidade. Uma imagem sem ar
+    suficiente, ou sem parênquima suficiente, sai como `indeterminado` e nunca
+    chega a ser julgada — julgá-la produziria candidata a exclusão a partir de
+    uma medida que não significa nada.
+
+    Entre os dois âncoras, o AR tem precedência no veredito: ele é o âncora
+    direto da conversão (um intercepto perdido desloca ≥ 1024 HU e aparece
+    nele primeiro), enquanto a moda do parênquima depende do conteúdo da fatia.
+
+    **Mediana do ar, nunca média**: a mesa do tomógrafo e o suporte de cabeça
+    caem na região extracraniana e aparecem com HU até +350.
+
+    O único `except` do módulo está aqui, e é estreito de propósito:
+    `moda_do_parenquima` sinaliza "não há parênquima suficiente" por
+    `ValueError`, e esse é o caso `indeterminado` — não um erro a engolir. Um
+    `except Exception` no lugar transformaria qualquer defeito real em
+    "indeterminado" e a aferição viraria decoração.
+    """
+    ar = amostrar_ar(hu)
+    fracao_parenquima = float(
+        np.mean((hu >= PARENQUIMA_HU_MINIMO) & (hu <= PARENQUIMA_HU_MAXIMO))
+    )
+    n_px_parenquima = int(
+        np.count_nonzero((hu >= PARENQUIMA_HU_MINIMO) & (hu <= PARENQUIMA_HU_MAXIMO))
+    )
+    fracao_sentinela = float(np.mean(hu <= HU_MINIMO))
+
+    mediana_ar: float | None = None
+    moda: float | None = None
+    if ar.size >= AMOSTRAS_AR_MINIMO:
+        mediana_ar = float(np.median(ar))
+    if fracao_parenquima >= FRACAO_MINIMA_PARENQUIMA:
+        try:
+            moda = moda_do_parenquima(hu)
+        except ValueError:
+            moda = None
+
+    if mediana_ar is None or moda is None:
+        veredito = VEREDITO_INDETERMINADO
+    elif not AR_HU_MINIMO <= mediana_ar <= AR_HU_MAXIMO:
+        veredito = VEREDITO_AR_FORA
+    elif not PARENQUIMA_HU_MINIMO <= moda <= PARENQUIMA_HU_MAXIMO:
+        veredito = VEREDITO_PARENQUIMA_FORA
+    else:
+        veredito = VEREDITO_OK
+
+    return {
+        "id": str(id_imagem),
+        "grupo": grupo,
+        "rescale_intercept": f"{metadados.intercepto:g}",
+        "rescale_type": metadados.tipo_rescale,
+        "bits_stored": str(metadados.bits_armazenados),
+        "pixel_representation": str(metadados.representacao_pixel),
+        "n_amostras_ar": str(int(ar.size)),
+        "ar_mediana_hu": "" if mediana_ar is None else f"{mediana_ar:.1f}",
+        "n_px_parenquima": str(n_px_parenquima),
+        "parenquima_moda_hu": "" if moda is None else f"{moda:.1f}",
+        "fracao_pixels_sentinela": f"{fracao_sentinela:.6f}",
+        "veredito": veredito,
+    }
+
+
+def candidata_de(afericao: dict[str, str], caminho_origem: str) -> dict[str, str]:
+    """Linha de `candidatas_hu_implausivel.csv` — candidata, NÃO exclusão.
+
+    A coluna `aprovada` nasce **vazia**: ela é preenchida com `sim`/`nao` pela
+    usuária no checkpoint do plano 02-05, e é ela que torna auditável quais
+    exclusões foram decididas por quem responde pelo artigo. Este script não
+    escreve em `exclusoes.csv` — escrever mudaria o pool de um split
+    irreversível (D-19) sem ninguém decidir.
+    """
+    return {
+        "id": afericao["id"],
+        "grupo": afericao["grupo"],
+        "caminho_origem": caminho_origem,
+        "rescale_intercept": afericao["rescale_intercept"],
+        "bits_stored": afericao["bits_stored"],
+        "pixel_representation": afericao["pixel_representation"],
+        "ar_mediana_hu": afericao["ar_mediana_hu"],
+        "parenquima_moda_hu": afericao["parenquima_moda_hu"],
+        "motivo": afericao["veredito"],
+        "aprovada": "",
+    }
+
+
+def escrever_csv(destino: Path, colunas, linhas: list[dict[str, str]]) -> int:
+    """Grava um CSV ordenado por `(grupo, id)`, para diff legível."""
+    ordenadas = sorted(linhas, key=lambda linha: (linha["grupo"], int(linha["id"])))
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    # newline="" é obrigatório no Windows: sem isso o csv grava "\r\r\n".
+    with destino.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(ordenadas)
+    return len(ordenadas)
+
+
 def ler_exclusoes_totais(caminho: Path) -> set[tuple[str, int]]:
     """Pares `(grupo, id)` com `escopo = total`, que saem do pool inteiro.
 
@@ -263,10 +443,15 @@ def materializar_imagem(
     caminho: Path,
     destino: Path,
     rotulos_externos: dict[int, int],
-) -> dict[str, str]:
-    """Pipeline de uma imagem: HU → máscara → área nativa → resize → arrays.
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Pipeline de uma imagem: HU → aferição → máscara → área nativa → resize.
 
-    Devolve a linha do índice. Qualquer erro propaga: ver "Falha fechada".
+    Devolve `(linha do índice, linha da aferição)`. A aferição acontece na
+    **mesma travessia** e sobre o mesmo array de HU que vai para o disco: medir
+    numa segunda passada custaria outra decodificação da base inteira e, pior,
+    permitiria que a imagem aferida e a imagem materializada divergissem.
+
+    Qualquer erro propaga: ver "Falha fechada".
     """
     grupo = grupo_do_caminho(raiz, caminho)
     id_imagem = identificador(caminho)
@@ -274,6 +459,7 @@ def materializar_imagem(
 
     bruto, inclinacao, intercepto = ler_bruto(caminho)
     hu = converter_para_hu(bruto, inclinacao, intercepto)
+    afericao = aferir_conversao(hu, grupo, id_imagem, metadados)
 
     mascara = mascara_nativa(raiz, grupo, id_imagem, metadados)
     # Área ANTES do resize: é a área física real (ver docstring do módulo).
@@ -302,7 +488,7 @@ def materializar_imagem(
         arquivo.parent.mkdir(parents=True, exist_ok=True)
         np.save(arquivo, vetor)
 
-    return {
+    linha_indice = {
         "id": str(id_imagem),
         "grupo": grupo,
         "caminho_origem": caminho_relativo(raiz, caminho),
@@ -323,18 +509,12 @@ def materializar_imagem(
         "sha256_origem": sha256_do_arquivo(caminho),
         "sha256_pixeldata": sha256_do_pixel_data(caminho),
     }
+    return linha_indice, afericao
 
 
 def escrever_indice(destino_indice: Path, linhas: list[dict[str, str]]) -> int:
-    """Grava o índice ordenado por `(grupo, id)`, para diff legível."""
-    ordenadas = sorted(linhas, key=lambda linha: (linha["grupo"], int(linha["id"])))
-    destino_indice.parent.mkdir(parents=True, exist_ok=True)
-    # newline="" é obrigatório no Windows: sem isso o csv grava "\r\r\n".
-    with destino_indice.open("w", encoding="utf-8", newline="") as fh:
-        escritor = csv.DictWriter(fh, fieldnames=COLUNAS_INDICE, lineterminator="\n")
-        escritor.writeheader()
-        escritor.writerows(ordenadas)
-    return len(ordenadas)
+    """Grava o índice do cache."""
+    return escrever_csv(destino_indice, COLUNAS_INDICE, linhas)
 
 
 def imagens_a_materializar(raiz: Path, caminho_exclusoes: Path) -> list[Path]:
@@ -359,11 +539,19 @@ def materializar(
     *,
     forcar: bool = False,
     progresso: bool = False,
-) -> list[dict[str, str]]:
-    """Caminho completo: travessia → materialização por imagem → índice.
+    destino_afericao: Path | None = None,
+    destino_candidatas: Path | None = None,
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Travessia → materialização e aferição por imagem → índice e CSVs.
 
-    O índice é escrito **uma única vez, ao final**, de propósito (ver "Falha
-    fechada" na docstring do módulo).
+    Devolve `(linhas do índice, linhas da aferição)`.
+
+    **Conjunto aferido, declarado:** todas as imagens materializadas, isto é, a
+    base menos as exclusões de `escopo = total`. Aferição e índice saem da mesma
+    lista, então a igualdade dos dois conjuntos é estrutural, não uma promessa.
+
+    Os três CSVs são escritos **uma única vez, ao final**, de propósito (ver
+    "Falha fechada" na docstring do módulo).
     """
     destino_indice = destino / NOME_INDICE
     exigir_cache_ausente(destino_indice, forcar)
@@ -372,13 +560,29 @@ def materializar(
     rotulos_externos = ler_rotulos_externos(raiz)
 
     linhas: list[dict[str, str]] = []
+    afericoes: list[dict[str, str]] = []
     for posicao, caminho in enumerate(alvos, start=1):
-        linhas.append(materializar_imagem(raiz, caminho, destino, rotulos_externos))
+        linha, afericao = materializar_imagem(raiz, caminho, destino, rotulos_externos)
+        linhas.append(linha)
+        afericoes.append(afericao)
         if progresso and posicao % 250 == 0:
             print(f"  {posicao}/{len(alvos)} imagens materializadas", flush=True)
 
     escrever_indice(destino_indice, linhas)
-    return linhas
+    if destino_afericao is not None:
+        escrever_csv(destino_afericao, COLUNAS_AFERICAO, afericoes)
+    if destino_candidatas is not None:
+        origem_por_id = {(l["grupo"], l["id"]): l["caminho_origem"] for l in linhas}
+        escrever_csv(
+            destino_candidatas,
+            COLUNAS_CANDIDATAS,
+            [
+                candidata_de(afericao, origem_por_id[(afericao["grupo"], afericao["id"])])
+                for afericao in afericoes
+                if afericao["veredito"] in VEREDITOS_CANDIDATOS
+            ],
+        )
+    return linhas, afericoes
 
 
 def construir_analisador() -> argparse.ArgumentParser:
@@ -401,20 +605,46 @@ def construir_analisador() -> argparse.ArgumentParser:
     analisador.add_argument(
         "--forcar", action="store_true", help="regerar por cima de um cache existente"
     )
+    aqui = Path(__file__).resolve().parent
+    analisador.add_argument(
+        "--afericao",
+        type=Path,
+        default=aqui / "afericao_hu.csv",
+        help="CSV de aferição de HU (commitado, evidência de PREP-01)",
+    )
+    analisador.add_argument(
+        "--candidatas",
+        type=Path,
+        default=aqui / "candidatas_hu_implausivel.csv",
+        help="CSV de candidatas a exclusão por HU (NÃO é exclusoes.csv)",
+    )
     return analisador
 
 
 def main() -> int:
     argumentos = construir_analisador().parse_args()
     destino = raiz_do_cache(resolver_raiz_saida(argumentos.raiz_saida), argumentos.versao)
-    linhas = materializar(
+    linhas, afericoes = materializar(
         argumentos.raiz,
         destino,
         argumentos.exclusoes,
         forcar=argumentos.forcar,
         progresso=True,
+        destino_afericao=argumentos.afericao,
+        destino_candidatas=argumentos.candidatas,
     )
     print(f"{len(linhas)} imagens materializadas em {destino}")
+    por_veredito: dict[str, int] = {}
+    for afericao in afericoes:
+        por_veredito[afericao["veredito"]] = por_veredito.get(afericao["veredito"], 0) + 1
+    print(f"aferição gravada em {argumentos.afericao}")
+    for veredito in sorted(por_veredito):
+        print(f"  {veredito}: {por_veredito[veredito]}")
+    candidatas = sum(por_veredito.get(v, 0) for v in sorted(VEREDITOS_CANDIDATOS))
+    print(
+        f"{candidatas} candidata(s) em {argumentos.candidatas} — nenhuma exclusão "
+        "foi escrita: a decisão é da usuária (checkpoint do plano 02-05)"
+    )
     return 0
 
 
