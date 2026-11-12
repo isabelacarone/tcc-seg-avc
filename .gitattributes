@@ -6,3 +6,8 @@
 # O manifesto de integridade (REPRO-02) e comparado byte a byte por diff para
 # provar determinismo; conversao de fim de linha quebraria essa comparacao.
 *.csv text eol=lf
+
+# estratos.json faz parte do artefato congelado do split e e verificado por
+# regeneracao byte a byte; com core.autocrlf=true o checkout o devolveria em
+# CRLF e a verificacao falharia em outra maquina, nao por defeito do codigo.
+*.json text eol=lf
