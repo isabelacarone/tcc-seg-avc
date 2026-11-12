@@ -37,7 +37,7 @@ key-files:
   modified:
     - 04-experimentos/testes/test_base_real.py
     - .gitattributes
-  nao-commitados-ainda:
+  congelados:
     - 02-dados/splits/split_interno.csv
     - 02-dados/splits/split_externo.csv
     - 02-dados/splits/estratos.json
@@ -49,21 +49,21 @@ key-decisions:
   - "*.json passa a ter eol=lf no .gitattributes — com core.autocrlf=true o checkout devolveria estratos.json em CRLF e a verificacao falharia em outra maquina"
   - "avaliacao/ e pacote novo; treinamento/dados.py expoe ler_registros para reuso, e a dependencia corre so nessa direcao"
 
-requirements-completed: []
+requirements-completed: [PREP-05, PREP-06]
 
-duration: ~55min
-completed: pendente (checkpoint da Task 4 em aberto)
+duration: ~70min
+completed: 2026-11-12
 ---
 
-# Phase 02 Plano 06: Splits congelados — Summary (parcial, aguardando checkpoint)
+# Phase 02 Plano 06: Splits congelados — Summary
 
-**A partição 70/15/15 foi gerada sobre as 6.830 imagens do pool — 6.630 internas em 7 estratos e 200 externas intocadas — com semente 42 em gerador isolado, regeneração byte a byte verificada na base real, e as 7 verificações de `validar_splits.py` passando. Os três artefatos estão na árvore de trabalho e NÃO foram commitados: o congelamento depende do aprovado da usuária na Task 4.**
+**A partição 70/15/15 foi gerada sobre as 6.830 imagens do pool — 6.630 internas em 7 estratos e 200 externas intocadas — com semente 42 em gerador isolado, regeneração byte a byte verificada na base real, e as 7 verificações de `validar_splits.py` passando. A usuária conferiu os 7 itens e aprovou: o commit `6c8aa4b`, de 2026-11-12, congelou a partição.**
 
 ## Performance
 
 - **Duration:** ~55 min
-- **Tasks:** 3/3 automáticas concluídas; Task 4 (checkpoint) em aberto
-- **Files:** 7 criados, 2 modificados, 3 gerados e não commitados
+- **Tasks:** 3/3 automáticas + checkpoint aprovado pela usuária
+- **Files:** 7 criados, 2 modificados, 3 artefatos de dados congelados
 - **Suíte:** **184 testes passando** (eram 166) — nenhuma regressão
 
 ## Accomplishments
@@ -84,7 +84,7 @@ completed: pendente (checkpoint da Task 4 em aberto)
 - `test_nenhum_modulo_de_treinamento_importa_avaliacao` percorre os `.py` de `treinamento/` com `ast` e falha se algum importar `avaliacao`. É a guarda que não depende de ninguém ler a docstring: o `ValueError` pode ser removido num refactor sem quebrar mais nada, e o vazamento só apareceria no número final do artigo.
 - `RegistroSplit` é dataclass frozen com os campos convertidos (`rotulo` int, `alvo_trilha_b` bool): rótulo em texto seria verdadeiro em qualquer teste booleano, inclusive `"0"`.
 
-### Task 3 — CSVs reais gerados e validados, **sem commit** (commits `d356338`, `fb67921`)
+### Task 3 — CSVs reais gerados e validados, **antes de qualquer commit** (commits `d356338`, `fb67921`)
 
 - `validar_splits.py` cruza por **`sha256_pixeldata`**. A coluna `chave` de `exclusoes.csv` só existe nas 20 cópias já excluídas, então cruzar por ela passaria por construção — garantia falsa é pior que nenhuma. `sha256_origem` também não serve: é hash do arquivo inteiro e cópias de pixels idênticos têm cabeçalho DICOM diferente.
 - `test_validar_splits_na_base_real` e `test_regeneracao_dos_splits_reais_e_byte_identica` (marcador `base`) leem o arquivo que vai para o repositório. Fixture verde com CSV real errado seria o pior resultado possível num artefato irreversível.
@@ -170,9 +170,15 @@ RESULTADO: todas as 7 verificacoes passaram
 
 ## Estado do congelamento
 
-**O teste NÃO está congelado ainda.** Os três artefatos estão na árvore de trabalho, não commitados, exatamente como a Task 3 exige. O commit que os congela depende da confirmação explícita da usuária no checkpoint da Task 4.
+**O CONJUNTO DE TESTE ESTÁ CONGELADO DESDE O COMMIT `6c8aa4b`, de 2026-11-12.**
 
-Quando esse commit acontecer: **a partir dele o conjunto de teste está congelado**, e qualquer regeração do split invalida comparações com qualquer resultado já produzido — regerar depois de treinar não é um recomeço, é a perda da capacidade de comparar.
+Qualquer regeração do split **invalida comparações com qualquer resultado já produzido** — regerar depois de treinar não é um recomeço, é a perda da capacidade de comparar. Todo número do artigo pressupõe exatamente esta partição.
+
+### Task 4 — a conferência que precedeu o congelamento
+
+A Task 3 gerou os três artefatos e **não** os commitou; eles ficaram na árvore de trabalho até a conferência. A usuária recebeu os 7 itens com números reais (contagens por split e classe, estratos e fronteiras, exclusões por motivo e escopo, tamanho da External_Test, ausência de `Bleeding/12002`, as duas colunas de Trilha B e a saída completa de `validar_splits.py`), e os números foram reconferidos de forma independente pelo orquestrador antes de chegarem a ela — inclusive a identidade `2.204 = 1.130 + 1.074` e `193 = 200 − 7`. Só depois do aprovado veio `6c8aa4b`, com os três arquivos e nada mais: o commit do congelamento é o que alguém vai querer achar, citar e eventualmente reverter isoladamente, e misturá-lo com documentação atrapalharia as três coisas.
+
+Aceitos explicitamente no checkpoint, sem alteração: o tercil descritivo da External_Test, `estratos.json` sem carimbo de tempo, e `*.json text eol=lf`.
 
 ## Deviations from Plan
 
@@ -204,7 +210,7 @@ Nenhum.
 
 ## Threat Flags
 
-Nenhuma superfície nova fora do `<threat_model>`. T-02-12, T-02-13, T-02-15, T-02-16, T-02-19 e T-02-20 têm teste correspondente; T-02-17 é o checkpoint da Task 4, em aberto; T-02-14 segue aceita por decisão explícita da usuária.
+Nenhuma superfície nova fora do `<threat_model>`. T-02-12, T-02-13, T-02-15, T-02-16, T-02-19 e T-02-20 têm teste correspondente; T-02-17 foi exercido de verdade (geração sem commit + conferência humana antes do congelamento); T-02-14 segue aceita por decisão explícita da usuária.
 
 ## Verification
 
@@ -212,7 +218,8 @@ Nenhuma superfície nova fora do `<threat_model>`. T-02-12, T-02-13, T-02-15, T-
 - `uv run pytest -m base` → 12 passed (eram 10)
 - `uv run python .../validar_splits.py ...` → exit 0, 7/7
 - Gate do plano em `gerar_splits.py`: `default_rng` ✓, sem `fixar_sementes` ✓, sem scikit-learn ✓, `lineterminator` ✓
-- `git status --porcelain 02-dados/splits/` → os três artefatos como `??`, não commitados ✓
+- `git status --porcelain 02-dados/splits/` antes do checkpoint → os três artefatos como `??`, não commitados ✓
+- Após o aprovado: `6c8aa4b` com exatamente os três artefatos de dados, sem documentação junto ✓
 
 ## Self-Check: PASSED
 
@@ -220,7 +227,7 @@ Nenhuma superfície nova fora do `<threat_model>`. T-02-12, T-02-13, T-02-15, T-
 - `04-experimentos/preprocessamento/validar_splits.py` — FOUND
 - `04-experimentos/treinamento/dados.py` — FOUND
 - `04-experimentos/avaliacao/dados_avaliacao.py` — FOUND
-- `02-dados/splits/split_interno.csv` (6.631 linhas com cabeçalho) — FOUND, não commitado
-- `02-dados/splits/split_externo.csv` (201 linhas com cabeçalho) — FOUND, não commitado
-- `02-dados/splits/estratos.json` — FOUND, não commitado
-- Commits `2f1bc57`, `7bb6ce3`, `d94d9d4`, `88d47c6`, `7e940fe`, `d356338`, `fb67921` — FOUND
+- `02-dados/splits/split_interno.csv` (6.631 linhas com cabeçalho) — FOUND, congelado em `6c8aa4b`
+- `02-dados/splits/split_externo.csv` (201 linhas com cabeçalho) — FOUND, congelado em `6c8aa4b`
+- `02-dados/splits/estratos.json` — FOUND, congelado em `6c8aa4b`
+- Commits `2f1bc57`, `7bb6ce3`, `d94d9d4`, `88d47c6`, `7e940fe`, `d356338`, `fb67921`, `6c8aa4b` — FOUND

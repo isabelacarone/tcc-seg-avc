@@ -11,7 +11,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
 - [x] **Phase 1: Fundação e Reprodutibilidade** - Ambiente pinado, manifesto de integridade e infra de experimentos (seeds, configs, checkpoints fora do sync) (completed 2026-11-11)
-- [ ] **Phase 2: Pré-processamento e Splits Congelados** - DICOM→HU, janelas, dedup por hash, máscaras derivadas e CSVs de split versionados com teste congelado
+- [x] **Phase 2: Pré-processamento e Splits Congelados** - DICOM→HU, janelas, dedup por hash, máscaras derivadas e CSVs de split versionados com teste congelado (completed 2026-11-12)
 - [ ] **Phase 3: Trilha B — U-Net de Referência** - Dataset/dataloader, treino com PerdaCombinada e inferência determinística
 - [ ] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência
 - [ ] **Phase 5: Avaliação de Segmentação** - Dice, FP em negativas, erro de área, HD95, ASSD, ICs por bootstrap e relatório com limitações
@@ -58,7 +58,7 @@ Plans:
 - [x] 02-03: Geometria isotrópica e derivação das máscaras OVERLAY−PNG (PREP-04)
 - [x] 02-04: Configuração de pré-processamento e deduplicação por hash (PREP-03, PREP-06)
 - [x] 02-05: Materialização do cache HU e aferição de 100% da base (PREP-01, PREP-02)
-- [ ] 02-06: Geração dos CSVs de split e guarda do teste congelado (PREP-05, PREP-06)
+- [x] 02-06: Geração dos CSVs de split e guarda do teste congelado (PREP-05, PREP-06)
 
 ### Phase 3: Trilha B — U-Net de Referência
 **Goal**: U-Net de referência treina em GPU local com a PerdaCombinada e produz máscaras preditas determinísticas para validação
@@ -142,7 +142,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
-| 2. Pré-processamento e Splits Congelados | 5/6 | In Progress|  |
+| 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
 | 3. Trilha B — U-Net de Referência | 0/3 | Not started | - |
 | 4. Trilha B — nnU-Net 2D | 0/2 | Not started | - |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |
