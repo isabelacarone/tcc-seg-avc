@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: discussing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-11-11T22:05:00.000Z"
-last_activity: 2026-11-11 -- Phase 02 context gathered (D-19..D-28)
+status: executing
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-11-12T00:00:00.000Z"
+last_activity: 2026-11-12 -- Plano 02-01 executado (decodificacao DICOM + Wave 0 de testes)
 progress:
   total_phases: 7
   completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
+  total_plans: 8
+  completed_plans: 3
   percent: 14
 ---
 
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 
 ## Current Position
 
-Phase: 02 (pr-processamento-e-splits-congelados) — PLANNED
-Plan: 0 of 6 executados (6 planos escritos, verificados em duas rodadas)
-Status: Planos prontos. Contexto D-19..D-30, pesquisa, validação e 6 PLAN.md commitados.
-        Próximo passo: `/gsd-execute-phase 2`. A wave 1 começa pelo `uv add` dos plugins de
-        decodificação (D-29), que tem checkpoint de confirmação.
-Last activity: 2026-11-12 -- Phase 02 planejada e verificada
+Phase: 02 (pr-processamento-e-splits-congelados) — EM EXECUÇÃO
+Plan: 1 of 6 executados (02-01 completo)
+Status: Bloqueador de decodificação removido. Os 3 plugins estão pinados no lock, o
+        `requirements.txt` foi reexportado, o marcador `base` existe e a Wave 0 de testes
+        está no lugar. Suíte em 62 testes. Próximo passo: plano 02-02 (conversão HU).
+Last activity: 2026-11-12 -- Plano 02-01 executado
 
 **Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
 confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão por HU (02-05) e
@@ -62,6 +62,7 @@ Progress: [█░░░░░░░░░] 14% (1 de 7 fases)
 *Updated after each plan completion*
 | Phase 01 P01 | 30m | 4 tasks | 16 files |
 | Phase 01 P02 | ~40 min | 4 tasks | 12 files |
+| Phase 02 P01 | ~25 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -73,6 +74,8 @@ Recent decisions affecting current work:
 - Init: nnU-Net via framework oficial (nnunetv2), não implementação própria
 - Init: treino em GPU local; smoke tests em CPU
 - Init: estrutura horizontal — splits congelados (Phase 2) antes de qualquer treino
+- [02-01] D-29 executado: `pylibjpeg` 2.1.0, `pylibjpeg-libjpeg` 2.5.0 e `pylibjpeg-openjpeg` 2.6.0 pinados, com confirmação humana de legitimidade antes do install
+- [02-01] Instalar apesar da **GPL v3.0** do `pylibjpeg-libjpeg` — decisão da usuária, informada da licença. Não obriga nada enquanto o código não é distribuído, mas o depósito público (CLAIM item 43, Phase 5) exige decisão antes de acontecer
 
 ### Pending Todos
 
@@ -83,7 +86,7 @@ None yet.
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
 - [Phase 2] **A External_Test não tem subtipo.** Seu `labels.csv` é `image_id,Stroke` com valor **binário** — 130 negativas e 70 positivas —, então não se sabe se uma positiva é isquêmica ou hemorrágica (verificado no disco em 2026-11-12). **Consequência para o artigo:** a validação externa pode reportar desempenho global, mas **não por subtipo**. Isso precisa estar declarado nas limitações, e nenhuma tabela de resultados externos pode ser quebrada por Ischemia/Bleeding.
-- [Phase 2] **15 DICOMs não decodificam no ambiente atual** (`JPEG Lossless Process 14 SV1`; 14 em Ischemia, 1 na External_Test). A base inteira é comprimida e os outros 6.835 só funcionam porque o Pillow serve de plugin J2K por acaso, sem declaração. Tratamento: D-29 acrescenta `pylibjpeg` + 2 plugins ao ambiente pinado, como primeira tarefa da Phase 2.
+- [RESOLVIDO 2026-11-12 no plano 02-01] ~~**15 DICOMs não decodificam no ambiente atual** (`JPEG Lossless Process 14 SV1`; 14 em Ischemia, 1 na External_Test). A base inteira é comprimida e os outros 6.835 só funcionam porque o Pillow serve de plugin J2K por acaso, sem declaração. Tratamento: D-29 acrescenta `pylibjpeg` + 2 plugins ao ambiente pinado, como primeira tarefa da Phase 2.~~ Executado: os 15 decodificam e o teste `-k sintaxe` verifica todos eles. Pillow e pylibjpeg provaram equivalência bit a bit em 100 imagens, então o cache dos próximos planos não depende do plugin instalado.
 - [Phase 2] `RescaleIntercept` tem 4 valores distintos, incluindo **−8192 em 393 imagens** do grupo Normal, e `RescaleType` mistura `US`/`HU`/`H`; `BitsStored` varia 12/13/16 e `PixelRepresentation` 0/1. Conversão HU errada corrompe janelamento, treino e métricas **sem quebrar nada**. Delegado à pesquisa da Phase 2, que deve propor validação (ar ≈ −1000 HU, água ≈ 0 HU) como teste pytest.
 - [RESOLVIDO 2026-11-11] ~~Projeto em pasta OneDrive~~ — o projeto foi movido para `C:\tcc`, fora de qualquer pasta sincronizada. Base copiada com integridade verificada pelo manifesto (zero divergências nos 16.324 arquivos). A cópia antiga em `OneDrive\Desktop\tcc` foi deletada em 2026-11-11, conferida antes (base byte a byte idêntica, árvore limpa, nenhum commit exclusivo). Confirmado por registro que a única raiz de sync é `C:\Users\<usuária>\OneDrive`, logo as raízes de escrita estão fora dela — isso fecha o checkpoint humano da Task 5 do plano 01-01.
 - [RESOLVIDO 2026-11-11] ~~Único backup off-machine é o git~~ — backup de três pernas: máquina, GitHub privado e SSD externo via `01-ambiente/backup-ssd.ps1` (verificado contra o manifesto). **Risco residual aceito:** as três cópias ficam no mesmo local físico, então incêndio/roubo não estão cobertos; o GitHub é a única perna fora de casa e não contém a base. Mitigação: a base é redownloadável do Kaggle e o manifesto versionado prova a identidade bit a bit. **Hábito necessário:** `git push` ao fim de cada sessão — commit não enviado é trabalho sem cópia fora da máquina.
@@ -102,10 +105,10 @@ None yet.
 
 | Category | Item | Status | Deferred At |
 |----------|------|--------|-------------|
-| *(none)* | | | |
+| Licenciamento | GPL v3.0 do `pylibjpeg-libjpeg` precisa de decisão antes do depósito público do código (CLAIM item 43) | Pendente para a Phase 5 | 02-01 |
 
 ## Session Continuity
 
-Last session: 2026-11-11T14:10:59.207Z
-Stopped at: Phase 1 context gathered
+Last session: 2026-11-12
+Stopped at: Completed 02-01-PLAN.md
 Resume file: None
