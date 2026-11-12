@@ -25,10 +25,16 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 
 ## Current Position
 
-Phase: 02 (pr-processamento-e-splits-congelados) — DISCUSSED
-Plan: 0 of 3 (planos previstos no ROADMAP, ainda não criados)
-Status: Contexto travado (D-19..D-28) em `02-CONTEXT.md`; próximo passo `/gsd-plan-phase 2`
-Last activity: 2026-11-11 -- Phase 02 context gathered
+Phase: 02 (pr-processamento-e-splits-congelados) — PLANNED
+Plan: 0 of 6 executados (6 planos escritos, verificados em duas rodadas)
+Status: Planos prontos. Contexto D-19..D-30, pesquisa, validação e 6 PLAN.md commitados.
+        Próximo passo: `/gsd-execute-phase 2`. A wave 1 começa pelo `uv add` dos plugins de
+        decodificação (D-29), que tem checkpoint de confirmação.
+Last activity: 2026-11-12 -- Phase 02 planejada e verificada
+
+**Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
+confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão por HU (02-05) e
+conferência da partição antes do congelamento (02-06).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
@@ -76,6 +82,8 @@ None yet.
 
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
+- [Phase 2] **A External_Test não tem subtipo.** Seu `labels.csv` é `image_id,Stroke` com valor **binário** — 130 negativas e 70 positivas —, então não se sabe se uma positiva é isquêmica ou hemorrágica (verificado no disco em 2026-11-12). **Consequência para o artigo:** a validação externa pode reportar desempenho global, mas **não por subtipo**. Isso precisa estar declarado nas limitações, e nenhuma tabela de resultados externos pode ser quebrada por Ischemia/Bleeding.
+- [Phase 2] **15 DICOMs não decodificam no ambiente atual** (`JPEG Lossless Process 14 SV1`; 14 em Ischemia, 1 na External_Test). A base inteira é comprimida e os outros 6.835 só funcionam porque o Pillow serve de plugin J2K por acaso, sem declaração. Tratamento: D-29 acrescenta `pylibjpeg` + 2 plugins ao ambiente pinado, como primeira tarefa da Phase 2.
 - [Phase 2] `RescaleIntercept` tem 4 valores distintos, incluindo **−8192 em 393 imagens** do grupo Normal, e `RescaleType` mistura `US`/`HU`/`H`; `BitsStored` varia 12/13/16 e `PixelRepresentation` 0/1. Conversão HU errada corrompe janelamento, treino e métricas **sem quebrar nada**. Delegado à pesquisa da Phase 2, que deve propor validação (ar ≈ −1000 HU, água ≈ 0 HU) como teste pytest.
 - [RESOLVIDO 2026-11-11] ~~Projeto em pasta OneDrive~~ — o projeto foi movido para `C:\tcc`, fora de qualquer pasta sincronizada. Base copiada com integridade verificada pelo manifesto (zero divergências nos 16.324 arquivos). A cópia antiga em `OneDrive\Desktop\tcc` foi deletada em 2026-11-11, conferida antes (base byte a byte idêntica, árvore limpa, nenhum commit exclusivo). Confirmado por registro que a única raiz de sync é `C:\Users\<usuária>\OneDrive`, logo as raízes de escrita estão fora dela — isso fecha o checkpoint humano da Task 5 do plano 01-01.
 - [RESOLVIDO 2026-11-11] ~~Único backup off-machine é o git~~ — backup de três pernas: máquina, GitHub privado e SSD externo via `01-ambiente/backup-ssd.ps1` (verificado contra o manifesto). **Risco residual aceito:** as três cópias ficam no mesmo local físico, então incêndio/roubo não estão cobertos; o GitHub é a única perna fora de casa e não contém a base. Mitigação: a base é redownloadável do Kaggle e o manifesto versionado prova a identidade bit a bit. **Hábito necessário:** `git push` ao fim de cada sessão — commit não enviado é trabalho sem cópia fora da máquina.
