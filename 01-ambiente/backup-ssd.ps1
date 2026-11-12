@@ -137,6 +137,11 @@ Write-Host "[2/3] Atualizando mirror do git -> $mirror ..."
 # stderr do git num ErrorRecord (NativeCommandError) e aborta o script, mesmo
 # com o git retornando 0 -- e o git escreve progresso normal em stderr.
 if (Test-Path -LiteralPath (Join-Path $mirror "HEAD")) {
+    # Reaponta o remoto para a origem ATUAL antes de buscar. Sem isso, mover o
+    # repositorio de pasta faz o mirror continuar buscando no caminho antigo e
+    # falhar com "does not appear to be a git repository" - aconteceu na mudanca
+    # de C:\tcc para C:\dev\uvv\tcc.
+    & git --git-dir=$mirror remote set-url origin $Origem | Out-Null
     & git --git-dir=$mirror remote update --prune | Out-Null
 } else {
     if (Test-Path -LiteralPath $mirror) { Remove-Item -LiteralPath $mirror -Recurse -Force }
