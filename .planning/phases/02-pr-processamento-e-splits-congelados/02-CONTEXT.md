@@ -103,10 +103,42 @@ de `PixelSpacing`**. Imagens não-512 são ~3–4% e muitas são não-quadradas 
   RTX 2060 de 6 GB. Alternativa recusada: um experimento por janela (dobraria o número de
   treinos).
 
+### Decisões acrescentadas após a pesquisa técnica (2026-11-11)
+
+- **D-29:** **Adicionar os plugins de decodificação do pydicom.** A base é 100% comprimida —
+  6.835 DICOMs em `JPEG 2000 Lossless` e **15 em `JPEG Lossless, Non-Hierarchical,
+  First-Order Prediction (Process 14 SV1)`** (14 em Ischemia, 1 em External_Test). Os 15
+  levantam `RuntimeError` em `ds.pixel_array` no ambiente da Phase 1 — confirmado de forma
+  independente pelo orquestrador, não só pela pesquisa. Decisão: `uv add` de `pylibjpeg`,
+  `pylibjpeg-libjpeg` e `pylibjpeg-openjpeg`, pinados no lock, com `requirements.txt`
+  reexportado (senão REPRO-01 passa a mentir). Isso recupera as 15 imagens **e** remove a
+  dependência implícita e não declarada de o Pillow estar servindo de decodificador J2K.
+  Alternativa recusada: excluir os 15 arquivos — seria exclusão por limitação de ferramenta,
+  não por problema do dado, e custaria 1 imagem da External_Test. **Esta é a primeira tarefa
+  da fase**: nada mais roda até o fim sem ela.
+- **D-30:** **D-24 mantido, com o número de variabilidade de anotação registrado.** A pesquisa
+  mediu as máscaras dos 19 pares duplicados: 14 são idênticas, e **5 têm anotações
+  materialmente diferentes para a mesma imagem** — Dice entre as duas anotações de 0,8365,
+  0,8692, 0,8770, 0,9127 e 0,9749. O critério de menor ID (D-24) continua, por ser
+  reprodutível e porque desempatar 5 imagens entre 2.220 por "anotação mais completa"
+  introduziria critério arbitrário. O valor do achado é outro: é uma **estimativa de
+  variabilidade inter-anotação medida na própria base**, que funciona como **teto empírico do
+  Dice alcançável** — um modelo em 0,90 estaria dentro do ruído da verdade de referência.
+  Gravar `dice_entre_anotacoes` na lista de exclusões e levar o número para a discussão do
+  artigo, junto da contaminação de D-23.
+
 ### Claude's Discretion
 
-- **Conversão para Unidades Hounsfield (PREP-01) — decisão delegada à pesquisa técnica, com
-  ponto de atenção registrado.** A auditoria encontrou 4 valores de `RescaleIntercept`
+- **Conversão para Unidades Hounsfield (PREP-01) — RESPONDIDA pela pesquisa em 2026-11-11.
+  Ver `02-RESEARCH.md` §"Conversão HU: o veredito".** Veredito medido em 319 imagens: a
+  fórmula simples `pixel × RescaleSlope + RescaleIntercept` **basta**, inclusive para as 393
+  imagens de intercept −8192 (que dão ar em −1001 HU e parênquima em 38 HU — os melhores
+  números da base). Nenhuma exclusão. `RescaleType` (`US`/`HU`/`H`) é só rotulagem e **não
+  deve ramificar código**. O problema real é outro: sentinelas de fora-do-campo-de-visão
+  variando por arquivo (−3024, −2048, −2000 HU) em até 40% dos pixels de uma imagem →
+  **clamp em [−1024, 3071] dentro da função de conversão**, e **não usar `PixelPaddingValue`**,
+  que esta base codifica errado. O registro original da dúvida segue abaixo como histórico.
+  A auditoria encontrou 4 valores de `RescaleIntercept`
   (−1024 em 2.770, 0 em 1.231, **−8192 em 393**, −1200 em 33, só no grupo Normal) e
   `RescaleType` misturando `US` (2.356), `HU` (2.038) e `H` (33); além disso `BitsStored`
   varia entre 16/12/13 e `PixelRepresentation` entre 0 e 1. O intercept −8192 é incomum e
