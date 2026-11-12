@@ -17,6 +17,7 @@ from collections import defaultdict
 import numpy as np
 import pydicom
 import pytest
+from PIL import Image
 from pydicom.pixels import get_decoder, pixel_array
 
 from treinamento.imagem import (
@@ -25,6 +26,7 @@ from treinamento.imagem import (
     ler_bruto,
     moda_do_parenquima,
 )
+from treinamento.mascaras import derivar_mascara
 
 # Sintaxes de transferencia conhecidas da base, medidas na auditoria de
 # 2026-11-11: 6.835 arquivos em J2K Lossless e 15 em P14 SV1.
@@ -257,4 +259,87 @@ def test_ancoras_fisicas_da_conversao_hu(amostra_deterministica):
         f"so {verificadas} de {len(amostra)} imagens foram efetivamente "
         f"verificadas (minimo {minimo}); indeterminadas: "
         f"{len(indeterminadas)}\n" + "\n".join(indeterminadas[:20])
+    )
+
+
+# A External_Test e o unico grupo com MASKS dos autores: 200 imagens, das
+# quais 63 tem anotacao nao vazia. O minimo abaixo existe para que uma mudanca
+# na base, ou um bug de travessia, nao transforme este teste em verde vazio
+# sobre zero imagens -- que e a forma mais facil de uma prova de equivalencia
+# mentir.
+PARES_ANOTADOS_MINIMO = 63
+
+
+def _binarizar_referencia(caminho):
+    """MASK dos autores em booleano, com o alfa descartado (mesmo motivo de D-25)."""
+    vetor = np.array(Image.open(caminho))
+    if vetor.ndim == 3:
+        vetor = vetor[..., :3].max(axis=-1)
+    return vetor > 0
+
+
+@pytest.mark.base
+def test_dice_referencia_da_mascara_derivada_contra_as_masks(raiz_base):
+    """Dice 1,0 contra as MASKS dos autores nas anotadas da External_Test.
+
+    Este e o UNICO teste da fase que valida a derivacao de mascara (D-25)
+    contra uma referencia **independente** -- tudo o mais e sintetico e
+    confirma apenas que o codigo faz o que o codigo diz. E ele que sustenta
+    PREP-04 diante de um revisor: a anotacao da Trilha B inteira e derivada de
+    OVERLAY-PNG, e um erro aqui corromperia o alvo de todo o treino sem
+    aparecer em metrica nenhuma.
+
+    Exatamente 1,0, nao "aproximadamente": a medicao existente e 1,0 em todas
+    as 63 anotadas, entao qualquer desvio e regressao de codigo, nao ruido de
+    dado.
+
+    As 137 imagens com MASK vazia tambem sao verificadas, no sentido oposto: a
+    derivacao nao pode inventar lesao onde os autores nao anotaram nada.
+    """
+    pasta = raiz_base / "External_Test"
+    mascaras_referencia = sorted(
+        caminho
+        for caminho in (pasta / "MASKS").iterdir()
+        if caminho.is_file() and not caminho.is_symlink()
+    )
+    assert mascaras_referencia, f"nenhuma MASK encontrada em {pasta / 'MASKS'}"
+
+    anotados = 0
+    vazios = 0
+    divergencias: list[str] = []
+
+    for caminho_mascara in mascaras_referencia:
+        referencia = _binarizar_referencia(caminho_mascara)
+        overlay = np.array(Image.open(pasta / "OVERLAY" / caminho_mascara.name))
+        png = np.array(Image.open(pasta / "PNG" / caminho_mascara.name))
+        derivada = derivar_mascara(overlay, png)
+
+        if not referencia.any():
+            vazios += 1
+            if derivada.any():
+                divergencias.append(
+                    f"{caminho_mascara.name}: MASK de referencia vazia, mas a "
+                    f"derivacao achou {int(derivada.sum())} px de lesao"
+                )
+            continue
+
+        anotados += 1
+        intersecao = int(np.logical_and(derivada, referencia).sum())
+        dice = 2.0 * intersecao / float(derivada.sum() + referencia.sum())
+        if dice != 1.0:
+            divergencias.append(
+                f"{caminho_mascara.name}: Dice {dice:.6f} "
+                f"(derivada {int(derivada.sum())} px, "
+                f"referencia {int(referencia.sum())} px)"
+            )
+
+    assert not divergencias, (
+        f"{len(divergencias)} divergencia(s) contra a referencia dos autores "
+        f"em {anotados} anotadas e {vazios} vazias:\n"
+        + "\n".join(divergencias[:20])
+    )
+    assert anotados >= PARES_ANOTADOS_MINIMO, (
+        f"so {anotados} pares anotados comparados (minimo "
+        f"{PARES_ANOTADOS_MINIMO}); a travessia encontrou "
+        f"{len(mascaras_referencia)} MASKS, das quais {vazios} vazias"
     )
