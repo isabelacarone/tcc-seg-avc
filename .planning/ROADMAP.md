@@ -57,7 +57,7 @@ Plans:
 - [x] 02-02: Conversão DICOM→HU com clamp e janelamento operacional (PREP-01, PREP-02)
 - [x] 02-03: Geometria isotrópica e derivação das máscaras OVERLAY−PNG (PREP-04)
 - [x] 02-04: Configuração de pré-processamento e deduplicação por hash (PREP-03, PREP-06)
-- [ ] 02-05: Materialização do cache HU e aferição de 100% da base (PREP-01, PREP-02)
+- [x] 02-05: Materialização do cache HU e aferição de 100% da base (PREP-01, PREP-02)
 - [ ] 02-06: Geração dos CSVs de split e guarda do teste congelado (PREP-05, PREP-06)
 
 ### Phase 3: Trilha B — U-Net de Referência
@@ -142,7 +142,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
-| 2. Pré-processamento e Splits Congelados | 0/3 | Not started | - |
+| 2. Pré-processamento e Splits Congelados | 5/6 | In Progress|  |
 | 3. Trilha B — U-Net de Referência | 0/3 | Not started | - |
 | 4. Trilha B — nnU-Net 2D | 0/2 | Not started | - |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |

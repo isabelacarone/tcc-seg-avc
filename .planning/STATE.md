@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-04-PLAN.md
-last_updated: "2026-11-12T00:00:00.000Z"
-last_activity: 2026-11-12 -- Plano 02-04 executado (dedup PREP-03 + config de pre-processamento)
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-11-12T21:06:30.515Z"
+last_activity: 2026-11-12
 progress:
   total_phases: 7
   completed_phases: 1
   total_plans: 8
-  completed_plans: 5
+  completed_plans: 7
   percent: 14
 ---
 
@@ -26,18 +26,24 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 02 (pr-processamento-e-splits-congelados) — EM EXECUÇÃO
-Plan: 4 of 6 executados (02-01, 02-02, 02-03 e 02-04 completos)
-Status: Conversão HU (PREP-01), janelamento de 2 canais (PREP-02), geometria
+Plan: 5 of 6 executados (02-01 a 02-05 completos)
+Status: Ready to execute
         isotrópica (D-27) e derivação de máscara (D-25) implementados, com Dice
         1,0 contra as MASKS dos autores em 63 pares. O plano 02-04 fechou
         PREP-03: `02-dados/splits/exclusoes.csv` está commitado com 20
         duplicatas exatas (40 imagens) e 7 exclusões de Trilha B, geração
         idempotente byte a byte. `ConfiguracaoPreprocessamento` entrou no YAML
         versionado com espelho validado das constantes do protocolo, e a
-        metade declarativa de PREP-06 está travada por teste. Suíte em 147
-        testes. Próximo passo: plano 02-05 (materialização do cache HU), que
-        tem checkpoint humano sobre candidatas a exclusão por HU.
-Last activity: 2026-11-12 -- Plano 02-04 executado
+        metade declarativa de PREP-06 está travada por teste. O plano 02-05
+        materializou o cache (6.830 imagens, HU `int16` + máscara `uint8`,
+        5,01 GiB em `tcc-runs/preproc/v1`) e aferiu a conversão HU na base
+        inteira: 6.682 `ok`, 136 `indeterminado`, 12 com parênquima fora da
+        tolerância e **zero** com o âncora de ar fora. No checkpoint a
+        usuária decidiu **não excluir nenhuma** das 12 — `exclusoes.csv`
+        segue com 27 linhas e zero `hu_implausivel`. Suíte em 166 testes.
+        Próximo passo: plano 02-06 (split estratificado e congelamento), que
+        tem checkpoint humano antes do congelamento.
+Last activity: 2026-11-12
 
 **Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
 confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão por HU (02-05) e
@@ -45,7 +51,7 @@ conferência da partição antes do congelamento (02-06).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [█░░░░░░░░░] 14% (1 de 7 fases)
+Progress: [█████████░] 88%
 
 ## Performance Metrics
 
@@ -71,6 +77,7 @@ Progress: [█░░░░░░░░░] 14% (1 de 7 fases)
 | Phase 01 P02 | ~40 min | 4 tasks | 12 files |
 | Phase 02 P01 | ~25 min | 3 tasks | 7 files |
 | Phase 02 P02 | ~35 min | 3 tasks | 5 files |
+| Phase 02 P05 | 75min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -84,6 +91,7 @@ Recent decisions affecting current work:
 - Init: estrutura horizontal — splits congelados (Phase 2) antes de qualquer treino
 - [02-01] D-29 executado: `pylibjpeg` 2.1.0, `pylibjpeg-libjpeg` 2.5.0 e `pylibjpeg-openjpeg` 2.6.0 pinados, com confirmação humana de legitimidade antes do install
 - [02-01] Instalar apesar da **GPL v3.0** do `pylibjpeg-libjpeg` — decisão da usuária, informada da licença. Não obriga nada enquanto o código não é distribuído, mas o depósito público (CLAIM item 43, Phase 5) exige decisão antes de acontecer
+- [02-05] Nenhuma das 12 candidatas a hu_implausivel e excluida — ancora de AR correto nas 12, sem concentracao em combinacao de (Intercept, BitsStored, PixelRepresentation), e o corte em 10 HU corta uma cauda continua; registrado como aprovada=nao
 
 ### Pending Todos
 
@@ -127,5 +135,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-11-12
-Stopped at: Completed 02-04-PLAN.md
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None
