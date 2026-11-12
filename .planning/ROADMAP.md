@@ -45,12 +45,20 @@ Plans:
   3. Máscaras OVERLAY−PNG são geradas para Ischemia/Bleeding, com overlays atípicos tratados e resize consistente imagem+máscara quando ≠ 512×512
   4. CSVs de split treino/val/teste estratificados (semente 42) estão commitados e um script valida estratificação e ausência de duplicatas entre splits
   5. Código de carga de dados de treino recusa o split de teste por construção
-**Plans**: 3 plans
+**Plans**: 6 plans
+
+> Repartido de 3 para 6 no planejamento (2026-11-12). A pesquisa achou um bloqueador que os 3
+> planos originais pressupunham resolvido — a base é 100% comprimida e 15 DICOMs não
+> decodificam sem plugins novos (D-29) — e a materialização do cache HU, decidida com números
+> medidos, é trabalho próprio que não cabia dentro de "conversão e janelamento".
 
 Plans:
-- [ ] 02-01: Conversão DICOM→HU e janelamento operacional
-- [ ] 02-02: Deduplicação por hash e derivação/tratamento das máscaras de treino
-- [ ] 02-03: Geração e validação dos CSVs de split estratificado com guarda do teste congelado
+- [ ] 02-01: Plugins de decodificação, infraestrutura de teste e aferição inicial (PREP-01)
+- [ ] 02-02: Conversão DICOM→HU com clamp e janelamento operacional (PREP-01, PREP-02)
+- [ ] 02-03: Geometria isotrópica e derivação das máscaras OVERLAY−PNG (PREP-04)
+- [ ] 02-04: Configuração de pré-processamento e deduplicação por hash (PREP-03, PREP-06)
+- [ ] 02-05: Materialização do cache HU e aferição de 100% da base (PREP-01, PREP-02)
+- [ ] 02-06: Geração dos CSVs de split e guarda do teste congelado (PREP-05, PREP-06)
 
 ### Phase 3: Trilha B — U-Net de Referência
 **Goal**: U-Net de referência treina em GPU local com a PerdaCombinada e produz máscaras preditas determinísticas para validação
