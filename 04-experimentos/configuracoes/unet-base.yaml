@@ -54,3 +54,41 @@ saida:
   # variável de ambiente TCC_RAIZ_SAIDA; se essa também faltar, é erro
   # explicativo, nunca um default silencioso como "./saidas".
   raiz: null
+
+preprocessamento:
+  # Versão do cache materializado em `<raiz_saida>/preproc/<versao_cache>/`.
+  # Existe para que um bug corrigido no pré-processamento NÃO sobrescreva em
+  # silêncio um cache de 3,3 GiB que já produziu número citado: bastou mudar a
+  # versão e os dois caches coexistem, rastreáveis. Não aceita separador de
+  # caminho nem `..` (o valor compõe um diretório de escrita).
+  versao_cache: v1
+
+  # D-27: maior lado escalado isotropicamente para este valor e o restante
+  # preenchido com fundo, preservando o espaçamento físico — HD95 e ASSD em
+  # milímetros dependem disso.
+  lado_alvo: 512
+
+  # ATENÇÃO — as TRÊS chaves abaixo são DECLARATIVAS, não ajustáveis.
+  # A fonte de verdade operacional é a constante de módulo
+  # (`mascaras.LIMIAR_DIFERENCA`, `imagem.HU_MINIMO`, `imagem.HU_MAXIMO`); elas
+  # aparecem aqui para ficarem citáveis no artigo (CLAIM 2024, item 25) e o
+  # teste `test_config_espelha_as_constantes_do_modulo` exige igualdade entre
+  # os dois lados. Um `--set` sobre elas falha esse teste DE PROPÓSITO: mudar
+  # um invariante do protocolo é alteração de código, com revisão, não override
+  # de linha de comando.
+  #
+  # limiar_diferenca é guarda de REGRESSÃO, não ajuste de sensibilidade:
+  # medido em 563 pares OVERLAY/PNG, a magnitude mínima não-nula da diferença
+  # é 64 e zero pixels caem em [1, 31] — qualquer valor em [1, 63] dá a mesma
+  # máscara. O 32 fica no meio da lacuna para que um overlay futuro com
+  # transparência QUEBRE o teste em vez de degradar em silêncio.
+  limiar_diferenca: 32
+  # Intervalo CT de 12 bits (D-18/PREP-01): o clamp elimina as sentinelas de
+  # fora-do-campo-de-visão que a base usa com valores variáveis por arquivo.
+  hu_minimo: -1024
+  hu_maximo: 3071
+
+  # Artefatos versionados que o pré-processamento consome e produz (PREP-03,
+  # PREP-05). Caminhos relativos à raiz do repositório.
+  caminho_exclusoes: 02-dados/splits/exclusoes.csv
+  caminho_split_interno: 02-dados/splits/split_interno.csv

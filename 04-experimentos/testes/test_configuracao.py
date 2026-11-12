@@ -13,7 +13,9 @@ import pytest
 
 from treinamento.configuracao import (
     VAR_AMBIENTE_RAIZ_SAIDA,
+    ConfiguracaoDados,
     ConfiguracaoExperimento,
+    ConfiguracaoPreprocessamento,
     aplicar_overrides,
     carregar_configuracao,
     carregar_yaml,
@@ -21,6 +23,9 @@ from treinamento.configuracao import (
     resolver_diretorio_execucao,
     resolver_raiz_saida,
 )
+from treinamento.geometria import LADO_ALVO
+from treinamento.imagem import HU_MAXIMO, HU_MINIMO
+from treinamento.mascaras import LIMIAR_DIFERENCA
 
 YAML_REFERENCIA = (
     Path(__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
@@ -148,3 +153,75 @@ def test_configuracao_recusa_semente_fora_da_faixa():
     dados["semente"] = 2**32
     with pytest.raises(ValueError, match=r"\[0, 4294967296\)"):
         construir_configuracao(dados)
+
+
+def test_bloco_preprocessamento_do_yaml_real():
+    """O YAML citável traz o bloco completo, com os valores do protocolo."""
+    config = carregar_configuracao(YAML_REFERENCIA)
+    prep = config.preprocessamento
+    assert isinstance(prep, ConfiguracaoPreprocessamento)
+    assert prep.versao_cache == "v1"
+    assert prep.lado_alvo == 512
+    assert prep.limiar_diferenca == 32
+    assert prep.hu_minimo == -1024
+    assert prep.hu_maximo == 3071
+    assert prep.caminho_exclusoes == "02-dados/splits/exclusoes.csv"
+    assert prep.caminho_split_interno == "02-dados/splits/split_interno.csv"
+
+
+def test_config_espelha_as_constantes_do_modulo():
+    """Espelho validado: YAML e constantes de módulo não podem divergir.
+
+    As constantes são a fonte de verdade operacional; o YAML as declara para
+    serem citáveis. Este teste é o que impede que as duas declarações virem
+    duas verdades diferentes (ver docstring de `ConfiguracaoPreprocessamento`).
+    """
+    prep = carregar_configuracao(YAML_REFERENCIA).preprocessamento
+    assert prep.limiar_diferenca == LIMIAR_DIFERENCA
+    assert prep.hu_minimo == HU_MINIMO
+    assert prep.hu_maximo == HU_MAXIMO
+    assert prep.lado_alvo == LADO_ALVO
+
+
+def test_override_de_preprocessamento_tipa_pelo_caminho_generico():
+    dados = aplicar_overrides(
+        carregar_yaml(YAML_REFERENCIA), ["preprocessamento.lado_alvo=256"]
+    )
+    assert dados["preprocessamento"]["lado_alvo"] == 256
+    assert isinstance(dados["preprocessamento"]["lado_alvo"], int)
+
+
+@pytest.mark.parametrize(
+    ("override", "trecho"),
+    [
+        ("preprocessamento.limiar_diferenca=64", "recebido 64"),
+        ("preprocessamento.limiar_diferenca=0", "recebido 0"),
+        ("preprocessamento.lado_alvo=0", "recebido 0"),
+        ("preprocessamento.hu_minimo=4000", "hu_minimo=4000"),
+        ("preprocessamento.versao_cache=", "recebido ''"),
+        ("preprocessamento.versao_cache=../fora", "recebido '../fora'"),
+    ],
+)
+def test_precondicoes_do_preprocessamento_citam_o_valor(override, trecho):
+    with pytest.raises(ValueError) as erro:
+        carregar_configuracao(YAML_REFERENCIA, overrides=[override])
+    assert trecho in str(erro.value)
+
+
+def test_configuracao_dados_nao_aceita_split_teste():
+    """Metade declarativa da guarda de D-22/PREP-06.
+
+    A outra metade — a recusa no carregador de dados — vem no plano 02-06.
+    """
+    assert "split_teste" not in ConfiguracaoDados.__dataclass_fields__
+    with pytest.raises(TypeError):
+        ConfiguracaoDados(
+            raiz_dataset="02-dados/dataset",
+            split_treino="t.csv",
+            split_validacao="v.csv",
+            split_teste="teste.csv",
+        )
+    with pytest.raises(ValueError, match="split_teste"):
+        carregar_configuracao(
+            YAML_REFERENCIA, overrides=["dados.split_teste=02-dados/splits/teste.csv"]
+        )

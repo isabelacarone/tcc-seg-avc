@@ -153,6 +153,72 @@ class ConfiguracaoTreino:
 
 
 @dataclass(frozen=True)
+class ConfiguracaoPreprocessamento:
+    """Parâmetros do pré-processamento (PREP-01..PREP-04; D-25, D-27).
+
+    Duas naturezas de chave convivem aqui, e a diferença é deliberada:
+
+    - **Ajustáveis**: `versao_cache`, `lado_alvo`, `caminho_exclusoes` e
+      `caminho_split_interno`. São lidos daqui pelo código que os consome.
+    - **Declarativas (espelho validado)**: `limiar_diferenca`, `hu_minimo` e
+      `hu_maximo`. A fonte de verdade operacional continua sendo a constante
+      de módulo (`mascaras.LIMIAR_DIFERENCA`, `imagem.HU_MINIMO/HU_MAXIMO`),
+      porque são invariantes do protocolo, não ajustes — as funções que as
+      usam não as recebem por parâmetro. Elas aparecem no YAML para ficarem
+      **citáveis** no artigo (CLAIM 2024, item 25), e
+      `test_config_espelha_as_constantes_do_modulo` exige igualdade entre os
+      dois lados. Mudar um lado só faz a suíte acusar, em vez de criar uma
+      segunda fonte de verdade que diverge em silêncio.
+    """
+
+    versao_cache: str = "v1"
+    lado_alvo: int = 512
+    limiar_diferenca: int = 32
+    hu_minimo: int = -1024
+    hu_maximo: int = 3071
+    caminho_exclusoes: str = "02-dados/splits/exclusoes.csv"
+    caminho_split_interno: str = "02-dados/splits/split_interno.csv"
+
+    def __post_init__(self) -> None:
+        if not str(self.versao_cache).strip():
+            raise ValueError(
+                "preprocessamento.versao_cache deve ser não vazia; "
+                f"recebido {self.versao_cache!r}"
+            )
+        # O valor compõe `<raiz_saida>/preproc/<versao>/`: separador ou `..`
+        # escreveria fora da raiz resolvida por `resolver_raiz_saida` (T-02-18).
+        if any(parte in str(self.versao_cache) for parte in ("/", "\\", "..")):
+            raise ValueError(
+                "preprocessamento.versao_cache não pode conter separador de caminho "
+                f"nem '..'; recebido {self.versao_cache!r}"
+            )
+        if self.lado_alvo <= 0:
+            raise ValueError(
+                f"preprocessamento.lado_alvo deve ser > 0; recebido {self.lado_alvo}"
+            )
+        # [1, 63] é exatamente a faixa medida como equivalente em 563 pares
+        # (ver mascaras.LIMIAR_DIFERENCA). Fora dela a máscara muda, e isso
+        # tem de ser decisão explícita, não um override distraído.
+        if not 1 <= self.limiar_diferenca <= 63:
+            raise ValueError(
+                "preprocessamento.limiar_diferenca deve estar em [1, 63]; "
+                f"recebido {self.limiar_diferenca}"
+            )
+        if self.hu_minimo >= self.hu_maximo:
+            raise ValueError(
+                "preprocessamento.hu_minimo deve ser < hu_maximo; recebido "
+                f"hu_minimo={self.hu_minimo} e hu_maximo={self.hu_maximo}"
+            )
+        for nome in ("caminho_exclusoes", "caminho_split_interno"):
+            valor = getattr(self, nome)
+            if not str(valor).strip():
+                raise ValueError(
+                    f"preprocessamento.{nome} deve ser um caminho não vazio; "
+                    f"recebido {valor!r}"
+                )
+
+
+@dataclass(frozen=True)
 class ConfiguracaoSaida:
     """Raiz de saída declarada no YAML; `None` delega a `TCC_RAIZ_SAIDA` (D-12)."""
 
@@ -168,6 +234,10 @@ class ConfiguracaoExperimento:
     modelo: ConfiguracaoModelo
     treino: ConfiguracaoTreino
     saida: ConfiguracaoSaida = ConfiguracaoSaida()
+    # Default presente de propósito: as configurações montadas por dicionário
+    # nos testes e nos scripts da Phase 1 não precisam declarar o bloco novo
+    # para continuarem válidas.
+    preprocessamento: ConfiguracaoPreprocessamento = ConfiguracaoPreprocessamento()
 
     def __post_init__(self) -> None:
         if not str(self.nome_experimento).strip():
