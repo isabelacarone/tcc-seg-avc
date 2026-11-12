@@ -1,0 +1,54 @@
+Afericao HU dos DICOM em JPEG Lossless P14 SV1 (1.2.840.10008.1.2.4.70)
+==============================================================================
+Gerado em: 2026-11-12T16:36:51+00:00
+Base: C:\dev\uvv\tcc\02-dados\dataset\Brain_Stroke_CT_Dataset
+Script: 04-experimentos/preprocessamento/aferir_jpegls_p14.py
+
+Por que este relatorio existe
+------------------------------------------------------------------------------
+Estes arquivos sao a combinacao (RescaleIntercept 0, BitsStored 12,
+PixelRepresentation 1), a unica das 7 combinacoes da base sem medicao de
+ancoras fisicos na pesquisa da fase: ate a instalacao de pylibjpeg-libjpeg
+(plano 02-01, D-29) eles levantavam RuntimeError em pixel_array.
+
+Expectativa previa registrada pela pesquisa: que esta familia se comporte
+como as 1.666 imagens de (0, 16, 1), isto e, ar ~ -996 HU e parenquima ~ 33 HU.
+
+Tolerancias (medidas em 319 imagens da base, nao de literatura):
+  mediana do ar       em [-1050, -930] HU
+  moda do parenquima  em [10, 70] HU
+
+Contagem por grupo
+------------------------------------------------------------------------------
+  External_Test: 1
+  Ischemia: 14
+  total: 15
+
+Afericao por arquivo
+------------------------------------------------------------------------------
+arquivo                             interc  bits  repr    dtype    px_ar    ar_HU  paren_HU  veredito
+External_Test/DICOM/11074.dcm            0    12     1    int16   190083  -1001.0      27.0  dentro
+Ischemia/DICOM/10187.dcm                 0    12     1    int16    67691   -981.0      31.0  dentro
+Ischemia/DICOM/10690.dcm                 0    12     1    int16   192698  -1000.0      29.0  dentro
+Ischemia/DICOM/11380.dcm                 0    12     1    int16    77933   -983.0      27.0  dentro
+Ischemia/DICOM/11956.dcm                 0    12     1    int16    99003   -984.0      29.0  dentro
+Ischemia/DICOM/13105.dcm                 0    12     1    int16    65766   -975.0      33.0  dentro
+Ischemia/DICOM/13521.dcm                 0    12     1    int16   184847  -1000.0      31.0  dentro
+Ischemia/DICOM/13625.dcm                 0    12     1    int16    72707   -982.0      33.0  dentro
+Ischemia/DICOM/14173.dcm                 0    12     1    int16   191717  -1000.0      29.0  dentro
+Ischemia/DICOM/14863.dcm                 0    12     1    int16    70381   -982.0      29.0  dentro
+Ischemia/DICOM/15211.dcm                 0    12     1    int16    81033   -984.0      29.0  dentro
+Ischemia/DICOM/15726.dcm                 0    12     1    int16   186470  -1000.0      29.0  dentro
+Ischemia/DICOM/15753.dcm                 0    12     1    int16    75143   -983.0      31.0  dentro
+Ischemia/DICOM/15949.dcm                 0    12     1    int16    92088   -983.0      29.0  dentro
+Ischemia/DICOM/16737.dcm                 0    12     1    int16   188863  -1000.0      29.0  dentro
+
+Resumo
+------------------------------------------------------------------------------
+  mediana do ar:      min -1001.0 / mediana -984.0 / max -975.0 HU
+  moda do parenquima: min 27.0 / mediana 29.0 / max 33.0 HU
+  fora da tolerancia: 0 de 15
+
+VEREDITO: os 15 arquivos convertem para HU dentro da tolerancia pela
+formula simples. A Open Question 4 da pesquisa fecha sem excecao: nenhuma
+das 7 combinacoes da base exige tratamento especial.
