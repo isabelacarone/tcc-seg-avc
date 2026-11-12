@@ -1,0 +1,68 @@
+{
+  "semente": 42,
+  "proporcoes": {
+    "treino": 0.7,
+    "validacao": 0.15,
+    "teste": 0.15
+  },
+  "fronteiras_tercil_mm2": {
+    "Bleeding": {
+      "primeira": 252.875733,
+      "segunda": 693.3531
+    },
+    "Ischemia": {
+      "primeira": 660.021433,
+      "segunda": 1738.143167
+    },
+    "externo_descritivo": {
+      "primeira": 404.104733,
+      "segunda": 1117.288133
+    }
+  },
+  "estratos": {
+    "Bleeding_t1": {
+      "total": 358,
+      "treino": 250,
+      "validacao": 54,
+      "teste": 54
+    },
+    "Bleeding_t2": {
+      "total": 358,
+      "treino": 250,
+      "validacao": 54,
+      "teste": 54
+    },
+    "Bleeding_t3": {
+      "total": 358,
+      "treino": 250,
+      "validacao": 54,
+      "teste": 54
+    },
+    "Ischemia_t1": {
+      "total": 377,
+      "treino": 264,
+      "validacao": 57,
+      "teste": 56
+    },
+    "Ischemia_t2": {
+      "total": 376,
+      "treino": 263,
+      "validacao": 57,
+      "teste": 56
+    },
+    "Ischemia_t3": {
+      "total": 377,
+      "treino": 264,
+      "validacao": 57,
+      "teste": 56
+    },
+    "Normal_t0": {
+      "total": 4426,
+      "treino": 3098,
+      "validacao": 664,
+      "teste": 664
+    }
+  },
+  "total_interno": 6630,
+  "total_externo": 200
+}
