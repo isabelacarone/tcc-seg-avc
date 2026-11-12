@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-01-PLAN.md
+stopped_at: Completed 02-03-PLAN.md
 last_updated: "2026-11-12T00:00:00.000Z"
-last_activity: 2026-11-12 -- Plano 02-01 executado (decodificacao DICOM + Wave 0 de testes)
+last_activity: 2026-11-12 -- Plano 02-03 executado (geometria D-27 + mascaras D-25)
 progress:
   total_phases: 7
   completed_phases: 1
   total_plans: 8
-  completed_plans: 3
+  completed_plans: 4
   percent: 14
 ---
 
@@ -26,13 +26,16 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 02 (pr-processamento-e-splits-congelados) — EM EXECUÇÃO
-Plan: 2 of 6 executados (02-01 e 02-02 completos)
+Plan: 3 of 6 executados (02-01, 02-02 e 02-03 completos)
 Status: Conversão HU (PREP-01) e janelamento de 2 canais (PREP-02) implementados em
         `treinamento/imagem.py`, com o clamp [-1024, 3071] dentro da própria conversão.
         Âncoras físicos verificados em 160 imagens da base real e as 15 imagens
-        JPEG-LS P14 aferidas (15/15 dentro da tolerância). Suíte em 91 testes.
-        Próximo passo: plano 02-03 (geometria).
-Last activity: 2026-11-12 -- Plano 02-02 executado
+        JPEG-LS P14 aferidas (15/15 dentro da tolerância). Geometria isotrópica
+        de D-27 e derivação de máscara de D-25 implementadas em
+        `treinamento/geometria.py` e `treinamento/mascaras.py`, com Dice 1,0
+        contra as MASKS dos autores em 63 pares anotados. Suíte em 126 testes.
+        Próximo passo: plano 02-04 (configuração de pré-processamento e dedup).
+Last activity: 2026-11-12 -- Plano 02-03 executado
 
 **Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
 confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão por HU (02-05) e
@@ -116,5 +119,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-11-12
-Stopped at: Completed 02-01-PLAN.md
+Stopped at: Completed 02-03-PLAN.md
 Resume file: None
