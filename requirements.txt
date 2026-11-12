@@ -44,6 +44,9 @@ numpy==2.5.4
     #   imageio
     #   matplotlib
     #   pandas
+    #   pylibjpeg
+    #   pylibjpeg-libjpeg
+    #   pylibjpeg-openjpeg
     #   scikit-image
     #   scipy
     #   tcc-avc-tc
@@ -111,6 +114,12 @@ pydicom==3.0.2
     # via tcc-avc-tc
 pygments==2.21.0
     # via pytest
+pylibjpeg==2.1.0
+    # via tcc-avc-tc
+pylibjpeg-libjpeg==2.5.0
+    # via tcc-avc-tc
+pylibjpeg-openjpeg==2.6.0
+    # via tcc-avc-tc
 pyparsing==3.3.3
     # via matplotlib
 pytest==9.2.0

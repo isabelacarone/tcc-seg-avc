@@ -10,6 +10,15 @@ dependencies = [
     # Imagem médica
     "pydicom==3.0.2",
     "simpleitk==2.5.7",
+    # Decodificadores exigidos pelas duas sintaxes de transferência da base (D-29):
+    # a base é 100% comprimida — 6.835 DICOMs em JPEG 2000 Lossless e 15 em JPEG
+    # Lossless P14 SV1, que levantavam RuntimeError sem estes plugins. Também remove
+    # a dependência implícita de o Pillow estar servindo de decodificador J2K.
+    # Licenças: pylibjpeg (não declarada no PyPI), openjpeg MIT, libjpeg GPL v3.0 —
+    # ver 01-ambiente/AMBIENTE.md antes de qualquer depósito público do código.
+    "pylibjpeg==2.1.0",
+    "pylibjpeg-libjpeg==2.5.0",
+    "pylibjpeg-openjpeg==2.6.0",
     # Numérico e processamento de imagem
     "numpy==2.5.4",
     "scipy==1.18.1",
@@ -57,3 +66,9 @@ torchvision = [
 pythonpath = ["04-experimentos"]
 testpaths = ["04-experimentos/testes"]
 addopts = "-q --strict-markers"
+# `--strict-markers` acima derruba a coleta INTEIRA diante de um marcador nao
+# declarado, nao so os testes marcados: a chave abaixo e pre-requisito dos testes
+# que leem a base, nao documentacao opcional.
+markers = [
+    "base: testes que leem a base real (gitignored); pulados quando ela está ausente",
+]

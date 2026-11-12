@@ -181,8 +181,31 @@ source 01-ambiente/guarda_ambiente.sh && uv run python -c "import sys; print(sys
 | Python | CPython 3.12.15, fixado por `.python-version` e `requires-python = "==3.12.*"` |
 | Build de GPU | `torch==2.14.1+cu130`, `torchvision==0.29.1+cu130` |
 | Índice CUDA | `https://download.pytorch.org/whl/cu130`, com `explicit = true` |
-| Pacotes resolvidos | 107 no lock; 37 instalados no ambiente padrão + `dev` |
+| Pacotes resolvidos | 110 no lock; 40 instalados no ambiente padrão + `dev` |
 | Testes | `pytest==9.2.0` (grupo `dev`) |
+
+### Decodificadores DICOM e suas licenças (D-29)
+
+A base é 100% comprimida, e os 15 DICOMs em `JPEG Lossless, Non-Hierarchical, First-Order
+Prediction (Process 14 SV1)` levantavam `RuntimeError` em `ds.pixel_array` até a Phase 2.
+Os três plugins abaixo foram adicionados ao ambiente pinado na Phase 2 (plano 02-01):
+
+| Pacote | Versão | Origem | Licença |
+|---|---|---|---|
+| `pylibjpeg` | 2.1.0 | `github.com/pydicom/pylibjpeg` | campo `License` **vazio** no PyPI; o classificador do pacote instalado diz MIT |
+| `pylibjpeg-libjpeg` | 2.5.0 | `github.com/pydicom/pylibjpeg-libjpeg` | **GPL v3.0** (classificadores: GPLv3 e *Other/Proprietary*) |
+| `pylibjpeg-openjpeg` | 2.6.0 | `github.com/pydicom/pylibjpeg-openjpeg` | MIT |
+
+Licenças lidas dos metadados dos pacotes já instalados
+(`importlib.metadata.metadata(nome)`), não de memória.
+
+**A GPL v3.0 do `pylibjpeg-libjpeg` não cria obrigação enquanto o código não é
+distribuído** — o uso privado, local, para produzir números do artigo não é distribuição.
+**Mas o depósito público do código (item 43 do CLAIM 2024, diferido para a Phase 5) exige
+decisão sobre isso antes de acontecer**: ou o repositório adota licença compatível, ou a
+dependência GPL é isolada/substituída, ou o depósito declara explicitamente a situação.
+A decisão de instalar mesmo assim foi da usuária, informada da licença de cada pacote,
+no checkpoint de legitimidade do plano 02-01.
 
 `requires-python` usa `==3.12.*`, e **não** `>=3.12`: com `>=`, o `uv` resolveria para o
 Python mais novo disponível (3.14 nesta máquina) e o lock deixaria de representar 3.12.
