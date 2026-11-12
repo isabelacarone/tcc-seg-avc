@@ -19,6 +19,13 @@ import pydicom
 import pytest
 from pydicom.pixels import get_decoder, pixel_array
 
+from treinamento.imagem import (
+    amostrar_ar,
+    converter_para_hu,
+    ler_bruto,
+    moda_do_parenquima,
+)
+
 # Sintaxes de transferencia conhecidas da base, medidas na auditoria de
 # 2026-11-11: 6.835 arquivos em J2K Lossless e 15 em P14 SV1.
 JPEG_2000_LOSSLESS = "1.2.840.10008.1.2.4.90"
@@ -28,6 +35,32 @@ JPEG_LOSSLESS_P14_SV1 = "1.2.840.10008.1.2.4.70"
 # os dois decodificadores. Abaixo disso o teste estaria passando por nao ter
 # comparado nada, que e o jeito mais facil de um teste de equivalencia mentir.
 FRACAO_MINIMA_COMPARADA = 0.8
+
+# Tolerancias dos ancoras fisicos, medidas em 319 imagens desta base (ar:
+# -1025..-957; parenquima: 15..61), com ~25 HU de folga em cada ponta.
+AR_HU_MINIMO = -1050.0
+AR_HU_MAXIMO = -930.0
+PARENQUIMA_HU_MINIMO = 10.0
+PARENQUIMA_HU_MAXIMO = 70.0
+
+# Abaixo disto o campo de visao e justo demais para a estatistica do ar valer.
+PIXELS_DE_AR_MINIMO = 500
+
+# Minimo de imagens da amostra que precisam ser efetivamente verificadas. Sem
+# ele o teste poderia degenerar para uma imagem e seguir verde.
+FRACAO_MINIMA_VERIFICADA = 0.5
+
+# Fracao maxima de imagens que podem ficar fora da tolerancia de PARENQUIMA sem
+# que o teste falhe. Zero para o AR, que e o ancora direto da conversao.
+# Justificativa medida, nao conveniencia: em 160 imagens desta base exatamente
+# UMA (0,6%) ficou fora -- `Normal/DICOM/14113.dcm`, moda 3 HU -- e o ar dela
+# esta em -969 HU, perfeitamente dentro da faixa. Uma imagem cujo ar esta certo
+# e cujo parenquima esta baixo nao refuta a conversao: refuta a propria imagem,
+# e o destino previsto para ela e `exclusoes.csv` com motivo `hu_implausivel`
+# (D-26, plano 02-04), nao a suite vermelha. O teto de 2% mantem o teste capaz
+# de pegar erro sistematico (que atingiria dezenas de imagens de uma vez) e os
+# nomes dos divergentes vao sempre na mensagem, para nao sumirem no verde.
+FRACAO_MAXIMA_DIVERGENTE_PARENQUIMA = 0.02
 
 
 def _dicoms_da_base(raiz_base):
@@ -124,4 +157,92 @@ def test_plugins_de_decodificacao_sao_equivalentes(amostra_deterministica):
     assert comparados >= minimo, (
         f"so {comparados} de {len(amostra)} arquivos foram comparados "
         f"(minimo {minimo}); sem suporte no pillow: {sem_suporte_no_pillow}"
+    )
+
+
+@pytest.mark.base
+def test_ancoras_fisicas_da_conversao_hu(amostra_deterministica):
+    """Ar ~ -1000 HU e parenquima ~ 20-45 HU na base real (PREP-01, D-17).
+
+    E a prova de PREP-01 sobre o dado de verdade: a conversao pode estar
+    sintaticamente certa e fisicamente errada, e so os ancoras pegam isso.
+
+    Tolerancias (-1050..-930 para a mediana do ar; 10..70 para a moda do
+    parenquima) vem de **medicao em 319 imagens desta base** (ar -1025..-957,
+    parenquima 15..61), nao de literatura. Sao ~25 HU de margem em cada ponta:
+    frouxas o bastante para nao dar falso alarme, apertadas o bastante para
+    pegar erro real -- um intercepto perdido desloca >= 1024 HU.
+
+    **Mediana, nunca media**: a mesa do tomografo e o suporte de cabeca caem na
+    regiao extracraniana e aparecem com HU ate +350 (p95 do ar chega a +349 em
+    alguns arquivos, enquanto a mediana nunca passou de -957).
+
+    Nenhum `pytest.skip` dentro do laco: `skip` encerraria o teste INTEIRO na
+    primeira ocorrencia, e bastaria uma fatia de campo de visao justo logo no
+    comeco para a prova de PREP-01 virar "pulado" sem ninguem notar. As imagens
+    sem ar suficiente ou sem parenquima suficiente sao acumuladas como
+    indeterminadas, as demais sao verificadas, e o teste exige um MINIMO de
+    imagens efetivamente verificadas -- sem esse minimo ele poderia degenerar
+    para uma imagem verificada e continuar verde. A contagem de indeterminadas
+    alimenta o veredito `indeterminado` do plano 02-05.
+
+    Ar e parenquima nao sao julgados com o mesmo rigor, de proposito. O AR e o
+    ancora direto da conversao e nao admite nenhuma violacao. O PARENQUIMA
+    depende do conteudo da fatia, e uma imagem com ar correto e parenquima
+    baixo nao refuta a conversao: ela e candidata a `exclusoes.csv` com motivo
+    `hu_implausivel` no plano 02-04 (D-26). Por isso ele admite ate 2% de
+    divergentes, sempre nomeados na mensagem -- acima disso e padrao, e padrao
+    e erro sistematico.
+    """
+    amostra = amostra_deterministica(n_por_grupo=40)
+    assert amostra, "amostra vazia: nenhum DICOM sorteado"
+
+    verificadas = 0
+    indeterminadas: list[str] = []
+    violacoes: list[str] = []
+    divergentes_parenquima: list[str] = []
+
+    for caminho in amostra:
+        hu = converter_para_hu(*ler_bruto(caminho))
+        ar = amostrar_ar(hu)
+        if ar.size < PIXELS_DE_AR_MINIMO:
+            indeterminadas.append(f"{caminho.name}: so {ar.size} px de ar")
+            continue
+        try:
+            parenquima = moda_do_parenquima(hu)
+        except ValueError as erro:
+            indeterminadas.append(f"{caminho.name}: {erro}")
+            continue
+
+        mediana_ar = float(np.median(ar))
+        if not AR_HU_MINIMO <= mediana_ar <= AR_HU_MAXIMO:
+            violacoes.append(
+                f"{caminho.name}: mediana do ar {mediana_ar:.1f} HU fora de "
+                f"[{AR_HU_MINIMO}, {AR_HU_MAXIMO}]"
+            )
+        if not PARENQUIMA_HU_MINIMO <= parenquima <= PARENQUIMA_HU_MAXIMO:
+            divergentes_parenquima.append(
+                f"{caminho.name}: moda do parenquima {parenquima:.1f} HU fora "
+                f"de [{PARENQUIMA_HU_MINIMO}, {PARENQUIMA_HU_MAXIMO}] "
+                f"(mediana do ar {mediana_ar:.1f} HU)"
+            )
+        verificadas += 1
+
+    assert not violacoes, (
+        f"{len(violacoes)} violacao(oes) do ancora de AR em {verificadas} "
+        f"imagens verificadas ({len(indeterminadas)} indeterminadas):\n"
+        + "\n".join(violacoes[:20])
+    )
+    teto = max(1, int(verificadas * FRACAO_MAXIMA_DIVERGENTE_PARENQUIMA))
+    assert len(divergentes_parenquima) <= teto, (
+        f"{len(divergentes_parenquima)} imagens com parenquima fora da "
+        f"tolerancia em {verificadas} verificadas (teto {teto}) -- e padrao, "
+        "nao caso isolado; suspeitar de erro sistematico de conversao:\n"
+        + "\n".join(divergentes_parenquima[:20])
+    )
+    minimo = int(len(amostra) * FRACAO_MINIMA_VERIFICADA)
+    assert verificadas >= minimo, (
+        f"so {verificadas} de {len(amostra)} imagens foram efetivamente "
+        f"verificadas (minimo {minimo}); indeterminadas: "
+        f"{len(indeterminadas)}\n" + "\n".join(indeterminadas[:20])
     )
