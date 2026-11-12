@@ -74,9 +74,17 @@ está provado contra referência independente.
   exatamente o procedimento que produziu Dice 1,0. Alternativa recusada: casar o canal
   vermelho com lista de exceções versionada — cria lista a manter, que falha em silêncio se
   a base for atualizada.
-- **D-26:** **Rótulo positivo com máscara vazia: fora da Trilha B, dentro da Trilha A.** São
-  12 imagens (5 em Bleeding com área ≈ 0, das quais 4 exatamente 0; 7 na External_Test com
-  rótulo 1 e máscara vazia). Excluídas da segmentação — não há o que aprender nem o que medir
+- **D-26:** **Rótulo positivo com máscara vazia: fora da Trilha B, dentro da Trilha A.**
+  **MEDIDO na execução do plano 02-04 (2026-11-12): são 7 imagens, todas da External_Test —
+  não 12.** A estimativa original de 12 vinha da auditoria antiga, que supunha 5 imagens de
+  `Bleeding` com "área ≈ 0". Sob a derivação de D-25 (diferença sem casar cor) essas 5 têm
+  anotação real — 151, 56, 90, 69 e 59 px — e **nenhuma** das 1.093 imagens de `Bleeding` tem
+  máscara vazia. As 5 nunca foram anotação faltante: eram anotação em cor fora do padrão,
+  invisível ao método que casava o canal vermelho. **D-25 recuperou as cinco**, que é
+  precisamente o motivo pelo qual ela foi adotada. **O número que vai para as limitações do
+  artigo é 7**, e as 5 permanecem na Trilha B com alvo válido. (A menor lesão anotada de toda
+  a base é `Bleeding/12817`, com 56 px — útil como referência da fronteira do critério.)
+  Excluídas da segmentação — não há o que aprender nem o que medir
   sem alvo — e mantidas na classificação, onde o rótulo é a verdade e segue válido. As
   exclusões vão para lista versionada **com o motivo**, e o número entra na declaração de
   limitações do artigo. Alternativa recusada: tratar como negativo, que contradiz o rótulo da
