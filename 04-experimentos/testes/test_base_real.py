@@ -50,17 +50,25 @@ PIXELS_DE_AR_MINIMO = 500
 # ele o teste poderia degenerar para uma imagem e seguir verde.
 FRACAO_MINIMA_VERIFICADA = 0.5
 
-# Fracao maxima de imagens que podem ficar fora da tolerancia de PARENQUIMA sem
-# que o teste falhe. Zero para o AR, que e o ancora direto da conversao.
-# Justificativa medida, nao conveniencia: em 160 imagens desta base exatamente
-# UMA (0,6%) ficou fora -- `Normal/DICOM/14113.dcm`, moda 3 HU -- e o ar dela
-# esta em -969 HU, perfeitamente dentro da faixa. Uma imagem cujo ar esta certo
-# e cujo parenquima esta baixo nao refuta a conversao: refuta a propria imagem,
-# e o destino previsto para ela e `exclusoes.csv` com motivo `hu_implausivel`
-# (D-26, plano 02-04), nao a suite vermelha. O teto de 2% mantem o teste capaz
-# de pegar erro sistematico (que atingiria dezenas de imagens de uma vez) e os
-# nomes dos divergentes vao sempre na mensagem, para nao sumirem no verde.
-FRACAO_MAXIMA_DIVERGENTE_PARENQUIMA = 0.02
+# Fracao MINIMA da imagem que precisa cair na faixa de parenquima [10, 70] HU
+# para que a moda do parenquima seja um ancora aplicavel. Abaixo disso a fatia
+# nao tem cerebro suficiente para a moda significar alguma coisa, e a imagem e
+# classificada INDETERMINADA -- nao violacao, nao exclusao.
+#
+# Criterio de APLICABILIDADE, nao tolerancia estatistica. A diferenca importa:
+# um teto de "ate X% podem divergir" aceita qualquer divergencia ate o teto,
+# inclusive real; este criterio diz em que condicao a medida tem sentido, e
+# dentro dessa condicao a exigencia e integral.
+#
+# Derivado de medicao: numa amostra de 160 imagens desta base (semente 42),
+# a menor fracao observada foi 5,68% -- e essa imagem tem moda 33 HU, normal.
+# `Normal/DICOM/14113.dcm`, a unica que destoava, tem 3,8%: mediana de tecido
+# em 145 HU e p75 em 857 HU, isto e, fatia dominada por OSSO (base de cranio ou
+# vertice), com apenas 3,8% de parenquima contra ~20% de uma fatia tipica. O ar
+# dela esta em -969 HU, dentro da faixa, entao a CONVERSAO esta certa: o que
+# nao se aplica e a medida. Excluir a imagem seria descartar dado valido por
+# limitacao da heuristica -- ausencia de medida nao e evidencia de defeito.
+FRACAO_MINIMA_PARENQUIMA = 0.05
 
 
 def _dicoms_da_base(raiz_base):
@@ -200,13 +208,20 @@ def test_ancoras_fisicas_da_conversao_hu(amostra_deterministica):
     verificadas = 0
     indeterminadas: list[str] = []
     violacoes: list[str] = []
-    divergentes_parenquima: list[str] = []
 
     for caminho in amostra:
         hu = converter_para_hu(*ler_bruto(caminho))
         ar = amostrar_ar(hu)
         if ar.size < PIXELS_DE_AR_MINIMO:
             indeterminadas.append(f"{caminho.name}: so {ar.size} px de ar")
+            continue
+        fracao_parenquima = float(np.mean((hu >= PARENQUIMA_HU_MINIMO) & (hu <= PARENQUIMA_HU_MAXIMO)))
+        if fracao_parenquima < FRACAO_MINIMA_PARENQUIMA:
+            indeterminadas.append(
+                f"{caminho.name}: so {fracao_parenquima * 100:.1f}% da imagem na "
+                f"faixa de parenquima (minimo {FRACAO_MINIMA_PARENQUIMA * 100:.0f}%) "
+                "-- fatia sem cerebro suficiente para o ancora ser aplicavel"
+            )
             continue
         try:
             parenquima = moda_do_parenquima(hu)
@@ -221,24 +236,21 @@ def test_ancoras_fisicas_da_conversao_hu(amostra_deterministica):
                 f"[{AR_HU_MINIMO}, {AR_HU_MAXIMO}]"
             )
         if not PARENQUIMA_HU_MINIMO <= parenquima <= PARENQUIMA_HU_MAXIMO:
-            divergentes_parenquima.append(
+            violacoes.append(
                 f"{caminho.name}: moda do parenquima {parenquima:.1f} HU fora "
                 f"de [{PARENQUIMA_HU_MINIMO}, {PARENQUIMA_HU_MAXIMO}] "
-                f"(mediana do ar {mediana_ar:.1f} HU)"
+                f"(mediana do ar {mediana_ar:.1f} HU, "
+                f"{fracao_parenquima * 100:.1f}% de parenquima)"
             )
         verificadas += 1
 
+    # Exigencia INTEGRAL: dentro da condicao de aplicabilidade nao ha cota de
+    # divergencia tolerada. Imagem onde o ancora nao se aplica ja saiu como
+    # indeterminada acima; o que sobrou tem de passar.
     assert not violacoes, (
-        f"{len(violacoes)} violacao(oes) do ancora de AR em {verificadas} "
+        f"{len(violacoes)} violacao(oes) dos ancoras fisicos em {verificadas} "
         f"imagens verificadas ({len(indeterminadas)} indeterminadas):\n"
         + "\n".join(violacoes[:20])
-    )
-    teto = max(1, int(verificadas * FRACAO_MAXIMA_DIVERGENTE_PARENQUIMA))
-    assert len(divergentes_parenquima) <= teto, (
-        f"{len(divergentes_parenquima)} imagens com parenquima fora da "
-        f"tolerancia em {verificadas} verificadas (teto {teto}) -- e padrao, "
-        "nao caso isolado; suspeitar de erro sistematico de conversao:\n"
-        + "\n".join(divergentes_parenquima[:20])
     )
     minimo = int(len(amostra) * FRACAO_MINIMA_VERIFICADA)
     assert verificadas >= minimo, (
