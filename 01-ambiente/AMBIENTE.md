@@ -5,7 +5,7 @@ que chegue ao artigo de resultados precisa ser rastreável até o ambiente descr
 
 ## Onde o projeto vive
 
-**Desde 2026-11-11 o repositório está em `C:\tcc`, fora de qualquer pasta sincronizada.**
+**Desde 2026-11-12 o repositório está em `C:\dev\uvv\tcc`, fora de qualquer pasta sincronizada** (entre 2026-11-11 e 2026-11-12 ficou em `C:\tcc`).
 Antes vivia em `C:\Users\<usuária>\OneDrive\Desktop\tcc`, e foi essa condição que motivou
 o desenho descrito abaixo.
 
@@ -30,7 +30,7 @@ Get-ChildItem "HKCU:\Software\Microsoft\OneDrive\Accounts" |
 # -> (vazio)                            (conta Business1, nao configurada)
 ```
 
-Só existe uma raiz, `C:\Users\<usuária>\OneDrive`. `C:\tcc`, `C:\tcc-venv` e `C:\tcc-runs`
+Só existe uma raiz, `C:\Users\<usuária>\OneDrive`. `C:\dev\uvv\tcc`, `C:\dev\uvv\tcc-venv` e `C:\dev\uvv\tcc-runs`
 estão fora dela, portanto o OneDrive não tem por onde alcançá-los. Isso satisfaz o
 checkpoint humano da Task 5 do plano 01-01 com evidência, não com inspeção visual.
 
@@ -41,7 +41,7 @@ sync — os caminhos canônicos acima são os únicos lugares seguros.
 
 ## Por que as duas raízes externas continuam existindo
 
-As raízes `C:\tcc-venv` e `C:\tcc-runs` **seguem fora do repositório**, agora por motivos
+As raízes `C:\dev\uvv\tcc-venv` e `C:\dev\uvv\tcc-runs` **seguem fora do repositório**, agora por motivos
 de versionamento e tamanho, não de sincronização:
 
 1. **O ambiente virtual não pertence ao repositório.** Passa de 3,4 GB — a wheel do `torch`
@@ -56,8 +56,8 @@ As duas raízes (D-12):
 
 | Variável de ambiente (escopo `User`) | Valor | Papel |
 |---|---|---|
-| `UV_PROJECT_ENVIRONMENT` | `C:\tcc-venv\venv-tcc` | ambiente virtual do `uv` (~5 GB) |
-| `TCC_RAIZ_SAIDA` | `C:\tcc-runs` | saídas, checkpoints e registro de cada execução |
+| `UV_PROJECT_ENVIRONMENT` | `C:\dev\uvv\tcc-venv\venv-tcc` | ambiente virtual do `uv` (~5 GB) |
+| `TCC_RAIZ_SAIDA` | `C:\dev\uvv\tcc-runs` | saídas, checkpoints e registro de cada execução |
 
 `TCC_RAIZ_SAIDA` é o **nome canônico** consumido pelo módulo de configuração do plano
 01-02. Não criar um nome alternativo.
@@ -69,7 +69,7 @@ troca, tirou o backup automático. O desenho deliberado que substituiu isso:
 
 | Perna | O que cobre | Como se atualiza |
 |---|---|---|
-| `C:\tcc` | trabalho corrente | é a cópia de trabalho |
+| `C:\dev\uvv\tcc` | trabalho corrente | é a cópia de trabalho |
 | GitHub privado `isabelacarone/tcc-seg-avc` | código, `.planning/`, `.docx` do artigo, manifesto | `git push` — **manual** |
 | SSD externo (`<unidade>:\backup-tcc`) | tudo, inclusive a base de 1,5 GB | `01-ambiente/backup-ssd.ps1` |
 
@@ -145,10 +145,10 @@ quanto executada por `bash`, sem derrubar o shell de quem a chama.
 
 ```powershell
 # 1. Raízes de escrita fora de qualquer pasta sincronizada.
-New-Item -ItemType Directory -Force -Path "C:\tcc-venv"
-New-Item -ItemType Directory -Force -Path "C:\tcc-runs"
-[Environment]::SetEnvironmentVariable("UV_PROJECT_ENVIRONMENT", "C:\tcc-venv\venv-tcc", "User")
-[Environment]::SetEnvironmentVariable("TCC_RAIZ_SAIDA", "C:\tcc-runs", "User")
+New-Item -ItemType Directory -Force -Path "C:\dev\uvv\tcc-venv"
+New-Item -ItemType Directory -Force -Path "C:\dev\uvv\tcc-runs"
+[Environment]::SetEnvironmentVariable("UV_PROJECT_ENVIRONMENT", "C:\dev\uvv\tcc-venv\venv-tcc", "User")
+[Environment]::SetEnvironmentVariable("TCC_RAIZ_SAIDA", "C:\dev\uvv\tcc-runs", "User")
 ```
 
 Em seguida, num shell **novo** (para herdar o escopo `User`):
@@ -167,7 +167,7 @@ sincronizada e manter os mesmos nomes de variável.
 bash 01-ambiente/guarda_ambiente.sh
 
 # A raiz de saída é gravável.
-powershell -NoProfile -Command '"sonda" | Out-File "C:\tcc-runs\.sonda"; Remove-Item "C:\tcc-runs\.sonda"'
+powershell -NoProfile -Command '"sonda" | Out-File "C:\dev\uvv\tcc-runs\.sonda"; Remove-Item "C:\dev\uvv\tcc-runs\.sonda"'
 
 # O interpretador resolvido é 3.12 e está fora do OneDrive.
 source 01-ambiente/guarda_ambiente.sh && uv run python -c "import sys; print(sys.version_info[:2], sys.prefix)"
@@ -229,7 +229,7 @@ source 01-ambiente/guarda_ambiente.sh && uv run python \
 ## O diretório de uma execução (REPRO-03)
 
 Cada execução de experimento cria um diretório próprio dentro da raiz de saída
-(`TCC_RAIZ_SAIDA`, hoje `C:\tcc-runs`), nomeado
+(`TCC_RAIZ_SAIDA`, hoje `C:\dev\uvv\tcc-runs`), nomeado
 `<nome_experimento>-<AAAAMMDD-HHMMSS>`. A raiz vem da precedência
 `--set saida.raiz=...` > chave `saida.raiz` do YAML > `TCC_RAIZ_SAIDA` >
 **erro explicativo**. Não existe default silencioso: um `./saidas` recriaria

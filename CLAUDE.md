@@ -25,8 +25,8 @@ Pipeline computacional completo e reprodutível do protocolo experimental do TCC
 - Python 3.12 — todos os scripts de análise e o módulo de treinamento; a versão executável é pinada em `pyproject.toml` (`requires-python = "==3.12.*"`) e em `.python-version`, que são a fonte de verdade
 - Nenhuma. Os demais artefatos do repositório são documentos Word (.docx) do artigo e da proposta.
 ## Runtime
-- Python 3.12.15 gerenciado pelo uv (venv em `C:\tcc-venv\venv-tcc`, fora do repositório)
-- Windows 11. O projeto vive em `C:\tcc`, fora de pasta sincronizada; saídas e checkpoints em `C:\tcc-runs`
+- Python 3.12.15 gerenciado pelo uv (venv em `C:\dev\uvv\tcc-venv\venv-tcc`, fora do repositório)
+- Windows 11. O projeto vive em `C:\dev\uvv\tcc`, fora de pasta sincronizada; saídas e checkpoints em `C:\dev\uvv\tcc-runs`
 - **uv** em modo projeto: `pyproject.toml` + `uv.lock` com hashes; dependências pinadas (CLAIM 2024, item 23).
 ## Frameworks
 - PyTorch 2.14.1+cu130 (build CUDA, pinado no lock) — perdas e treinamento em `04-experimentos/treinamento/perdas.py`

@@ -1,12 +1,12 @@
 <#
 Backup local do projeto TCC para SSD externo.
 
-Terceira perna da estrategia de backup: maquina (C:\tcc) + GitHub (codigo e
+Terceira perna da estrategia de backup: maquina (C:\dev\uvv\tcc) + GitHub (codigo e
 escrita, repo privado) + SSD (TUDO, inclusive a base de 1,5 GB que por decisao
 do protocolo nao vai para o git).
 
 O que copia:
-  1. Espelho completo de C:\tcc, incluindo .git e a base gitignored.
+  1. Espelho completo de C:\dev\uvv\tcc, incluindo .git e a base gitignored.
   2. Clone --mirror do repositorio (cinto de seguranca: se o .git da copia
      corromper, o mirror ainda reconstroi todo o historico).
   3. Verificacao da base copiada contra o manifesto SHA-256 (D-10) — o backup
@@ -27,7 +27,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Destino,
 
-    [string]$Origem = "C:\tcc",
+    [string]$Origem = "C:\dev\uvv\tcc",
 
     [switch]$PularVerificacao
 )
