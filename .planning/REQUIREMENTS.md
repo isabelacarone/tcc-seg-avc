@@ -9,7 +9,7 @@
 
 - [x] **PREP-01**: Pipeline lê DICOMs da base e converte valores para Unidades Hounsfield via RescaleSlope/RescaleIntercept
 - [x] **PREP-02**: Pipeline aplica as janelas operacionais do protocolo (parênquima WL 40/WW 80 e ampla WL 80/WW 200) gerando entradas normalizadas para os modelos
-- [ ] **PREP-03**: Base é deduplicada por hash de PixelData antes de qualquer split, com lista de exclusão versionada no repositório
+- [x] **PREP-03**: Base é deduplicada por hash de PixelData antes de qualquer split, com lista de exclusão versionada no repositório
 - [x] **PREP-04**: Máscaras de treino de Ischemia/Bleeding são derivadas de OVERLAY−PNG, com tratamento dos overlays de cor atípica e resize consistente aplicado a imagem E máscara quando ≠ 512×512
 - [ ] **PREP-05**: Splits estratificados 70/15/15 (semente 42) materializados em CSVs versionados, gerados uma única vez
 - [ ] **PREP-06**: Código de treino aceita apenas os splits de treino/validação; o teste congelado só é lido pelo script de avaliação final
@@ -72,10 +72,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REPRO-03 | Phase 1 | Complete |
 | PREP-01 | Phase 2 | Complete (02-02) |
 | PREP-02 | Phase 2 | Complete (02-02) |
-| PREP-03 | Phase 2 | Pending |
+| PREP-03 | Phase 2 | Complete (02-04) |
 | PREP-04 | Phase 2 | Complete (02-03) |
 | PREP-05 | Phase 2 | Pending |
-| PREP-06 | Phase 2 | Pending |
+| PREP-06 | Phase 2 | Parcial (02-04: guarda declarativa; falta o carregador em 02-06) |
 | SEG-01 | Phase 3 | Pending |
 | SEG-02 | Phase 3 | Pending |
 | SEG-04 | Phase 3 | Pending |

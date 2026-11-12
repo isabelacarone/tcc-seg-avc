@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-03-PLAN.md
+stopped_at: Completed 02-04-PLAN.md
 last_updated: "2026-11-12T00:00:00.000Z"
-last_activity: 2026-11-12 -- Plano 02-03 executado (geometria D-27 + mascaras D-25)
+last_activity: 2026-11-12 -- Plano 02-04 executado (dedup PREP-03 + config de pre-processamento)
 progress:
   total_phases: 7
   completed_phases: 1
   total_plans: 8
-  completed_plans: 4
+  completed_plans: 5
   percent: 14
 ---
 
@@ -26,16 +26,18 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 02 (pr-processamento-e-splits-congelados) — EM EXECUÇÃO
-Plan: 3 of 6 executados (02-01, 02-02 e 02-03 completos)
-Status: Conversão HU (PREP-01) e janelamento de 2 canais (PREP-02) implementados em
-        `treinamento/imagem.py`, com o clamp [-1024, 3071] dentro da própria conversão.
-        Âncoras físicos verificados em 160 imagens da base real e as 15 imagens
-        JPEG-LS P14 aferidas (15/15 dentro da tolerância). Geometria isotrópica
-        de D-27 e derivação de máscara de D-25 implementadas em
-        `treinamento/geometria.py` e `treinamento/mascaras.py`, com Dice 1,0
-        contra as MASKS dos autores em 63 pares anotados. Suíte em 126 testes.
-        Próximo passo: plano 02-04 (configuração de pré-processamento e dedup).
-Last activity: 2026-11-12 -- Plano 02-03 executado
+Plan: 4 of 6 executados (02-01, 02-02, 02-03 e 02-04 completos)
+Status: Conversão HU (PREP-01), janelamento de 2 canais (PREP-02), geometria
+        isotrópica (D-27) e derivação de máscara (D-25) implementados, com Dice
+        1,0 contra as MASKS dos autores em 63 pares. O plano 02-04 fechou
+        PREP-03: `02-dados/splits/exclusoes.csv` está commitado com 20
+        duplicatas exatas (40 imagens) e 7 exclusões de Trilha B, geração
+        idempotente byte a byte. `ConfiguracaoPreprocessamento` entrou no YAML
+        versionado com espelho validado das constantes do protocolo, e a
+        metade declarativa de PREP-06 está travada por teste. Suíte em 147
+        testes. Próximo passo: plano 02-05 (materialização do cache HU), que
+        tem checkpoint humano sobre candidatas a exclusão por HU.
+Last activity: 2026-11-12 -- Plano 02-04 executado
 
 **Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
 confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão por HU (02-05) e
@@ -95,6 +97,10 @@ None yet.
 - [Phase 2] **A External_Test não tem subtipo.** Seu `labels.csv` é `image_id,Stroke` com valor **binário** — 130 negativas e 70 positivas —, então não se sabe se uma positiva é isquêmica ou hemorrágica (verificado no disco em 2026-11-12). **Consequência para o artigo:** a validação externa pode reportar desempenho global, mas **não por subtipo**. Isso precisa estar declarado nas limitações, e nenhuma tabela de resultados externos pode ser quebrada por Ischemia/Bleeding.
 - [RESOLVIDO 2026-11-12 no plano 02-01] ~~**15 DICOMs não decodificam no ambiente atual** (`JPEG Lossless Process 14 SV1`; 14 em Ischemia, 1 na External_Test). A base inteira é comprimida e os outros 6.835 só funcionam porque o Pillow serve de plugin J2K por acaso, sem declaração. Tratamento: D-29 acrescenta `pylibjpeg` + 2 plugins ao ambiente pinado, como primeira tarefa da Phase 2.~~ Executado: os 15 decodificam e o teste `-k sintaxe` verifica todos eles. Pillow e pylibjpeg provaram equivalência bit a bit em 100 imagens, então o cache dos próximos planos não depende do plugin instalado.
 - [02-02] **Open Question 4 fechada:** os 15 DICOM de `(intercepto 0, BitsStored 12, PixelRepresentation 1)` — os JPEG-LS P14 — convertem pela fórmula simples, 15/15 dentro da tolerância (ar −1001..−975 HU, parênquima 27..33 HU). **Nenhuma das 7 combinações da base exige tratamento especial.** Evidência em `04-experimentos/preprocessamento/afericao_hu_jpegls_p14.txt`
+- [02-04] **D-26 remedido: as exclusões por `mascara_vazia` são 7, não 12, e nenhuma está em `Bleeding`.** Sob a derivação `OVERLAY − PNG` de D-25, nenhuma imagem de `Bleeding` tem `area_px == 0` — as 5 "com área ≈ 0" da auditoria antiga eram as de **cor atípica**, invisíveis ao método que casava canal vermelho e recuperadas por D-25. As 7 remanescentes são da `External_Test` (`Stroke = 1` sem anotação). Impacto: a população dos tercis do plano 02-06 ganha 5 imagens de `Bleeding`, e a limitação do artigo declara 7
+- [02-04] **Critério de máscara vazia fixado em `area_px == 0`, estrito.** Área minúscula tem alvo e permanece na Trilha B; assim a regra concorda por construção com o `area_mm2 > 0` que o plano 02-06 usa para os tercis. A fronteira fica visível no artefato: a menor lesão anotada da base é `Bleeding/12817`, com 56 px
+- [02-04] **Espelho validado** em vez de segunda fonte de verdade: `limiar_diferenca`, `hu_minimo` e `hu_maximo` continuam sendo constante de módulo, o YAML as declara para serem citáveis (CLAIM item 25), e um teste exige igualdade
+- [02-04] `deduplicar.py` **preserva** as linhas `hu_implausivel` numa reexecução e recusa motivo desconhecido — sobrescrever desfaria em silêncio a decisão que a usuária toma no checkpoint do plano 02-05
 - [02-02] A lacuna **2 canais (D-28) vs. 3 canais esperados pelo ResNet-50 pré-treinado** foi deliberadamente NÃO resolvida: acrescentar uma terceira janela seria mudança de protocolo disfarçada de implementação. É pendência da **Phase 6**; registrada na docstring de `montar_canais`
 - [Phase 2] `RescaleIntercept` tem 4 valores distintos, incluindo **−8192 em 393 imagens** do grupo Normal, e `RescaleType` mistura `US`/`HU`/`H`; `BitsStored` varia 12/13/16 e `PixelRepresentation` 0/1. Conversão HU errada corrompe janelamento, treino e métricas **sem quebrar nada**. Delegado à pesquisa da Phase 2, que deve propor validação (ar ≈ −1000 HU, água ≈ 0 HU) como teste pytest.
 - [RESOLVIDO 2026-11-11] ~~Projeto em pasta OneDrive~~ — o projeto foi movido para `C:\tcc`, fora de qualquer pasta sincronizada. Base copiada com integridade verificada pelo manifesto (zero divergências nos 16.324 arquivos). A cópia antiga em `OneDrive\Desktop\tcc` foi deletada em 2026-11-11, conferida antes (base byte a byte idêntica, árvore limpa, nenhum commit exclusivo). Confirmado por registro que a única raiz de sync é `C:\Users\<usuária>\OneDrive`, logo as raízes de escrita estão fora dela — isso fecha o checkpoint humano da Task 5 do plano 01-01.
@@ -114,10 +120,12 @@ None yet.
 
 | Category | Item | Status | Deferred At |
 |----------|------|--------|-------------|
+| Contaminação da base | `External_Test/15325` é idêntico no `PixelData` a `Bleeding/12002`: o conjunto externo da base pública não é totalmente independente (D-23) | Obrigatório na seção de limitações do artigo | 02-04 |
+| Variabilidade inter-anotação | 5 imagens duplicadas anotadas duas vezes, Dice entre anotações de 0,8365 a 0,9749 — teto empírico do Dice alcançável (D-30) | Obrigatório na discussão do artigo | 02-04 |
 | Licenciamento | GPL v3.0 do `pylibjpeg-libjpeg` precisa de decisão antes do depósito público do código (CLAIM item 43) | Pendente para a Phase 5 | 02-01 |
 
 ## Session Continuity
 
 Last session: 2026-11-12
-Stopped at: Completed 02-03-PLAN.md
+Stopped at: Completed 02-04-PLAN.md
 Resume file: None
