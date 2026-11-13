@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Completed 03-06-PLAN.md
-last_updated: "2026-11-13T14:36:16.484Z"
+status: verifying
+stopped_at: Completed 03-07-PLAN.md
+last_updated: "2026-11-13T17:18:50.360Z"
 last_activity: 2026-11-13
 progress:
   total_phases: 7
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 15
-  completed_plans: 14
-  percent: 29
+  completed_plans: 15
+  percent: 43
 ---
 
 # Project State
@@ -25,9 +25,22 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 
 ## Current Position
 
-Phase: 03 (trilha-b-u-net-de-refer-ncia) — EXECUTING
+Phase: 03 (trilha-b-u-net-de-refer-ncia) — COMPLETA, aguardando verificação
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
+        **Phase 3 fechada em 2026-11-13.** Os 4 critérios do ROADMAP provados:
+        treino fim a fim na RTX 2060 conferido pela pesquisadora (2 épocas,
+        Dice de validação 0,5846, 750 positivas por época batendo com as 750
+        `Bleeding` de treino, ~2,7 min/época → ~4h30 para as 100 épocas); laço
+        com curvas, checkpoints fora do sync e parada antecipada; inferência
+        determinística byte a byte em CPU e CUDA; e o smoke test de CPU
+        (`test_smoke_cpu.py`), que roda o pipeline inteiro em 44 s sem GPU e
+        sem a base, e **nunca pula**. Suíte em **308 testes**, 0 falhas.
+        **Antes da rodada longa de 100 épocas, ler os pontos a observar no
+        03-07-SUMMARY.md** — em especial: a margem de VRAM é de ~10% no pico da
+        validação (4,96 GiB reservados contra os 6,00 GiB da placa), então a
+        máquina não deve ser usada durante as ~4h30 de treino.
+        Contexto anterior — Phase 3, planos 01 a 06: marcadores
         declarados sob `--strict-markers` e fixture `cache_sintetico` (8 pares
         64×64 no layout real `<raiz_saida>/preproc/<versao>`, composto pelo
         próprio `raiz_do_cache`), mais `flags_torch_restaurados`. Suíte em 189
@@ -59,16 +72,21 @@ Status: Ready to execute
         AST contra o import inverso. Suíte em 184 testes.
         **A PARTIR DE `6c8aa4b` O TESTE ESTÁ CONGELADO** — regerar o split
         invalida comparações com qualquer resultado já produzido.
-        Próximo passo: verificação da fase 2 e PR da feature branch.
+        Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
+        feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
 Last activity: 2026-11-13
 
-**Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
-confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão por HU (02-05) e
-conferência da partição antes do congelamento (02-06).
+**Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
+fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
+por HU (02-05) e conferência da partição antes do congelamento (02-06).
+
+**Phase 3:** 2 checkpoints humanos, ambos respondidos — formato das máscaras preditas (03-06,
+aprovado com a probabilidade só na validação) e conferência da execução real na GPU (03-07,
+aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [█████████░] 93%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -102,6 +120,7 @@ Progress: [█████████░] 93%
 | Phase 03 P04 | ~30min | 3 tasks | 5 files |
 | Phase 03 P05 | ~50min | 3 tasks | 5 files |
 | Phase 3 P6 | ~65min | 3 tasks | 2 files |
+| Phase 3 P7 | ~175min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -129,6 +148,9 @@ Recent decisions affecting current work:
 - [Phase 3]: Laco de treino: limiar de validacao por epoca vem do YAML (treino.limiar_validacao); o limiar de inferencia so existe apos a calibracao e os .pth gravam limiar=None ate la
 - [Phase 3]: 03-06: mapa de probabilidade float32 gravado APENAS no split validacao, nunca no teste — decidido pela pesquisadora no checkpoint de 2026-11-13. A probabilidade da validacao permite curva ROC/PR sem reinferir; a do teste seria o artefato que facilita garimpar outro limiar meses depois. Garantia por construcao em deve_gravar_probabilidade, com teste de disco
 - [Phase 3]: 03-06: fixar_determinismo mora em inferencia.py e nao em sementes.py — a D-42 quer determinismo estrito so na inferencia e a D-15 quer o oposto no treino; mover a funcao ligaria determinismo no treino
+- [Phase 3]: 03-07: o pico de VRAM da RTX 2060 vem da VALIDACAO em fp32 (avaliar roda fora do autocast), nao do passo de treino — a dobra de precisao mais que anula a economia do no_grad. Treino 3,76 GiB alocados / 4,12 reservados; validacao 4,57 / 4,96 contra os 6,00 GiB da placa. Envolver a validacao em autocast dobraria a margem MAS mudaria o Dice por epoca, que escolhe o melhor.pth: e protocolo, nao otimizacao, e por isso nao foi feito
+- [Phase 3]: 03-07: a divergencia 3,76 vs 1,92 GiB previstos e falha da ESTIMATIVA (nao modelava as ativacoes guardadas para o backward), nao do codigo — parametros travados por teste em 20,61 M e pico reproduzivel ao MiB. Nenhuma acao depende da resposta, entao nao virou investigacao
+- [Phase 3]: 03-07: limiar calibrado pousou na borda da grade (0,95) com taxa de FP 1,0 apos 2 epocas. Grade da D-44 NAO foi mexida. Criterio de quando vira problema: se apos o treino completo o limiar continuar na borda E a FP perto de 1,0, a grade esta estreita demais — discussao de protocolo, nao ajuste silencioso
 
 ### Pending Todos
 
@@ -171,6 +193,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-13T14:36:16.471Z
-Stopped at: Completed 03-06-PLAN.md
+Last session: 2026-11-13T17:18:50.342Z
+Stopped at: Completed 03-07-PLAN.md
 Resume file: None
