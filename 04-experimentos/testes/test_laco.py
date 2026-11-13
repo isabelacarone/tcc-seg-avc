@@ -161,6 +161,38 @@ def test_parada_concorda_com_a_escolha_do_checkpoint_no_empate():
     assert laco.deve_parar(historico, 2) is True
 
 
+def test_avaliar_recusa_contagem_de_positivas_divergente():
+    """WR-02: uma positiva de máscara vazia não pode sumir do denominador.
+
+    `avaliar` separa positiva de negativa pela máscara de referência, o que só
+    equivale a separar por classe enquanto nenhuma `Bleeding` tiver máscara
+    vazia — invariante do split congelado (D-26), não desta função. Se ele
+    quebrar, a imagem sai do Dice e a métrica que escolhe o checkpoint infla
+    sem erro. Aqui a divergência tem de ser ruidosa.
+    """
+
+    class ModeloFalso(torch.nn.Module):
+        def forward(self, entradas):
+            n, _, altura, largura = entradas.shape
+            return torch.zeros(n, 2, altura, largura)
+
+    # Dois alvos: um com lesão, um vazio. A classe diria 2 positivas.
+    alvos = torch.zeros(2, 1, 8, 8, dtype=torch.long)
+    alvos[0, 0, 2:4, 2:4] = 1
+    entradas = torch.zeros(2, 2, 8, 8)
+    carregador = [(entradas, alvos.squeeze(1))]
+
+    with pytest.raises(RuntimeError, match="inflaria"):
+        laco.avaliar(
+            ModeloFalso(),
+            carregador,
+            laco.PerdaCombinada(),
+            device="cpu",
+            limiar=0.5,
+            n_positivas_esperadas=2,
+        )
+
+
 def test_parada_com_paciencia_invalida_e_erro():
     with pytest.raises(ValueError, match="paciencia"):
         laco.deve_parar([0.1, 0.2], 0)

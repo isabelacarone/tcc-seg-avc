@@ -205,6 +205,7 @@ def avaliar(
     *,
     device: str,
     limiar: float,
+    n_positivas_esperadas: int | None = None,
 ) -> dict[str, float]:
     """Uma passada de validação, sem gradiente e sem amostragem (D-38).
 
@@ -214,6 +215,17 @@ def avaliar(
     exatamente as `Normal`. O Dice é calculado apenas sobre as positivas (uma
     imagem sadia com predição vazia valeria Dice 1,0 e inflaria a métrica de
     parada); a taxa de FP é registrada ao lado, **fora** do critério.
+
+    `n_positivas_esperadas` fecha o acoplamento (WR-02). O parágrafo acima
+    descreve um invariante que NÃO vive aqui: ele vem da construção do split
+    congelado, onde nenhuma `Bleeding` tem máscara vazia (D-26, plano 02-04 —
+    as 7 exclusões por `mascara_vazia` são todas da External_Test). Enquanto
+    isso valer, separar por `alvo.any()` e separar por classe dão o mesmo
+    resultado. Se um dia não valer — outra derivação de máscara, outro cache —,
+    uma `Bleeding` de máscara vazia sairia do denominador das positivas e
+    **inflaria o Dice sem erro nenhum**. Conferir a contagem contra quem
+    conhece as classes transforma esse silêncio em falha ruidosa; não muda
+    número algum enquanto o invariante se sustenta.
     """
     dispositivo = torch.device(device)
     modelo.eval()
@@ -242,6 +254,18 @@ def avaliar(
                     referencias.append(alvo)
                 else:
                     preditas_negativas.append(predita)
+
+    if (
+        n_positivas_esperadas is not None
+        and len(preditas_positivas) != n_positivas_esperadas
+    ):
+        raise RuntimeError(
+            f"a validação separou {len(preditas_positivas)} positivas pela máscara "
+            f"de referência, mas a classe diz {n_positivas_esperadas}. Alguma "
+            "imagem da classe positiva tem máscara vazia no cache: ela sairia do "
+            "denominador do Dice e inflaria a métrica que escolhe o checkpoint "
+            "(WR-02). O invariante vem do split congelado (D-26)."
+        )
 
     return {
         "perda_validacao": soma_perda / n_imagens if n_imagens else float("nan"),
@@ -486,6 +510,7 @@ def treinar(
             criterio,
             device=device,
             limiar=config.treino.limiar_validacao,
+            n_positivas_esperadas=len(indices_por_classe(registros_validacao)[0]),
         )
         dice = metricas_validacao["dice_validacao"]
         perda_treino = soma_total / n_lotes
