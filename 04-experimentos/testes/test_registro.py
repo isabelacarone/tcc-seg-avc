@@ -177,15 +177,22 @@ def test_configuracao_de_referencia_segue_carregavel():
     assert carregar_configuracao(YAML_REFERENCIA).nome_experimento == "unet-base"
 
 
-def test_cli_coleta_proveniencia_do_repositorio_do_projeto(tmp_path, monkeypatch):
+def test_cli_coleta_proveniencia_do_repositorio_do_projeto(
+    tmp_path, monkeypatch, cache_sintetico
+):
     """CR-01: a proveniência vem do repositório do código, não do cwd.
 
     Rodado de um diretório que NÃO é repositório git, `principal` precisa
     continuar registrando o commit do projeto: com `cwd=None` o git falhava ou,
     pior, registrava o commit de outro repositório.
+
+    Desde o 03-05 a CLI treina de verdade, e por isso o teste aponta para o
+    cache sintético: sem isso ele dependeria do cache real de 5 GiB e falharia
+    na máquina de quem acabou de clonar, por um motivo que não é defeito do
+    código.
     """
     monkeypatch.chdir(tmp_path)
-    saida = tmp_path / "runs"
+    saida = cache_sintetico.raiz_saida
 
     codigo = principal(
         [
@@ -193,11 +200,27 @@ def test_cli_coleta_proveniencia_do_repositorio_do_projeto(tmp_path, monkeypatch
             str(YAML_REFERENCIA),
             "--set",
             f"saida.raiz={saida}",
+            "--set",
+            f"preprocessamento.versao_cache={cache_sintetico.versao}",
+            "--set",
+            f"preprocessamento.caminho_split_interno={cache_sintetico.caminho_csv}",
+            "--set",
+            "treino.epocas=1",
+            "--set",
+            "treino.batch_size=2",
+            "--set",
+            "treino.n_workers=0",
+            "--set",
+            "treino.usar_amp=false",
+            "--set",
+            "treino.device=cpu",
         ]
     )
     assert codigo == 0
 
-    diretorios = [caminho for caminho in saida.iterdir() if caminho.is_dir()]
+    # A raiz de saída também hospeda `preproc/`, do cache sintético: filtrar
+    # pelo nome do experimento é o que distingue a execução da infraestrutura.
+    diretorios = sorted(saida.glob("unet-base-*"))
     assert len(diretorios) == 1
     git = json.loads(
         (diretorios[0] / "proveniencia_git.json").read_text(encoding="utf-8")
