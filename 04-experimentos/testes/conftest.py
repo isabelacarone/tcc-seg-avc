@@ -7,8 +7,10 @@ ambiente vivem nas tarefas de verificação do plano, não aqui.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import subprocess
+from dataclasses import dataclass, fields
 from pathlib import Path
 
 import numpy as np
@@ -202,3 +204,213 @@ def indice_sintetico():
                 }
             )
     return registros
+
+
+# --- Wave 0 da Phase 3: infraestrutura do smoke test (D-46) -------------------
+
+# Lado do par sintetico. 64 e divisivel por 2**5, entao a MESMA U-Net de 5
+# niveis do protocolo roda sobre ele sem ramificacao de codigo — e isso que faz
+# o smoke test provar a arquitetura real, e nao uma versao reduzida dela.
+LADO_SINTETICO = 64
+
+# Moldura de ar em volta do cranio: a borda precisa existir para que um defeito
+# de janelamento que ignore HU_MINIMO tenha onde aparecer.
+BORDA_AR_SINTETICA = 6
+
+HU_PARENQUIMA_SINTETICO = 30
+HU_LESAO_SINTETICA = 200
+
+# Espacamento deliberadamente != 1,0 nas duas direcoes, e diferente entre elas:
+# a base tem 114 espacamentos distintos, e "1 px == 1 mm2" e falso por contrato
+# (D-27). Fixture com spacing 1,0 deixaria passar codigo que confunde px e mm2.
+SPACING_SINTETICO_LINHA = 0.43
+SPACING_SINTETICO_COLUNA = 0.47
+
+VERSAO_CACHE_SINTETICO = "v-sintetico"
+
+
+@dataclass(frozen=True)
+class CacheSintetico:
+    """Cache materializado falso, no layout EXATO que a CLI de treino espera.
+
+    `raiz_saida` e `versao` sao devolvidos separados de `raiz_cache` de
+    proposito: sao eles que viram `--set saida.raiz=...` e
+    `--set preprocessamento.versao_cache=...` no smoke test, sem que nenhum
+    caminho especial de codigo precise existir so para o teste.
+    """
+
+    raiz_saida: Path
+    versao: str
+    raiz_cache: Path
+    caminho_csv: Path
+    esperado: dict
+
+
+@pytest.fixture
+def cache_sintetico(tmp_path):
+    """Cache de 8 pares 64x64 + `split_interno.csv`, sem a base real e sem GPU.
+
+    Existe por causa da D-46: o smoke test do pipeline treino->inferencia
+    precisa ser auto-contido. Sem esta fixture, todo teste da fase dependeria
+    do cache real de 5 GiB e da base gitignored, e a suite ficaria vermelha na
+    maquina de quem acabou de clonar o repositorio por um motivo que nao e
+    defeito do codigo.
+
+    Construcao de cada dado, e o porque:
+
+    - **8 pares, 64x64.** 64 e divisivel por 2**5 (ver `LADO_SINTETICO`).
+    - **3 `Bleeding` + 1 `Ischemia` com lesao, 4 `Normal` sem lesao.** A linha
+      de `Ischemia` tem `alvo_trilha_b=true`: e exatamente a armadilha da D-35,
+      em que filtrar o treino por `alvo_trilha_b` em vez de
+      `classe == "Bleeding"` arrastaria as isquemicas para dentro da Trilha B
+      em silencio. Sem essa linha, o teste do 03-03 que cobre a D-35 passaria
+      vazio.
+    - **`hu/<grupo>/<id>.npy` em `int16`**, com moldura em `HU_MINIMO`, miolo de
+      parenquima e, nas imagens com lesao, um retangulo de ~200 HU. Os lados do
+      retangulo sao "feios" (17x23, 13x19, ...), no espirito de
+      `indice_sintetico`: area redonda passaria mesmo com conta errada.
+    - **`mascara/<grupo>/<id>.npy` em `uint8`**, 1 exatamente sobre o retangulo.
+    - **`split_interno.csv`** com as 19 colunas reais de `RegistroSplit`, na
+      mesma ordem, e `split` distribuido entre `treino` e `validacao` com pelo
+      menos uma `Bleeding` e uma `Normal` em cada.
+    - **Layout** composto por `materializar.raiz_do_cache`, nunca escrito a mao:
+      se o layout do cache mudar, a fixture muda junto, em vez de divergir em
+      silencio da CLI.
+    - **`esperado` e calculado** da geometria dos retangulos, nunca literal — a
+      fixture nao pode discordar de si mesma.
+    """
+    from preprocessamento.materializar import raiz_do_cache
+    from treinamento.dados import RegistroSplit
+    from treinamento.imagem import HU_MINIMO
+
+    raiz_saida = tmp_path / "saida"
+    raiz_cache = raiz_do_cache(raiz_saida, VERSAO_CACHE_SINTETICO)
+    raiz_cache.mkdir(parents=True, exist_ok=True)
+
+    # (id, grupo, classe, rotulo, split, retangulo) — retangulo None = sem lesao.
+    # Lados feios de proposito; area redonda nao prova conta nenhuma.
+    especificacao = (
+        ("90001", "Bleeding", "Bleeding", 1, "treino", (13, 30, 21, 44)),
+        ("90002", "Bleeding", "Bleeding", 1, "treino", (9, 22, 33, 52)),
+        ("90003", "Bleeding", "Bleeding", 1, "validacao", (25, 44, 11, 28)),
+        ("90004", "Ischemia", "Ischemia", 1, "treino", (17, 34, 17, 36)),
+        ("90005", "Normal", "Normal", 0, "treino", None),
+        ("90006", "Normal", "Normal", 0, "treino", None),
+        ("90007", "Normal", "Normal", 0, "validacao", None),
+        ("90008", "Normal", "Normal", 0, "validacao", None),
+    )
+
+    area_do_pixel_mm2 = SPACING_SINTETICO_LINHA * SPACING_SINTETICO_COLUNA
+    total_de_pixels = LADO_SINTETICO * LADO_SINTETICO
+    pixels_por_id: dict[str, int] = {}
+    linhas: list[dict[str, object]] = []
+
+    for identificador, grupo, classe, rotulo, split, retangulo in especificacao:
+        hu = np.full((LADO_SINTETICO, LADO_SINTETICO), HU_MINIMO, dtype=np.int16)
+        borda = BORDA_AR_SINTETICA
+        hu[borda:-borda, borda:-borda] = HU_PARENQUIMA_SINTETICO
+        mascara = np.zeros((LADO_SINTETICO, LADO_SINTETICO), dtype=np.uint8)
+        if retangulo is not None:
+            linha_inicial, linha_final, coluna_inicial, coluna_final = retangulo
+            hu[linha_inicial:linha_final, coluna_inicial:coluna_final] = (
+                HU_LESAO_SINTETICA
+            )
+            mascara[linha_inicial:linha_final, coluna_inicial:coluna_final] = 1
+
+        # Area CALCULADA da geometria gravada, nunca literalizada.
+        area_px = int(mascara.sum())
+        pixels_por_id[identificador] = area_px
+
+        caminho_hu = f"hu/{grupo}/{identificador}.npy"
+        caminho_mascara = f"mascara/{grupo}/{identificador}.npy"
+        for relativo, arranjo in ((caminho_hu, hu), (caminho_mascara, mascara)):
+            destino = raiz_cache / relativo
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            np.save(destino, arranjo)
+
+        com_lesao = area_px > 0
+        tercil = 1 if com_lesao else 0
+        linhas.append(
+            {
+                "id": identificador,
+                "grupo": grupo,
+                "classe": classe,
+                "rotulo": rotulo,
+                "caminho_hu": caminho_hu,
+                "caminho_mascara": caminho_mascara,
+                "split": split,
+                "tercil": tercil,
+                "estrato": f"{classe}_t{tercil}",
+                "area_px": area_px,
+                "area_mm2": area_px * area_do_pixel_mm2,
+                "fracao_area": area_px / total_de_pixels,
+                "linhas_validas": LADO_SINTETICO,
+                "colunas_validas": LADO_SINTETICO,
+                "spacing_efetivo_linha": SPACING_SINTETICO_LINHA,
+                "spacing_efetivo_coluna": SPACING_SINTETICO_COLUNA,
+                # D-35: `alvo_trilha_b` e verdadeiro em TODA imagem com lesao
+                # anotada, inclusive nas isquemicas. E por isso que ele nao
+                # serve de filtro da Trilha B.
+                "alvo_trilha_b": "true" if com_lesao else "false",
+                "avaliacao_trilha_b": "true" if com_lesao else "false",
+                "sha256_pixeldata": hashlib.sha256(hu.tobytes()).hexdigest(),
+            }
+        )
+
+    caminho_csv = raiz_cache / "split_interno.csv"
+    colunas = [campo.name for campo in fields(RegistroSplit)]
+    # `newline=""` + `lineterminator="\n"` como em `gerar_splits`: no Windows o
+    # padrao gravaria `\r\n`, e o CSV sintetico deixaria de ser comparavel byte
+    # a byte com o real.
+    with caminho_csv.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+
+    esperado = {
+        "lado": LADO_SINTETICO,
+        "pares": len(especificacao),
+        "pixels_por_id": pixels_por_id,
+        "pixels_lesao": sum(pixels_por_id.values()),
+        "com_lesao": sum(1 for valor in pixels_por_id.values() if valor > 0),
+        "sem_lesao": sum(1 for valor in pixels_por_id.values() if valor == 0),
+        "area_do_pixel_mm2": area_do_pixel_mm2,
+        "ids_por_split": {
+            nome: [linha["id"] for linha in linhas if linha["split"] == nome]
+            for nome in ("treino", "validacao")
+        },
+    }
+    return CacheSintetico(
+        raiz_saida=raiz_saida,
+        versao=VERSAO_CACHE_SINTETICO,
+        raiz_cache=raiz_cache,
+        caminho_csv=caminho_csv,
+        esperado=esperado,
+    )
+
+
+@pytest.fixture
+def flags_torch_restaurados():
+    """Salva e restaura o estado global de determinismo do torch.
+
+    Mora aqui, e nao no modulo de teste de inferencia, porque a protecao
+    precisa estar disponivel para o 03-06 **e** para o smoke do 03-07, que sao
+    planos diferentes — e porque `conftest.py` tem um dono unico nesta fase.
+
+    RESTRICAO QUE O CODIGO NAO MOSTRA: chamar `inferencia.principal`
+    in-process liga `use_deterministic_algorithms(True)` para a sessao INTEIRA
+    do pytest. A D-15 exige que o treino rode SEM determinismo estrito, entao o
+    vazamento faria um teste de GPU posterior falhar — ou, pior, passar — por
+    um motivo invisivel no proprio teste.
+    """
+    import torch
+
+    deterministico = torch.are_deterministic_algorithms_enabled()
+    cudnn_deterministico = torch.backends.cudnn.deterministic
+    cudnn_benchmark = torch.backends.cudnn.benchmark
+    try:
+        yield
+    finally:
+        torch.use_deterministic_algorithms(deterministico)
+        torch.backends.cudnn.deterministic = cudnn_deterministico
+        torch.backends.cudnn.benchmark = cudnn_benchmark
