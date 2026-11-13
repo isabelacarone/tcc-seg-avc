@@ -383,13 +383,22 @@ def treinar(
     melhor_dice = float("-inf")
     melhor_epoca = 0
     epocas_executadas = 0
-    pico_vram_registrado = False
+    mede_vram = tipo_dispositivo == "cuda"
 
     for epoca in range(1, config.treino.epocas + 1):
         # D-37: SEM esta linha as negativas ficam congeladas o treino inteiro.
         amostrador.definir_epoca(epoca)
         modelo.train()
         inicio = time.perf_counter()
+        # O pico de VRAM é medido POR FASE, e a separação não é cosmética: um
+        # único `max_memory_allocated()` lido no fim da época é um máximo
+        # acumulado do processo, que não diz se a memória foi do passo de
+        # treino (ativações guardadas para o backward) ou da validação (sob
+        # `no_grad`, que não as guarda e deveria consumir MENOS). Sem a
+        # separação, um número alto não distingue "o treino cabe com folga" de
+        # "a rodada de 100 épocas vai estourar na hora 3".
+        if mede_vram:
+            torch.cuda.reset_peak_memory_stats()
 
         soma_total = 0.0
         soma_ce = 0.0
@@ -427,6 +436,15 @@ def treinar(
             soma_dice += float(termos["dice"])
             n_lotes += 1
 
+        if mede_vram:
+            # `allocated` é o que os tensores ocupam; `reserved` é o que o
+            # allocator do torch pediu ao driver e mantém em cache. É a
+            # segunda que o `nvidia-smi` mostra e a que precisa caber nos
+            # 6.144 MiB da placa — por isso as duas são registradas.
+            pico_treino_alocado = int(torch.cuda.max_memory_allocated())
+            pico_treino_reservado = int(torch.cuda.max_memory_reserved())
+            torch.cuda.reset_peak_memory_stats()
+
         metricas_validacao = avaliar(
             modelo,
             carregador_validacao,
@@ -450,11 +468,21 @@ def treinar(
             "segundos": time.perf_counter() - inicio,
             "taxa_aprendizado": float(otimizador.param_groups[0]["lr"]),
         }
-        if tipo_dispositivo == "cuda" and not pico_vram_registrado:
-            # Custo zero e vira dado do artigo: o pico medido contra os 6 GiB
-            # da placa é o que justifica o batch pequeno declarado no YAML.
-            linha["pico_vram_bytes"] = int(torch.cuda.max_memory_allocated())
-            pico_vram_registrado = True
+        if mede_vram:
+            # Registrado em TODA época, e não só na primeira: o consumo pode
+            # crescer ao longo da rodada longa (fragmentação do allocator), e
+            # um pico medido só na época 1 não mostraria isso. Custo zero, e
+            # vira dado do artigo — o pico contra os 6 GiB da placa é o que
+            # justifica o batch pequeno declarado no YAML.
+            pico_validacao_alocado = int(torch.cuda.max_memory_allocated())
+            linha["pico_vram_treino_bytes"] = pico_treino_alocado
+            linha["pico_vram_treino_reservado_bytes"] = pico_treino_reservado
+            linha["pico_vram_validacao_bytes"] = pico_validacao_alocado
+            # Mantido para continuidade com as execuções anteriores: é o pico
+            # da época inteira, agora como MÁXIMO das duas fases medidas.
+            linha["pico_vram_bytes"] = max(
+                pico_treino_alocado, pico_validacao_alocado
+            )
         registrar_metricas_da_epoca(execucao, linha)
 
         agendador.step(dice)
