@@ -9,10 +9,12 @@ e 42).
 Regras do protocolo refletidas aqui
 -----------------------------------
 - O conjunto de **teste é congelado** desde o split e jamais participa de
-  treino ou de cálculo de pesos (ver `perdas.py`, linhas 19-22). Por isso o
-  schema tem `split_treino` e `split_validacao` e **não tem** `split_teste`:
-  a ausência da chave é a garantia estrutural de que nenhum laço de treino
-  consegue, por configuração, enxergar o teste.
+  treino ou de cálculo de pesos (ver `perdas.py`, linhas 19-22). Desde a D-47
+  o schema não tem campo de split algum: o caminho do split interno mora em
+  `preprocessamento.caminho_split_interno`, fonte única, e o rótulo
+  (`treino`/`validacao`) é argumento de `carregar_split`, não chave de
+  configuração. Ver a docstring de `ConfiguracaoDados` para onde foi parar a
+  garantia estrutural contra o teste.
 - A semente canônica vive em `treinamento.sementes` e é **importada** aqui,
   nunca redefinida.
 
@@ -75,17 +77,38 @@ _NULOS = frozenset({"null", "none", "nulo", "~", ""})
 
 @dataclass(frozen=True)
 class ConfiguracaoDados:
-    """Caminhos da base e dos splits (PREP-05). Sem `split_teste`, por regra."""
+    """Raiz da base bruta (PREP-05). Sem campo de split algum, por regra (D-47).
+
+    A GARANTIA ESTRUTURAL CONTRA O TESTE MUDOU DE LUGAR — e isto está escrito
+    em voz alta de propósito, porque quem conhece a versão anterior deste
+    schema procuraria a garantia onde ela não está mais.
+
+    Antes, a garantia era a **ausência da chave** `split_teste` ao lado de
+    `split_treino` e `split_validacao`: por configuração, nenhum laço de treino
+    conseguia nomear o teste. Essas duas chaves, porém, apontavam para
+    `treino.csv` e `validacao.csv`, arquivos que nunca existiram — o split real
+    é um arquivo único, `02-dados/splits/split_interno.csv`, com o rótulo numa
+    coluna. Mantê-las seria preservar uma segunda fonte de verdade falsa em
+    nome de uma garantia simbólica.
+
+    Agora a garantia é a guarda de `carregar_split` (D-22), que recusa o rótulo
+    de teste no caminho de treino e é **verificada por teste**. É mais forte,
+    não mais fraca: a versão anterior dependia de alguém não acrescentar uma
+    chave; esta depende de código executado, com falha observável.
+
+    O lado declarativo da guarda continua aqui e continua testado
+    (`test_config_rejeita_chave_de_split_teste`): `--set dados.split_teste=...`
+    é erro de chave inexistente.
+    """
 
     raiz_dataset: str
-    split_treino: str
-    split_validacao: str
 
     def __post_init__(self) -> None:
-        for nome in ("raiz_dataset", "split_treino", "split_validacao"):
-            valor = getattr(self, nome)
-            if not str(valor).strip():
-                raise ValueError(f"dados.{nome} deve ser um caminho não vazio; recebido {valor!r}")
+        if not str(self.raiz_dataset).strip():
+            raise ValueError(
+                "dados.raiz_dataset deve ser um caminho não vazio; "
+                f"recebido {self.raiz_dataset!r}"
+            )
 
 
 @dataclass(frozen=True)
@@ -108,17 +131,148 @@ class ConfiguracaoJanelas:
 
 @dataclass(frozen=True)
 class ConfiguracaoModelo:
+    """Arquitetura da U-Net de referência (D-32).
+
+    `canais_entrada` vale 2 no YAML do protocolo — uma janela por canal
+    (parênquima e ampla, D-28) —, mas o construtor valida apenas `> 0`: travar
+    o valor em 2 aqui impediria o estudo de sensibilidade com uma janela só,
+    que é experimento legítimo. O espelho com o protocolo é responsabilidade do
+    teste (`test_config_modelo_canais_entrada_igual_2`), não do construtor.
+
+    `canais_por_nivel` é DECLARATIVA, no molde das três chaves declarativas de
+    `preprocessamento`: a fonte de verdade operacional será
+    `modelo.CANAIS_POR_NIVEL`, e ela aparece no YAML para ficar citável
+    (CLAIM 2024, item 25). O teste de espelho nasce com o módulo, no 03-04.
+    """
+
     arquitetura: str
     canais_entrada: int
     n_classes: int
+    # Default presente pelo mesmo motivo dos blocos novos de `treino`: as
+    # configurações montadas por dicionário nos testes existentes não podem
+    # deixar de ser válidas porque o schema cresceu.
+    canais_por_nivel: tuple[int, ...] = (32, 64, 128, 256, 512)
 
     def __post_init__(self) -> None:
+        # O YAML entrega lista; a configuração é imutável por contrato.
+        object.__setattr__(self, "canais_por_nivel", tuple(self.canais_por_nivel))
+        if not self.canais_por_nivel:
+            raise ValueError(
+                "modelo.canais_por_nivel deve ter ao menos um nível; "
+                f"recebido {self.canais_por_nivel!r}"
+            )
+        if any(canais <= 0 for canais in self.canais_por_nivel):
+            raise ValueError(
+                "modelo.canais_por_nivel só aceita valores > 0; "
+                f"recebido {self.canais_por_nivel!r}"
+            )
         if self.canais_entrada <= 0:
             raise ValueError(
                 f"modelo.canais_entrada deve ser > 0; recebido {self.canais_entrada}"
             )
         if self.n_classes < 2:
             raise ValueError(f"modelo.n_classes deve ser >= 2; recebido {self.n_classes}")
+
+
+@dataclass(frozen=True)
+class ConfiguracaoAugmentacao:
+    """Augmentação de treino (D-39): uma probabilidade POR transformação.
+
+    A D-39 pede que "cada transformação e sua probabilidade" constem do YAML, e
+    por isso rotação e escala têm probabilidades separadas em vez de uma
+    `p_afim` única — um número só esconderia duas transformações.
+
+    Isto NÃO autoriza duas interpolações encadeadas. Rotação e escala continuam
+    compostas numa ÚNICA matriz afim, com UMA única interpolação (D-27): o que
+    é sorteado independentemente é cada componente, e a não sorteada entra na
+    matriz como 0° ou fator 1,0. Reamostrar duas vezes degradaria a imagem e
+    mudaria a geometria de que HD95 e ASSD dependem.
+    """
+
+    p_flip: float = 0.5
+    p_rotacao: float = 0.5
+    graus_max: float = 10.0
+    p_escala: float = 0.5
+    escala_max: float = 0.1
+
+    def __post_init__(self) -> None:
+        for nome in ("p_flip", "p_rotacao", "p_escala"):
+            valor = float(getattr(self, nome))
+            if not 0.0 <= valor <= 1.0:
+                raise ValueError(
+                    f"treino.augmentacao.{nome} deve estar em [0, 1]; recebido {valor}"
+                )
+        for nome in ("graus_max", "escala_max"):
+            valor = float(getattr(self, nome))
+            if valor < 0.0:
+                raise ValueError(
+                    f"treino.augmentacao.{nome} deve ser >= 0; recebido {valor}"
+                )
+
+
+@dataclass(frozen=True)
+class ConfiguracaoAgendador:
+    """Agendador da taxa de aprendizado.
+
+    Não vem de decisão registrada: é discrição de implementação, declarada aqui
+    porque um agendador escondido no código seria hiperparâmetro não declarado
+    (CLAIM 2024, item 25). A relação `paciencia < treino.paciencia_parada` é
+    validada em `ConfiguracaoTreino`, onde os dois valores são visíveis.
+    """
+
+    tipo: str = "reduce_lr_on_plateau"
+    fator: float = 0.5
+    paciencia: int = 7
+
+    def __post_init__(self) -> None:
+        if not str(self.tipo).strip():
+            raise ValueError(
+                f"treino.agendador.tipo deve ser não vazio; recebido {self.tipo!r}"
+            )
+        if not 0.0 < float(self.fator) < 1.0:
+            raise ValueError(
+                "treino.agendador.fator deve estar em (0, 1); "
+                f"recebido {float(self.fator)}"
+            )
+        if self.paciencia <= 0:
+            raise ValueError(
+                f"treino.agendador.paciencia deve ser > 0; recebido {self.paciencia}"
+            )
+
+
+@dataclass(frozen=True)
+class ConfiguracaoGradeLimiares:
+    """Grade de limiares da calibração de inferência (D-44).
+
+    DECLARATIVA: a fonte de verdade operacional será
+    `metricas.GRADE_LIMIARES_PADRAO`, e o teste de espelho nasce com o módulo,
+    no plano 03-04. Nada a ver com `treino.limiar_validacao`, que binariza a
+    validação de cada época.
+    """
+
+    inicio: float = 0.05
+    fim: float = 0.95
+    passo: float = 0.01
+
+    def __post_init__(self) -> None:
+        for nome in ("inicio", "fim"):
+            valor = float(getattr(self, nome))
+            if not 0.0 < valor < 1.0:
+                raise ValueError(
+                    f"treino.grade_limiares.{nome} deve estar em (0, 1); "
+                    f"recebido {valor}"
+                )
+        if float(self.inicio) >= float(self.fim):
+            raise ValueError(
+                "treino.grade_limiares.inicio deve ser < fim; recebido "
+                f"inicio={float(self.inicio)} e fim={float(self.fim)}"
+            )
+        largura = float(self.fim) - float(self.inicio)
+        if not 0.0 < float(self.passo) <= largura:
+            raise ValueError(
+                "treino.grade_limiares.passo deve estar em (0, fim - inicio]; "
+                f"recebido {float(self.passo)}"
+            )
 
 
 @dataclass(frozen=True)
@@ -133,6 +287,16 @@ class ConfiguracaoTreino:
     n_workers: int = 4
     paciencia_parada: int = 15
     peso_hemorragia: float | None = None
+    # Todos os campos abaixo nascem COM default, pelo mesmo motivo já escrito
+    # para `ConfiguracaoExperimento.preprocessamento`: as configurações
+    # montadas por dicionário nos testes existentes não podem deixar de ser
+    # válidas porque o schema cresceu.
+    device: str = "cuda"
+    proporcao_negativas: float = 1.0
+    limiar_validacao: float = 0.5
+    augmentacao: ConfiguracaoAugmentacao = ConfiguracaoAugmentacao()
+    agendador: ConfiguracaoAgendador = ConfiguracaoAgendador()
+    grade_limiares: ConfiguracaoGradeLimiares = ConfiguracaoGradeLimiares()
 
     def __post_init__(self) -> None:
         if self.epocas <= 0:
@@ -149,6 +313,29 @@ class ConfiguracaoTreino:
         if self.paciencia_parada <= 0:
             raise ValueError(
                 f"treino.paciencia_parada deve ser > 0; recebido {self.paciencia_parada}"
+            )
+        if not str(self.device).strip():
+            raise ValueError(
+                f"treino.device deve ser não vazio; recebido {self.device!r}"
+            )
+        if float(self.proporcao_negativas) <= 0.0:
+            raise ValueError(
+                "treino.proporcao_negativas deve ser > 0; "
+                f"recebido {float(self.proporcao_negativas)}"
+            )
+        if not 0.0 < float(self.limiar_validacao) < 1.0:
+            raise ValueError(
+                "treino.limiar_validacao deve estar em (0, 1); "
+                f"recebido {float(self.limiar_validacao)}"
+            )
+        # A relação é validada aqui, e não em `ConfiguracaoAgendador`, porque é
+        # o único ponto em que os dois valores são visíveis ao mesmo tempo. Um
+        # agendador tão paciente quanto a parada antecipada nunca chega a agir.
+        if self.agendador.paciencia >= self.paciencia_parada:
+            raise ValueError(
+                "treino.agendador.paciencia deve ser < treino.paciencia_parada; "
+                f"recebido paciencia={self.agendador.paciencia} e "
+                f"paciencia_parada={self.paciencia_parada}"
             )
 
 
