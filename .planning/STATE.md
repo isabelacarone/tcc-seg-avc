@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Phase 3 planned (7 plans, verificados)
-last_updated: "2026-11-13T13:50:28.105Z"
+last_updated: "2026-11-13T14:12:12.598Z"
 last_activity: 2026-11-13
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 15
-  completed_plans: 12
+  completed_plans: 13
   percent: 29
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 03 (trilha-b-u-net-de-refer-ncia) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
         declarados sob `--strict-markers` e fixture `cache_sintetico` (8 pares
         64×64 no layout real `<raiz_saida>/preproc/<versao>`, composto pelo
@@ -68,7 +68,7 @@ conferência da partição antes do congelamento (02-06).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [████████░░] 80%
+Progress: [█████████░] 87%
 
 ## Performance Metrics
 
@@ -100,6 +100,7 @@ Progress: [████████░░] 80%
 | Phase 03 P02 | 20min | 2 tasks | 3 files |
 | Phase 3 P3 | ~35min | 3 tasks | 2 files |
 | Phase 03 P04 | ~30min | 3 tasks | 5 files |
+| Phase 03 P05 | ~50min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -124,6 +125,7 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-03: multiplo_de_lado injetado no ConjuntoSegmentacao em vez de importado de modelo — planos paralelos da onda 2; quem amarra os dois lados e o laco (03-05)
 - [Phase 3]: A ConvTranspose2d do decoder leva aos canais do atalho, nao aos da entrada: e o que reproduz os 20,61 M parametros medidos
 - [Phase 3]: Na calibracao de limiar as negativas entram como diagnostico, nunca no criterio: se pesassem, o otimo migraria para o extremo da grade
+- [Phase 3]: Laco de treino: limiar de validacao por epoca vem do YAML (treino.limiar_validacao); o limiar de inferencia so existe apos a calibracao e os .pth gravam limiar=None ate la
 
 ### Pending Todos
 
@@ -166,6 +168,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-13T13:50:28.093Z
+Last session: 2026-11-13T14:12:12.585Z
 Stopped at: Phase 3 planned (7 plans, verificados)
 Resume file: None
