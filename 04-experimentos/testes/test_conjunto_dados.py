@@ -121,19 +121,25 @@ def test_augmentacao_preenche_com_hu_minimo():
     hu = np.full((64, 64), 40.0, dtype=np.float32)
     mascara = np.ones((64, 64), dtype=np.uint8)
     parametros = {**SEM_AUGMENTACAO, "p_escala": 1.0, "escala_max": 0.2}
-    # Gerador forçado a encolher: a borda fica fora do campo e tem de virar ar.
-    hu_saida, mascara_saida = aumentar_par(
-        hu, mascara, gerador=np.random.default_rng(3), **parametros
-    )
-    cantos_hu = [hu_saida[0, 0], hu_saida[0, -1], hu_saida[-1, 0], hu_saida[-1, -1]]
-    cantos_mascara = [
-        mascara_saida[0, 0],
-        mascara_saida[0, -1],
-        mascara_saida[-1, 0],
-        mascara_saida[-1, -1],
-    ]
-    assert any(valor == pytest.approx(float(HU_MINIMO)) for valor in cantos_hu)
-    assert any(valor == 0 for valor in cantos_mascara)
+    # Qual semente sorteia um fator < 1 (que é o caso que gera pad) é detalhe
+    # do gerador; o contrato é sobre o VALOR do preenchimento. Varremos várias
+    # sementes, exigimos que ao menos uma tenha encolhido e, em todas as que
+    # encolheram, que o pad valha ar na imagem e 0 na máscara.
+    houve_pad = False
+    for semente in range(12):
+        hu_saida, mascara_saida = aumentar_par(
+            hu, mascara, gerador=np.random.default_rng(semente), **parametros
+        )
+        fora_do_campo = hu_saida < 0.0
+        if not fora_do_campo.any():
+            continue
+        houve_pad = True
+        assert hu_saida.min() == pytest.approx(float(HU_MINIMO))
+        # A borda interpolada (order=1) mistura ar e tecido; o pad propriamente
+        # dito é onde a imagem vale exatamente HU_MINIMO, e lá a máscara é 0.
+        pad = np.isclose(hu_saida, float(HU_MINIMO))
+        assert mascara_saida[pad].max(initial=0) == 0
+    assert houve_pad, "nenhuma semente sorteou fator < 1; o teste passaria vazio"
 
 
 def test_augmentacao_rotacao_sem_escala_preserva_area():
