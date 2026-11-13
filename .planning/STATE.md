@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 planned (7 plans, verificados)
-last_updated: "2026-11-13T14:12:12.598Z"
+stopped_at: Completed 03-06-PLAN.md
+last_updated: "2026-11-13T14:36:16.484Z"
 last_activity: 2026-11-13
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 15
-  completed_plans: 13
+  completed_plans: 14
   percent: 29
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 03 (trilha-b-u-net-de-refer-ncia) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
         declarados sob `--strict-markers` e fixture `cache_sintetico` (8 pares
         64×64 no layout real `<raiz_saida>/preproc/<versao>`, composto pelo
@@ -68,7 +68,7 @@ conferência da partição antes do congelamento (02-06).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [█████████░] 87%
+Progress: [█████████░] 93%
 
 ## Performance Metrics
 
@@ -101,6 +101,7 @@ Progress: [█████████░] 87%
 | Phase 3 P3 | ~35min | 3 tasks | 2 files |
 | Phase 03 P04 | ~30min | 3 tasks | 5 files |
 | Phase 03 P05 | ~50min | 3 tasks | 5 files |
+| Phase 3 P6 | ~65min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -126,6 +127,8 @@ Recent decisions affecting current work:
 - [Phase 3]: A ConvTranspose2d do decoder leva aos canais do atalho, nao aos da entrada: e o que reproduz os 20,61 M parametros medidos
 - [Phase 3]: Na calibracao de limiar as negativas entram como diagnostico, nunca no criterio: se pesassem, o otimo migraria para o extremo da grade
 - [Phase 3]: Laco de treino: limiar de validacao por epoca vem do YAML (treino.limiar_validacao); o limiar de inferencia so existe apos a calibracao e os .pth gravam limiar=None ate la
+- [Phase 3]: 03-06: mapa de probabilidade float32 gravado APENAS no split validacao, nunca no teste — decidido pela pesquisadora no checkpoint de 2026-11-13. A probabilidade da validacao permite curva ROC/PR sem reinferir; a do teste seria o artefato que facilita garimpar outro limiar meses depois. Garantia por construcao em deve_gravar_probabilidade, com teste de disco
+- [Phase 3]: 03-06: fixar_determinismo mora em inferencia.py e nao em sementes.py — a D-42 quer determinismo estrito so na inferencia e a D-15 quer o oposto no treino; mover a funcao ligaria determinismo no treino
 
 ### Pending Todos
 
@@ -168,6 +171,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-13T14:12:12.585Z
-Stopped at: Phase 3 planned (7 plans, verificados)
+Last session: 2026-11-13T14:36:16.471Z
+Stopped at: Completed 03-06-PLAN.md
 Resume file: None
