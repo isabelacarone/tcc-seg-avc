@@ -93,12 +93,23 @@ def _escrever_yaml(destino: Path, cache_sintetico, **blocos) -> Path:
 
 
 @pytest.fixture
-def treino_minimo(cache_sintetico, tmp_path):
+def treino_minimo(cache_sintetico, tmp_path, flags_torch_restaurados):
     """Treina 1 época de verdade e devolve `(yaml, diretorio_da_execucao)`.
 
     O checkpoint NÃO é fabricado à mão de propósito: um `.pth` montado pelo
     teste provaria o formato que o teste inventou, não o contrato que o 03-05
     grava.
+
+    `flags_torch_restaurados` NÃO é decoração: TODO teste que chama
+    `inferencia.principal` in-process passa por esta fixture, e `principal`
+    chama `fixar_determinismo()`, que liga `use_deterministic_algorithms(True)`
+    para a sessão INTEIRA do pytest. Sem a restauração, os testes coletados
+    depois medem um torch que não é o do treino — e dois deles de fato
+    quebraram assim: `test_sementes.py::test_benchmark_ligado_e_determinismo_
+    estrito_desligado` (que afirma a D-15) e
+    `test_metricas.py::test_dice_amp_igual_a_fp32_para_lesao_minima`. Pendurar
+    a proteção na fixture, e não em cada teste, é o que impede o próximo teste
+    de reintroduzir o vazamento por esquecimento.
     """
     caminho_yaml = _escrever_yaml(tmp_path / "config.yaml", cache_sintetico)
     assert modulo_execucao.principal(["--config", str(caminho_yaml)]) == 0
