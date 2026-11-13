@@ -29,6 +29,7 @@ import torch
 
 from treinamento.configuracao import ConfiguracaoAugmentacao, ConfiguracaoJanelas, Janela
 from treinamento.conjunto_dados import (
+    AmostradorBalanceado,
     ConjuntoSegmentacao,
     aumentar_par,
     indices_por_classe,
@@ -346,3 +347,79 @@ def test_indices_por_classe_ignora_alvo_trilha_b(cache_sintetico):
     assert all(reg.alvo_trilha_b for reg in (registros[i] for i in isquemicas))
     assert not set(isquemicas) & set(positivos)
     assert not set(isquemicas) & set(negativos)
+
+
+# --------------------------------------------------------------------------
+# AmostradorBalanceado
+# --------------------------------------------------------------------------
+
+
+def test_sampler_usa_apenas_classe_bleeding_como_positiva(cache_sintetico):
+    """D-35: a Ischemia da fixture tem `alvo_trilha_b=true` e mesmo assim não
+    pode entrar como positiva — filtrar pela coluna errada arrastaria as
+    isquêmicas para dentro da Trilha B sem erro nenhum."""
+    registros = carregar_split(cache_sintetico.caminho_csv, "treino")
+    positivos, negativos = indices_por_classe(registros)
+    amostrador = AmostradorBalanceado(
+        positivos, negativos, proporcao_negativas=1.0, semente_base=42
+    )
+    sorteados = list(amostrador)
+    classes = {registros[i].classe for i in sorteados}
+    assert "Ischemia" not in classes
+    assert classes <= {"Bleeding", "Normal"}
+    # Todas as positivas entram em toda época (D-36).
+    assert set(positivos) <= set(sorteados)
+
+
+def test_sampler_resorteia_entre_epocas_e_repete_a_mesma_epoca(cache_sintetico):
+    """D-37: negativas diferentes a cada época, e a mesma época reproduzível.
+
+    Esquecer `definir_epoca` congelaria as negativas pelo treino inteiro sem
+    levantar erro nenhum — é por isso que a reprodutibilidade vem da semente
+    derivada da época, e não de um gerador com estado.
+    """
+    registros = carregar_split(cache_sintetico.caminho_csv, "treino")
+    positivos, _ = indices_por_classe(registros)
+    # Negativas sintéticas em quantidade suficiente para o sorteio ter o que
+    # variar; derivadas do número de positivas, nunca literais (D-48).
+    negativos = list(range(1000, 1000 + 10 * len(positivos)))
+    amostrador = AmostradorBalanceado(
+        positivos, negativos, proporcao_negativas=1.0, semente_base=42
+    )
+
+    amostrador.definir_epoca(0)
+    epoca_zero = list(amostrador)
+    amostrador.definir_epoca(1)
+    epoca_um = list(amostrador)
+    amostrador.definir_epoca(0)
+    epoca_zero_de_novo = list(amostrador)
+
+    negativas_zero = {i for i in epoca_zero if i in set(negativos)}
+    negativas_um = {i for i in epoca_um if i in set(negativos)}
+    assert negativas_zero != negativas_um
+    assert epoca_zero == epoca_zero_de_novo
+
+
+def test_sampler_tem_tamanho_derivado_dos_indices(cache_sintetico):
+    registros = carregar_split(cache_sintetico.caminho_csv, "treino")
+    positivos, _ = indices_por_classe(registros)
+    negativos = list(range(1000, 1000 + 10 * len(positivos)))
+    for proporcao in (0.5, 1.0, 2.0):
+        amostrador = AmostradorBalanceado(
+            positivos, negativos, proporcao_negativas=proporcao, semente_base=42
+        )
+        esperado = len(positivos) + round(len(positivos) * proporcao)
+        assert len(amostrador) == esperado
+        assert len(list(amostrador)) == esperado
+
+
+def test_sampler_recusa_negativas_insuficientes_citando_os_dois_numeros():
+    positivos = [0, 1, 2, 3]
+    negativos = [10, 11]
+    amostrador = AmostradorBalanceado(
+        positivos, negativos, proporcao_negativas=1.0, semente_base=42
+    )
+    with pytest.raises(ValueError) as erro:
+        list(amostrador)
+    mensagem = str(erro.value)
+    assert str(len(positivos)) in mensagem and str(len(negativos)) in mensagem

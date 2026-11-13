@@ -48,13 +48,13 @@ artigo.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import numpy as np
 import torch
 from scipy.ndimage import affine_transform
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, Sampler
 
 from treinamento.configuracao import ConfiguracaoAugmentacao, ConfiguracaoJanelas
 from treinamento.dados import RegistroSplit
@@ -321,3 +321,83 @@ class ConjuntoSegmentacao(Dataset):
         `worker_init_fn=sementes.semear_worker`.
         """
         return np.random.default_rng([torch.initial_seed() % 2**32, indice])
+
+
+class AmostradorBalanceado(Sampler[int]):
+    """Época com proporção controlada entre positivas e negativas (D-36, D-37).
+
+    Todas as positivas entram em TODA época; as negativas são sorteadas sem
+    reposição, em número `round(positivas × proporcao_negativas)`, e
+    **resorteadas a cada época**. A ordem final é uma permutação do mesmo
+    gerador — ordenar positivas e negativas em blocos faria o lote inteiro ser
+    de uma classe só.
+
+    Semente derivada da época, não gerador com estado
+    -------------------------------------------------
+    A semente de cada época é `semente_base + epoca`, e não o estado de um
+    gerador que avança. A D-41 prevê retomar um treino interrompido na época
+    80: com um gerador persistente, o sorteio daquela época dependeria de
+    quantos números foram consumidos antes, e a retomada NÃO reproduziria a
+    execução original. É o mesmo motivo de existir o `set_epoch` do
+    `DistributedSampler` do PyTorch.
+
+    RNG local, nunca global: `np.random.default_rng(...)` em vez de
+    `np.random.choice`, pelo motivo já escrito em
+    `conftest.amostra_deterministica` — a amostra precisa ser a mesma
+    independente de quanto do RNG global já foi consumido. O `Sampler` roda no
+    processo principal (os workers só recebem índices), então o sorteio é imune
+    ao `spawn` do Windows.
+
+    RESTRIÇÃO QUE O CÓDIGO NÃO MOSTRA: O LAÇO DE TREINO TEM DE CHAMAR
+    `definir_epoca(epoca)` ANTES DE ITERAR O DATALOADER A CADA ÉPOCA. Esquecer
+    essa chamada congela o conjunto de negativas no sorteio da época 0 pelo
+    treino inteiro — a D-37 passa a ser violada sem erro, sem aviso e sem
+    mudança de shape, e o único sintoma é um número pior no artigo.
+    """
+
+    def __init__(
+        self,
+        indices_positivos: Sequence[int],
+        indices_negativos: Sequence[int],
+        *,
+        proporcao_negativas: float,
+        semente_base: int,
+    ) -> None:
+        if proporcao_negativas <= 0.0:
+            raise ValueError(
+                "proporcao_negativas deve ser > 0; "
+                f"recebido {proporcao_negativas}"
+            )
+        if not indices_positivos:
+            raise ValueError("nenhuma positiva recebida; a época seria só de negativas")
+        self._positivos = list(indices_positivos)
+        self._negativos = list(indices_negativos)
+        self._proporcao = float(proporcao_negativas)
+        self._semente_base = int(semente_base)
+        self._epoca = 0
+
+    def definir_epoca(self, epoca: int) -> None:
+        """Define a época do próximo sorteio (ver a restrição na docstring)."""
+        self._epoca = int(epoca)
+
+    def _quantidade_de_negativas(self) -> int:
+        return int(round(len(self._positivos) * self._proporcao))
+
+    def __len__(self) -> int:
+        return len(self._positivos) + self._quantidade_de_negativas()
+
+    def __iter__(self) -> Iterator[int]:
+        quantidade = self._quantidade_de_negativas()
+        if quantidade > len(self._negativos):
+            # Falha fechada (D-18) com os dois valores na mensagem, idioma de
+            # `criar_execucao`: o erro é da relação entre eles.
+            raise ValueError(
+                f"negativas insuficientes para proporcao_negativas={self._proporcao}: "
+                f"{len(self._positivos)} positivas exigem {quantidade} negativas, "
+                f"e o split traz {len(self._negativos)}"
+            )
+        gerador = np.random.default_rng(self._semente_base + self._epoca)
+        sorteadas = gerador.choice(len(self._negativos), size=quantidade, replace=False)
+        indices = [*self._positivos, *(self._negativos[i] for i in sorted(sorteadas))]
+        ordem = gerador.permutation(len(indices))
+        return iter([indices[i] for i in ordem])
