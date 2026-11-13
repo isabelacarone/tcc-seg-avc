@@ -1,0 +1,284 @@
+"""Testes do laço de treino (`treinamento.laco`) — D-13, D-37, D-38, D-40, D-44.
+
+Nenhum teste aqui exige GPU nem a base real: a fixture `cache_sintetico` traz
+8 pares 64x64 e o `split_interno.csv` correspondente, e a rede é encolhida por
+`modelo.canais_por_nivel` para que uma época custe milissegundos. É o mesmo
+caminho de código do treino real — o divisor do lado é derivado da
+arquitetura, não fixado em 32.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+import torch
+
+from treinamento import laco
+from treinamento.configuracao import carregar_yaml, construir_configuracao
+from treinamento.conjunto_dados import AmostradorBalanceado
+from treinamento.dados import carregar_split
+from treinamento.modelo import construir_modelo
+from treinamento.registro import criar_execucao, ler_metricas
+from treinamento.sementes import SEMENTE_PROTOCOLO, fixar_sementes
+
+YAML_REFERENCIA = (
+    Path(__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
+)
+
+
+@pytest.fixture
+def construir_config(cache_sintetico):
+    """Configuração de referência encolhida para o cache sintético.
+
+    `canais_por_nivel=(4, 8)` dá divisor 4, que divide os 64 do cache; CPU,
+    sem AMP e sem workers, porque o teste roda na máquina de quem clonou.
+    """
+
+    def construir(**overrides):
+        dados = carregar_yaml(YAML_REFERENCIA)
+        dados["saida"]["raiz"] = str(cache_sintetico.raiz_saida)
+        dados["preprocessamento"]["versao_cache"] = cache_sintetico.versao
+        dados["preprocessamento"]["caminho_split_interno"] = str(
+            cache_sintetico.caminho_csv
+        )
+        dados["modelo"]["canais_por_nivel"] = [4, 8]
+        dados["treino"].update(
+            {
+                "epocas": 1,
+                "batch_size": 2,
+                "n_workers": 0,
+                "usar_amp": False,
+                "device": "cpu",
+                "paciencia_parada": 15,
+            }
+        )
+        dados["treino"]["agendador"]["paciencia"] = 1
+        for chave, valor in overrides.items():
+            if chave in dados["treino"]:
+                dados["treino"][chave] = valor
+            else:
+                dados[chave] = valor
+        return construir_configuracao(dados)
+
+    return construir
+
+
+@pytest.fixture
+def treinar_sintetico(cache_sintetico, construir_config, repositorio_git):
+    """Executa um treino completo sobre o cache sintético e devolve o par
+    `(resultado, execucao)`."""
+    contador = {"n": 0}
+
+    def executar(**overrides):
+        contador["n"] += 1
+        config = construir_config(**overrides)
+        config = construir_configuracao(
+            {
+                **_como_dicionario(config),
+                "nome_experimento": f"teste-{contador['n']}",
+            }
+        )
+        gerador = fixar_sementes(config.semente)
+        execucao = criar_execucao(config, repositorio=repositorio_git)
+        resultado = laco.treinar(
+            config,
+            execucao,
+            registros_treino=carregar_split(cache_sintetico.caminho_csv, "treino"),
+            registros_validacao=carregar_split(
+                cache_sintetico.caminho_csv, "validacao"
+            ),
+            raiz_cache=cache_sintetico.raiz_cache,
+            gerador=gerador,
+            device=config.treino.device,
+        )
+        return resultado, execucao
+
+    return executar
+
+
+def _como_dicionario(config):
+    from treinamento.configuracao import configuracao_como_dicionario
+
+    return configuracao_como_dicionario(config)
+
+
+# --------------------------------------------------------------------------
+# Parada antecipada: provável sem rede nenhuma, que é a razão de `deve_parar`
+# ser um símbolo separado (D-40).
+# --------------------------------------------------------------------------
+
+
+def test_parada_antecipada_dispara_apos_paciencia():
+    paciencia = 3
+    # Sobe até o pico na posição 2 e depois só cai.
+    historico = [0.10, 0.40, 0.70]
+    assert laco.deve_parar(historico, paciencia) is False
+
+    for queda in (0.65, 0.60):
+        historico.append(queda)
+        assert laco.deve_parar(historico, paciencia) is False
+
+    historico.append(0.55)  # exatamente `paciencia` épocas depois do pico
+    assert laco.deve_parar(historico, paciencia) is True
+
+
+def test_parada_reinicia_a_contagem_quando_ha_novo_melhor():
+    historico = [0.10, 0.09, 0.08, 0.50]
+    assert laco.deve_parar(historico, 3) is False
+
+
+def test_parada_com_paciencia_invalida_e_erro():
+    with pytest.raises(ValueError, match="paciencia"):
+        laco.deve_parar([0.1, 0.2], 0)
+
+
+# --------------------------------------------------------------------------
+# D-37: a época do amostrador tem de ser redefinida a cada volta do laço.
+# --------------------------------------------------------------------------
+
+
+def test_laco_chama_definir_epoca_em_toda_epoca(monkeypatch, treinar_sintetico):
+    """Esquecer `definir_epoca` congela as negativas sem erro algum (D-37)."""
+    epocas_vistas: list[int] = []
+
+    class AmostradorEspiao(AmostradorBalanceado):
+        def definir_epoca(self, epoca: int) -> None:
+            epocas_vistas.append(int(epoca))
+            super().definir_epoca(epoca)
+
+    monkeypatch.setattr(laco, "AmostradorBalanceado", AmostradorEspiao)
+    resultado, _ = treinar_sintetico(epocas=3)
+
+    assert resultado.epocas_executadas == 3
+    assert len(epocas_vistas) == 3
+    assert len(set(epocas_vistas)) == 3
+
+
+# --------------------------------------------------------------------------
+# D-38: o limiar da validação por época vem do YAML, nunca do código.
+# --------------------------------------------------------------------------
+
+
+def test_limiar_de_validacao_vem_do_yaml(treinar_sintetico):
+    fonte = (
+        Path(laco.__file__).read_text(encoding="utf-8")
+    )
+    assert "limiar_validacao" in fonte
+    assert "0.5" not in fonte, "limiar embutido no código é hiperparâmetro não declarado"
+
+    _, execucao_alto = treinar_sintetico(limiar_validacao=0.99)
+    _, execucao_baixo = treinar_sintetico(limiar_validacao=0.01)
+
+    dice_alto = float(ler_metricas(execucao_alto)[0]["dice_validacao"])
+    dice_baixo = float(ler_metricas(execucao_baixo)[0]["dice_validacao"])
+    assert dice_alto != dice_baixo
+
+
+# --------------------------------------------------------------------------
+# Checkpoints (D-13, T-03-10).
+# --------------------------------------------------------------------------
+
+
+def test_checkpoint_sem_calibracao_tem_limiar_nulo(treinar_sintetico):
+    """`ultimo.pth` nunca é recalibrado: é o checkpoint de treino interrompido."""
+    resultado, _ = treinar_sintetico()
+    ckpt = torch.load(resultado.caminho_ultimo, weights_only=True)
+    assert ckpt["limiar"] is None
+
+
+def test_checkpoint_carrega_com_weights_only_true(treinar_sintetico):
+    resultado, _ = treinar_sintetico()
+    for caminho in (resultado.caminho_melhor, resultado.caminho_ultimo):
+        ckpt = torch.load(caminho, weights_only=True)
+        assert set(ckpt) >= {
+            "estado_modelo",
+            "epoca",
+            "melhor_dice_validacao",
+            "limiar",
+            "configuracao",
+            "arquitetura",
+            "versao_torch",
+            "commit_git",
+            "nome_execucao",
+        }
+
+
+def test_ultimo_checkpoint_carrega_o_estado_da_retomada(treinar_sintetico):
+    resultado, _ = treinar_sintetico()
+    ckpt = torch.load(resultado.caminho_ultimo, weights_only=True)
+    assert set(ckpt) >= {
+        "estado_otimizador",
+        "estado_escalonador",
+        "estado_agendador",
+        "epocas_sem_ganho",
+    }
+
+
+def test_modelo_reconstruido_so_do_checkpoint(treinar_sintetico):
+    resultado, _ = treinar_sintetico()
+    ckpt = torch.load(resultado.caminho_melhor, weights_only=True)
+
+    modelo = construir_modelo(ckpt["arquitetura"])
+    modelo.load_state_dict(ckpt["estado_modelo"])
+    entrada = torch.zeros(1, ckpt["arquitetura"]["canais_entrada"], 64, 64)
+    with torch.no_grad():
+        saida = modelo(entrada)
+    assert saida.shape == (1, ckpt["arquitetura"]["n_classes"], 64, 64)
+
+
+def test_raiz_saida_fora_do_repositorio(treinar_sintetico, cache_sintetico):
+    resultado, execucao = treinar_sintetico()
+    raiz = cache_sintetico.raiz_saida.resolve()
+    repositorio = Path(__file__).resolve().parents[2]
+    for caminho in (resultado.caminho_melhor, resultado.caminho_ultimo):
+        assert caminho.is_file()
+        assert raiz in caminho.resolve().parents
+        assert repositorio not in caminho.resolve().parents
+        assert caminho.parent == execucao.diretorio
+
+
+def test_metricas_da_epoca_trazem_as_colunas_novas(treinar_sintetico):
+    _, execucao = treinar_sintetico()
+    linha = ler_metricas(execucao)[0]
+    for coluna in (
+        "perda_treino",
+        "perda_validacao",
+        "dice_validacao",
+        "taxa_fp_validacao",
+        "perda_ce_treino",
+        "perda_dice_treino",
+    ):
+        assert linha[coluna] != ""
+
+
+def test_diagnosticas_da_epoca_vao_para_o_jsonl(treinar_sintetico):
+    """D-48: positivas e negativas contadas do lote iterado, nunca de constante."""
+    _, execucao = treinar_sintetico()
+    registros = [
+        json.loads(linha)
+        for linha in execucao.metricas_jsonl.read_text(encoding="utf-8").splitlines()
+    ]
+    primeira = registros[0]
+    assert primeira["n_positivas_epoca"] == 2  # as duas Bleeding de treino
+    assert primeira["n_negativas_epoca"] == 2  # proporcao_negativas = 1.0
+    for chave in ("passos_pulados", "segundos", "taxa_aprendizado"):
+        assert chave in primeira
+
+
+def test_treino_nao_captura_excecao_larga():
+    """Falha fechada (D-18): nada de `except Exception` engolindo OOM ou nan."""
+    fonte = Path(laco.__file__).read_text(encoding="utf-8")
+    assert "except Exception" not in fonte
+    assert "except:" not in fonte
+
+
+def test_laco_nao_importa_avaliacao_nem_servico_remoto():
+    fonte = Path(laco.__file__).read_text(encoding="utf-8")
+    for proibido in ("avaliacao", "tensorboard", "wandb", "torch.cuda.amp"):
+        assert proibido not in fonte
+
+
+def test_sementes_do_protocolo_sao_as_do_teste():
+    assert SEMENTE_PROTOCOLO == 42
