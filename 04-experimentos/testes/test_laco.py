@@ -293,3 +293,118 @@ def test_laco_nao_importa_avaliacao_nem_servico_remoto():
 
 def test_sementes_do_protocolo_sao_as_do_teste():
     assert SEMENTE_PROTOCOLO == 42
+
+
+# --------------------------------------------------------------------------
+# Calibração do limiar (D-43, D-44; T-03-11, T-03-12).
+# --------------------------------------------------------------------------
+
+
+def test_calibracao_usa_apenas_validacao(treinar_sintetico, cache_sintetico):
+    """O teste congelado é inalcançável: a validação tem 1 Bleeding e 2 Normal."""
+    resultado, _ = treinar_sintetico()
+    calibracao = resultado.calibracao
+
+    assert calibracao is not None
+    assert calibracao.n_imagens_positivas == 1
+    assert calibracao.n_imagens_negativas == 2
+    # Nenhum registro de teste é alcançável: `carregar_split` recusa "teste".
+    with pytest.raises(ValueError, match="carregar_split"):
+        carregar_split(cache_sintetico.caminho_csv, "teste")
+
+
+def test_json_de_calibracao_traz_a_grade_inteira(treinar_sintetico):
+    from treinamento.metricas import GRADE_LIMIARES_PADRAO
+
+    resultado, execucao = treinar_sintetico()
+    caminho = execucao.diretorio / laco.ARQUIVO_CALIBRACAO
+    conteudo = json.loads(caminho.read_text(encoding="utf-8"))
+
+    assert len(conteudo["grade"]) == len(GRADE_LIMIARES_PADRAO) == 91
+    for serie in ("dice_medio", "dice_agregado", "taxa_fp_negativas"):
+        assert len(conteudo[serie]) == 91
+    assert conteudo["limiar"] in conteudo["grade"]
+    assert "\r" not in caminho.read_text(encoding="utf-8", newline="")
+
+
+def test_limiar_calibrado_vive_dentro_do_melhor_checkpoint(treinar_sintetico):
+    """A Phase 5 não depende de dois arquivos casados."""
+    resultado, execucao = treinar_sintetico()
+    conteudo = json.loads(
+        (execucao.diretorio / laco.ARQUIVO_CALIBRACAO).read_text(encoding="utf-8")
+    )
+    ckpt = torch.load(resultado.caminho_melhor, weights_only=True)
+
+    assert ckpt["limiar"] is not None
+    assert ckpt["limiar"] == pytest.approx(conteudo["limiar"])
+    assert ckpt["limiar"] == pytest.approx(resultado.calibracao.limiar)
+
+
+# --------------------------------------------------------------------------
+# `execucao.py` treinando de verdade.
+# --------------------------------------------------------------------------
+
+
+def test_split_relativo_resolve_contra_o_repositorio(
+    construir_config, monkeypatch, tmp_path
+):
+    from treinamento import execucao as modulo_execucao
+
+    monkeypatch.chdir(tmp_path)
+    config = construir_config()
+    absoluto = modulo_execucao.resolver_caminho_split(config)
+    assert absoluto == Path(config.preprocessamento.caminho_split_interno)
+
+    relativo = construir_configuracao(
+        {
+            **_como_dicionario(config),
+            "preprocessamento": {
+                **_como_dicionario(config)["preprocessamento"],
+                "caminho_split_interno": "02-dados/splits/split_interno.csv",
+            },
+        }
+    )
+    esperado = (
+        modulo_execucao.RAIZ_REPOSITORIO / "02-dados/splits/split_interno.csv"
+    )
+    assert modulo_execucao.resolver_caminho_split(relativo) == esperado
+
+
+def test_execucao_treina_ponta_a_ponta(cache_sintetico, tmp_path, capsys):
+    import yaml
+
+    from treinamento import execucao as modulo_execucao
+    from treinamento.registro import ARTEFATOS_D13
+
+    dados = carregar_yaml(YAML_REFERENCIA)
+    dados["nome_experimento"] = "ponta-a-ponta"
+    dados["saida"]["raiz"] = str(cache_sintetico.raiz_saida)
+    dados["preprocessamento"]["versao_cache"] = cache_sintetico.versao
+    dados["preprocessamento"]["caminho_split_interno"] = str(
+        cache_sintetico.caminho_csv
+    )
+    dados["modelo"]["canais_por_nivel"] = [4, 8]
+    dados["treino"].update(
+        {"batch_size": 2, "n_workers": 0, "usar_amp": False, "device": "cpu"}
+    )
+    dados["treino"]["agendador"]["paciencia"] = 1
+    caminho_yaml = tmp_path / "config.yaml"
+    caminho_yaml.write_text(
+        yaml.safe_dump(dados, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+
+    assert modulo_execucao.principal(
+        ["--config", str(caminho_yaml), "--set", "treino.epocas=1"]
+    ) == 0
+
+    diretorios = sorted(cache_sintetico.raiz_saida.glob("ponta-a-ponta-*"))
+    assert len(diretorios) == 1
+    diretorio = diretorios[0]
+    for nome in (
+        *ARTEFATOS_D13,
+        laco.ARQUIVO_MELHOR,
+        laco.ARQUIVO_ULTIMO,
+        laco.ARQUIVO_CALIBRACAO,
+    ):
+        assert (diretorio / nome).is_file(), nome
+    assert "não implementado" not in capsys.readouterr().out
