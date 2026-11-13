@@ -25,8 +25,28 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from treinamento.conjunto_dados import aumentar_par
+import torch
+
+from treinamento.configuracao import ConfiguracaoAugmentacao, ConfiguracaoJanelas, Janela
+from treinamento.conjunto_dados import (
+    ConjuntoSegmentacao,
+    aumentar_par,
+    indices_por_classe,
+)
+from treinamento.dados import carregar_split
 from treinamento.imagem import HU_MINIMO
+
+# Janelas do protocolo (Seção 2.4), montadas aqui como configuração pelo mesmo
+# motivo de `test_imagem.py`: o teste falha se o conjunto embutir janela própria.
+JANELAS_DO_PROTOCOLO = ConfiguracaoJanelas(
+    parenquima=Janela(centro=40, largura=80),
+    ampla=Janela(centro=80, largura=200),
+)
+
+# Divisor exigido pela U-Net de 5 níveis do protocolo. Repetido aqui, e não
+# importado de `modelo`, porque é o laço (03-05) que amarra os dois lados — o
+# conjunto recebe o valor injetado.
+MULTIPLO_DE_LADO = 32
 
 CAMINHO_MODULO = (
     Path(__file__).resolve().parents[1] / "treinamento" / "conjunto_dados.py"
@@ -216,3 +236,113 @@ def test_modulo_nao_importa_o_modelo():
         elif isinstance(no, ast.ImportFrom) and no.module:
             importados.append(no.module)
     assert not any("modelo" in nome for nome in importados), importados
+
+
+# --------------------------------------------------------------------------
+# ConjuntoSegmentacao
+# --------------------------------------------------------------------------
+
+
+def _conjunto_de(cache, split="treino", **extras):
+    registros = carregar_split(cache.caminho_csv, split)
+    return registros, ConjuntoSegmentacao(
+        registros,
+        cache.raiz_cache,
+        JANELAS_DO_PROTOCOLO,
+        multiplo_de_lado=MULTIPLO_DE_LADO,
+        **extras,
+    )
+
+
+def test_conjunto_dados_devolve_dois_canais_e_mascara_int64(cache_sintetico):
+    registros, conjunto = _conjunto_de(cache_sintetico)
+    assert len(conjunto) == len(registros)
+
+    imagem, alvo = conjunto[0]
+    lado = cache_sintetico.esperado["lado"]
+    assert imagem.shape == (2, lado, lado)
+    assert imagem.dtype is torch.float32
+    assert alvo.shape == (lado, lado)
+    assert alvo.dtype is torch.int64
+    assert set(torch.unique(alvo).tolist()).issubset({0, 1})
+
+    # Os dois canais são janelas DIFERENTES (D-28): num pixel de parênquima
+    # (não saturado em nenhuma das duas) os valores têm de divergir. Se o
+    # conjunto empilhasse a mesma janela duas vezes, isto passaria despercebido
+    # — shape, dtype e faixa continuariam corretos.
+    parenquima = (imagem[0] > 0.0) & (imagem[0] < 1.0)
+    assert bool(parenquima.any()), "fatia sem pixel de parênquima; teste vazio"
+    assert not torch.allclose(imagem[0][parenquima], imagem[1][parenquima])
+
+
+def test_conjunto_dados_sem_augmentacao_e_deterministico(cache_sintetico):
+    _, conjunto = _conjunto_de(cache_sintetico)
+    primeira_imagem, primeiro_alvo = conjunto[0]
+    segunda_imagem, segundo_alvo = conjunto[0]
+    assert torch.equal(primeira_imagem, segunda_imagem)
+    assert torch.equal(primeiro_alvo, segundo_alvo)
+
+
+def test_conjunto_dados_com_augmentacao_mantem_o_par_alinhado(cache_sintetico):
+    registros, conjunto = _conjunto_de(
+        cache_sintetico,
+        augmentacao=ConfiguracaoAugmentacao(
+            p_flip=1.0, p_rotacao=1.0, graus_max=10.0, p_escala=1.0, escala_max=0.1
+        ),
+    )
+    com_lesao = next(indice for indice, reg in enumerate(registros) if reg.area_px > 0)
+    imagem, alvo = conjunto[com_lesao]
+    assert set(torch.unique(alvo).tolist()).issubset({0, 1})
+    assert int(alvo.sum()) > 0
+    # O canal de parênquima satura (1,0) sobre a lesão de ~200 HU: onde a
+    # máscara é 1, o canal 0 tem de estar saturado — é a checagem de que a
+    # imagem e a máscara sofreram a MESMA transformação.
+    assert torch.all(imagem[0][alvo.bool()] == 1.0)
+
+
+@pytest.mark.parametrize("lado", [60, 48 + 1])
+def test_conjunto_dados_recusa_lado_nao_divisivel_citando_o_shape(
+    cache_sintetico, lado
+):
+    registros, conjunto = _conjunto_de(cache_sintetico)
+    caminho = cache_sintetico.raiz_cache / registros[0].caminho_hu
+    np.save(caminho, np.zeros((lado, lado), dtype=np.int16))
+    with pytest.raises(ValueError, match=str(lado)):
+        conjunto[0]
+
+
+def test_conjunto_dados_recusa_shape_nao_quadrado_citando_o_shape(cache_sintetico):
+    registros, conjunto = _conjunto_de(cache_sintetico)
+    caminho = cache_sintetico.raiz_cache / registros[0].caminho_hu
+    np.save(caminho, np.zeros((64, 32), dtype=np.int16))
+    with pytest.raises(ValueError, match=r"\(64, 32\)"):
+        conjunto[0]
+
+
+@pytest.mark.parametrize("valor", [0, -32, 48])
+def test_conjunto_dados_recusa_multiplo_invalido_citando_o_valor(
+    cache_sintetico, valor
+):
+    registros = carregar_split(cache_sintetico.caminho_csv, "treino")
+    with pytest.raises(ValueError, match=str(valor)):
+        ConjuntoSegmentacao(
+            registros,
+            cache_sintetico.raiz_cache,
+            JANELAS_DO_PROTOCOLO,
+            multiplo_de_lado=valor,
+        )
+
+
+def test_indices_por_classe_ignora_alvo_trilha_b(cache_sintetico):
+    """D-35: `alvo_trilha_b` marca "tem máscara", não "é alvo desta fase"."""
+    registros = carregar_split(cache_sintetico.caminho_csv, "treino")
+    positivos, negativos = indices_por_classe(registros)
+
+    assert {registros[i].classe for i in positivos} == {"Bleeding"}
+    assert {registros[i].classe for i in negativos} == {"Normal"}
+    # A fixture traz uma Ischemia com `alvo_trilha_b=true` de propósito.
+    isquemicas = [i for i, reg in enumerate(registros) if reg.classe == "Ischemia"]
+    assert isquemicas, "fixture sem Ischemia: o teste da D-35 passaria vazio"
+    assert all(reg.alvo_trilha_b for reg in (registros[i] for i in isquemicas))
+    assert not set(isquemicas) & set(positivos)
+    assert not set(isquemicas) & set(negativos)

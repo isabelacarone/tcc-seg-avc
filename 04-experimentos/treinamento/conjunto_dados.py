@@ -48,10 +48,23 @@ artigo.
 
 from __future__ import annotations
 
-import numpy as np
-from scipy.ndimage import affine_transform
+from collections.abc import Sequence
+from pathlib import Path
 
-from treinamento.imagem import HU_MINIMO
+import numpy as np
+import torch
+from scipy.ndimage import affine_transform
+from torch.utils.data import Dataset
+
+from treinamento.configuracao import ConfiguracaoAugmentacao, ConfiguracaoJanelas
+from treinamento.dados import RegistroSplit
+from treinamento.imagem import HU_MINIMO, montar_canais
+
+# Classe que define a positiva da Trilha B (D-35). Constante nomeada, e não
+# literal espalhado: o erro desta fase é filtrar por `alvo_trilha_b`, e um nome
+# faz a regra aparecer no diff de quem tentar trocá-la.
+CLASSE_POSITIVA: str = "Bleeding"
+CLASSE_NEGATIVA: str = "Normal"
 
 
 def _validar_par(hu: np.ndarray, mascara: np.ndarray) -> None:
@@ -167,3 +180,144 @@ def aumentar_par(
         cval=0,
     ).astype(np.uint8)
     return np.ascontiguousarray(hu_saida), np.ascontiguousarray(mascara_saida)
+
+
+def indices_por_classe(
+    registros: Sequence[RegistroSplit], *, classe_positiva: str = CLASSE_POSITIVA
+) -> tuple[list[int], list[int]]:
+    """Índices das positivas e das negativas, por `classe` (D-35).
+
+    O filtro é `classe == "Bleeding"`, **nunca** `alvo_trilha_b`. A coluna
+    `alvo_trilha_b` marca "esta imagem tem máscara de segmentação anotada", o
+    que é verdade também para as isquêmicas da base — usá-la como filtro
+    arrastaria 791 isquemias para dentro da Trilha B sem levantar erro nenhum,
+    sem mudar shape nenhum, e só apareceria como um Dice pior no artigo.
+
+    Negativas são `classe == "Normal"`: imagens de outras classes com lesão não
+    são nem positivas (não são hemorragia) nem negativas (não são sadias), e
+    por isso ficam de fora das duas listas.
+    """
+    positivos = [i for i, reg in enumerate(registros) if reg.classe == classe_positiva]
+    negativos = [i for i, reg in enumerate(registros) if reg.classe == CLASSE_NEGATIVA]
+    return positivos, negativos
+
+
+class ConjuntoSegmentacao(Dataset):
+    """`Dataset` sobre o cache materializado pela Phase 2 (D-32, D-28).
+
+    Ordem canônica do `__getitem__`, e o porquê de cada passo:
+
+    `np.load(hu)` + `np.load(mascara)` → (treino) `aumentar_par` →
+    `montar_canais(hu, janelas)` → `torch.from_numpy`.
+
+    A augmentação vem **antes** do janelamento, sobre HU, por argumento físico
+    (03-RESEARCH §5): depois de `aplicar_janela` os valores estão clipados em
+    [0, 1], e 1.200 HU (osso) e 90 HU (sangue) são **ambos** 1,0 na janela de
+    parênquima — interpolar ali perde exatamente a informação que distingue a
+    borda, e o `cval` deixa de ter significado físico. Em HU a média de dois
+    valores é um número real, que depois é janelado corretamente.
+
+    O caminho de cada arquivo vem de `registro.caminho_hu` / `.caminho_mascara`
+    relativos a `raiz_cache` — remontar `hu/<grupo>/<id>.npy` à mão criaria uma
+    segunda fonte de verdade do layout do cache.
+
+    `multiplo_de_lado` é INJETADO, não importado. O divisor é propriedade da
+    arquitetura (`2 ** modelo.N_NIVEIS`), e importar `modelo` aqui criaria
+    dependência entre dois planos que rodam em paralelo; redeclarar o valor
+    criaria duas fontes de verdade. Quem conhece os dois lados é o laço de
+    treino, e é ele que passa `multiplo_de_lado=2 ** modelo.N_NIVEIS`. Validar
+    contra o parâmetro recebido, em vez de fixar 512, é também o que faz o
+    smoke test de 64×64 exercitar o MESMO caminho de código do treino real.
+
+    O conjunto nunca lê o CSV (D-22): recebe os `RegistroSplit` já carregados
+    por `dados.carregar_split`, que recusa `"teste"` por construção.
+    """
+
+    def __init__(
+        self,
+        registros: Sequence[RegistroSplit],
+        raiz_cache: Path,
+        janelas: ConfiguracaoJanelas,
+        *,
+        multiplo_de_lado: int,
+        augmentacao: ConfiguracaoAugmentacao | None = None,
+    ) -> None:
+        if multiplo_de_lado <= 0 or multiplo_de_lado & (multiplo_de_lado - 1) != 0:
+            raise ValueError(
+                "multiplo_de_lado deve ser potência de 2 positiva (2 ** n_niveis); "
+                f"recebido {multiplo_de_lado}"
+            )
+        if not registros:
+            raise ValueError("conjunto vazio: nenhum registro de split recebido")
+        self._registros = list(registros)
+        self._raiz_cache = Path(raiz_cache)
+        self._janelas = janelas
+        self._multiplo_de_lado = int(multiplo_de_lado)
+        self._augmentacao = augmentacao
+
+    def __len__(self) -> int:
+        return len(self._registros)
+
+    def _validar_forma(self, arranjo: np.ndarray, caminho: Path) -> None:
+        """Falha fechada (D-18): um `.npy` de outra versão de cache entraria em
+        silêncio e só apareceria como número pior no artigo."""
+        if arranjo.ndim != 2 or arranjo.shape[0] != arranjo.shape[1]:
+            raise ValueError(
+                f"esperado array 2D quadrado em {caminho}; recebido shape {arranjo.shape}"
+            )
+        if arranjo.shape[0] % self._multiplo_de_lado != 0:
+            raise ValueError(
+                f"lado deve ser múltiplo de {self._multiplo_de_lado} em {caminho}; "
+                f"recebido shape {arranjo.shape}"
+            )
+
+    def __getitem__(self, indice: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Devolve `(2, H, W) float32` e `(H, W) int64`."""
+        registro = self._registros[indice]
+        caminho_hu = self._raiz_cache / registro.caminho_hu
+        caminho_mascara = self._raiz_cache / registro.caminho_mascara
+        hu = np.load(caminho_hu).astype(np.float32)
+        mascara = np.load(caminho_mascara).astype(np.uint8)
+        self._validar_forma(hu, caminho_hu)
+        self._validar_forma(mascara, caminho_mascara)
+        if hu.shape != mascara.shape:
+            raise ValueError(
+                f"imagem e máscara do registro {registro.id!r} discordam; recebido "
+                f"hu com shape {hu.shape} e máscara com shape {mascara.shape}"
+            )
+
+        if self._augmentacao is not None:
+            hu, mascara = aumentar_par(
+                hu,
+                mascara,
+                gerador=self._gerador(indice),
+                p_flip=self._augmentacao.p_flip,
+                p_rotacao=self._augmentacao.p_rotacao,
+                graus_max=self._augmentacao.graus_max,
+                p_escala=self._augmentacao.p_escala,
+                escala_max=self._augmentacao.escala_max,
+            )
+
+        canais = montar_canais(hu, self._janelas)
+        return (
+            torch.from_numpy(np.ascontiguousarray(canais)),
+            torch.from_numpy(np.ascontiguousarray(mascara.astype(np.int64))),
+        )
+
+    def _gerador(self, indice: int) -> np.random.Generator:
+        """RNG da augmentação: derivado da semente do worker, nunca global.
+
+        `torch.initial_seed()` dentro do worker já traz uma semente derivada do
+        `generator` do DataLoader — é o mesmo valor que `sementes.semear_worker`
+        propaga —, e ele avança a cada época, que é justamente o que faz a
+        augmentação variar entre épocas sem deixar de ser reprodutível. O
+        `indice` entra na entropia para que duas amostras do mesmo lote não
+        recebam a mesma transformação.
+
+        RESTRIÇÃO QUE O CÓDIGO NÃO MOSTRA: com `num_workers=0` o
+        `torch.initial_seed()` do processo principal não avança entre épocas, e
+        a augmentação se repete época após época. É aceitável no smoke test,
+        que roda uma época; o treino real usa `num_workers > 0` com
+        `worker_init_fn=sementes.semear_worker`.
+        """
+        return np.random.default_rng([torch.initial_seed() % 2**32, indice])
