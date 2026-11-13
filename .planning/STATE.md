@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-11-12T21:06:30.515Z"
+stopped_at: Completed 02-06-PLAN.md
+last_updated: "2026-11-12T21:40:50.213Z"
 last_activity: 2026-11-12
 progress:
   total_phases: 7
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 8
-  completed_plans: 7
-  percent: 14
+  completed_plans: 8
+  percent: 29
 ---
 
 # Project State
@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 02 (pr-processamento-e-splits-congelados) — EM EXECUÇÃO
-Plan: 5 of 6 executados (02-01 a 02-05 completos)
-Status: Ready to execute
+Plan: 6 of 6 executados (02-01 a 02-06 completos)
+Status: Fase 02 executada; pronta para verificação (`/gsd-verify-work 2`)
         isotrópica (D-27) e derivação de máscara (D-25) implementados, com Dice
         1,0 contra as MASKS dos autores em 63 pares. O plano 02-04 fechou
         PREP-03: `02-dados/splits/exclusoes.csv` está commitado com 20
@@ -40,9 +40,20 @@ Status: Ready to execute
         inteira: 6.682 `ok`, 136 `indeterminado`, 12 com parênquima fora da
         tolerância e **zero** com o âncora de ar fora. No checkpoint a
         usuária decidiu **não excluir nenhuma** das 12 — `exclusoes.csv`
-        segue com 27 linhas e zero `hu_implausivel`. Suíte em 166 testes.
-        Próximo passo: plano 02-06 (split estratificado e congelamento), que
-        tem checkpoint humano antes do congelamento.
+        segue com 27 linhas e zero `hu_implausivel`. O plano 02-06 **congelou
+        a partição** (commit `6c8aa4b`, 2026-11-12, após conferência da
+        usuária): `02-dados/splits/split_interno.csv` com 6.630 imagens
+        (treino 4.639 / validação 997 / teste 994, das quais **330 com lesão
+        anotada**), `split_externo.csv` com as 200 da External_Test intactas e
+        `estratos.json` com as fronteiras dos tercis em mm². Maior desvio de
+        proporção: 0,60 imagem. `validar_splits.py` passa nas 7 verificações,
+        inclusive 6.830 `sha256_pixeldata` distintos na união dos dois CSVs. A
+        guarda de D-22 está fechada: `treinamento/dados.py` não lê `teste`, e
+        `avaliacao/dados_avaliacao.py` é o único ponto de entrada, com teste de
+        AST contra o import inverso. Suíte em 184 testes.
+        **A PARTIR DE `6c8aa4b` O TESTE ESTÁ CONGELADO** — regerar o split
+        invalida comparações com qualquer resultado já produzido.
+        Próximo passo: verificação da fase 2 e PR da feature branch.
 Last activity: 2026-11-12
 
 **Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
@@ -51,7 +62,7 @@ conferência da partição antes do congelamento (02-06).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [█████████░] 88%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -78,6 +89,7 @@ Progress: [█████████░] 88%
 | Phase 02 P01 | ~25 min | 3 tasks | 7 files |
 | Phase 02 P02 | ~35 min | 3 tasks | 5 files |
 | Phase 02 P05 | 75min | 2 tasks | 5 files |
+| Phase 02 P06 | ~70min | 4 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -92,6 +104,8 @@ Recent decisions affecting current work:
 - [02-01] D-29 executado: `pylibjpeg` 2.1.0, `pylibjpeg-libjpeg` 2.5.0 e `pylibjpeg-openjpeg` 2.6.0 pinados, com confirmação humana de legitimidade antes do install
 - [02-01] Instalar apesar da **GPL v3.0** do `pylibjpeg-libjpeg` — decisão da usuária, informada da licença. Não obriga nada enquanto o código não é distribuído, mas o depósito público (CLAIM item 43, Phase 5) exige decisão antes de acontecer
 - [02-05] Nenhuma das 12 candidatas a hu_implausivel e excluida — ancora de AR correto nas 12, sem concentracao em combinacao de (Intercept, BitsStored, PixelRepresentation), e o corte em 10 HU corta uma cauda continua; registrado como aprovada=nao
+- [02-06] Particao congelada em 2026-11-12 (commit 6c8aa4b): 6.630 internas (treino 4.639 / validacao 997 / teste 994, 330 com lesao no teste) + 200 externas, 7 estratos, semente 42 em default_rng isolado. Regerar o split invalida comparacoes com qualquer resultado ja produzido
+- [02-06] O tercil da External_Test e descritivo e sai das fronteiras das duas classes com lesao juntas: ela nao tem subtipo, e usar as fronteiras de uma classe especifica afirmaria o que o labels.csv nao diz
 
 ### Pending Todos
 
@@ -134,6 +148,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-12
-Stopped at: Completed 02-05-PLAN.md
+Last session: 2026-11-12T21:40:32.214Z
+Stopped at: Completed 02-06-PLAN.md
 Resume file: None
