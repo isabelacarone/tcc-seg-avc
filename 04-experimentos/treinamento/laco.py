@@ -127,17 +127,22 @@ def deve_parar(historico_dice: Sequence[float], paciencia: int) -> bool:
     Símbolo separado DE PROPÓSITO: é o único ponto de injeção que permite
     provar o critério 2 do ROADMAP sem treinar rede nenhuma. O empate conta
     como "sem ganho" — repetir o melhor valor não é progresso —, e por isso a
-    referência é a ÚLTIMA posição em que o máximo apareceu.
+    referência é a PRIMEIRA posição em que o máximo apareceu: tomar a última
+    faria cada empate reiniciar a contagem, que é contar o empate como ganho,
+    o oposto do critério. Num platô a paciência passaria a nunca se esgotar.
+    Primeira posição também é o que a seleção de checkpoint usa, ao trocar o
+    melhor só com `>` estrito — as duas leem o mesmo histórico e precisam
+    concordar sobre qual época é a melhor.
     """
     if paciencia <= 0:
         raise ValueError(f"paciencia deve ser > 0; recebido {paciencia}")
     if not historico_dice:
         return False
     melhor = max(historico_dice)
-    ultima_melhora = max(
+    primeira_melhora = min(
         indice for indice, valor in enumerate(historico_dice) if valor == melhor
     )
-    return (len(historico_dice) - 1 - ultima_melhora) >= paciencia
+    return (len(historico_dice) - 1 - primeira_melhora) >= paciencia
 
 
 def salvar_checkpoint(

@@ -130,6 +130,37 @@ def test_parada_reinicia_a_contagem_quando_ha_novo_melhor():
     assert laco.deve_parar(historico, 3) is False
 
 
+def test_parada_dispara_em_plato():
+    """WR-01: empate é "sem ganho", então um platô tem de esgotar a paciência.
+
+    A referência é a PRIMEIRA ocorrência do máximo. Tomando a última, cada
+    época empatada reiniciaria a contagem e a parada nunca dispararia — um
+    treino travado atravessaria as 100 épocas inteiras sem que nada notasse.
+    """
+    assert laco.deve_parar([0.42] * 50, 15) is True
+    # O platô começa a contar da primeira ocorrência, não do início da lista:
+    # com o pico no índice 1, passaram-se 2 épocas, não 3.
+    assert laco.deve_parar([0.10, 0.42, 0.42, 0.42], 2) is True
+    assert laco.deve_parar([0.10, 0.42, 0.42, 0.42], 3) is False
+
+
+def test_parada_concorda_com_a_escolha_do_checkpoint_no_empate():
+    """A época que `deve_parar` chama de melhor é a que guarda o checkpoint.
+
+    A seleção troca o melhor só com `>` estrito, logo fica na primeira do
+    empate. Se `deve_parar` olhasse a última, as duas discordariam sobre qual
+    época é a melhor lendo exatamente o mesmo histórico.
+    """
+    historico = [0.10, 0.42, 0.42, 0.42]
+    melhor = max(historico)
+    escolhida_pelo_checkpoint = next(
+        indice for indice, valor in enumerate(historico) if valor == melhor
+    )
+    assert escolhida_pelo_checkpoint == 1
+    # Com paciência 2 a contagem a partir da posição 1 já se esgotou.
+    assert laco.deve_parar(historico, 2) is True
+
+
 def test_parada_com_paciencia_invalida_e_erro():
     with pytest.raises(ValueError, match="paciencia"):
         laco.deve_parar([0.1, 0.2], 0)
