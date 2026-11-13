@@ -126,9 +126,25 @@ class Execucao:
 
 
 def _gravar_texto(destino: Path, conteudo: str) -> None:
-    """Escrita UTF-8 com `\\n` explícito: no Windows o padrão gravaria `\\r\\n`."""
-    with destino.open("w", encoding="utf-8", newline="\n") as fh:
-        fh.write(conteudo)
+    """Escrita UTF-8 atômica com `\\n` explícito.
+
+    `newline="\\n"`: no Windows o padrão gravaria `\\r\\n` e o artefato ficaria
+    sujo para diff.
+
+    Atômica (CR-02): estes são os artefatos citáveis da execução — proveniência,
+    configuração efetiva, curva de calibração. Abrir em `"w"` trunca o arquivo
+    ANTES de escrever, então uma interrupção no meio deixa um artefato vazio ou
+    pela metade no lugar do que já estava certo, e um JSON truncado só é
+    descoberto quando a Phase 5 tenta lê-lo. `replace` no mesmo volume é
+    atômico: ou fica o antigo inteiro, ou aparece o novo inteiro.
+    """
+    temporario = destino.with_name(destino.name + ".tmp")
+    try:
+        with temporario.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(conteudo)
+        temporario.replace(destino)
+    finally:
+        temporario.unlink(missing_ok=True)
 
 
 def _inicializar_metricas(destino: Path, colunas: tuple[str, ...]) -> None:

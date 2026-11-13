@@ -183,7 +183,19 @@ def salvar_checkpoint(
     }
     if extras:
         conteudo.update(dict(extras))
-    torch.save(conteudo, destino)
+    # Escrita atômica (CR-02): `melhor.pth` e `ultimo.pth` são reescritos a
+    # cada época de uma rodada de ~100, e `ultimo.pth` passa de 240 MB com o
+    # estado do Adam. Gravar in-place significa que uma queda de energia, um
+    # Ctrl-C ou um OOM no meio do `torch.save` destrói a ÚNICA cópia do
+    # artefato central da fase — e a de ontem, que ainda servia, já não existe.
+    # O `replace` é atômico no mesmo volume, então ou o arquivo antigo
+    # permanece inteiro ou o novo aparece inteiro; nunca um meio-termo.
+    temporario = destino.with_name(destino.name + ".tmp")
+    try:
+        torch.save(conteudo, temporario)
+        temporario.replace(destino)
+    finally:
+        temporario.unlink(missing_ok=True)
 
 
 def avaliar(
