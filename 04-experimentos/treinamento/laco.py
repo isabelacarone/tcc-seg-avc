@@ -78,15 +78,17 @@ from treinamento.dados import RegistroSplit
 from treinamento.metricas import (
     ResultadoCalibracao,
     area_media_predita_px,
+    calibrar_limiar,
     dice_agregado,
     dice_medio_por_imagem,
     taxa_falso_positivo,
 )
-from treinamento.modelo import UNet
+from treinamento.modelo import UNet, construir_modelo, descrever_arquitetura
 from treinamento.perdas import PerdaCombinada
 from treinamento.registro import (
     ARQUIVO_PROVENIENCIA_GIT,
     Execucao,
+    _gravar_texto,
     registrar_metricas_da_epoca,
 )
 from treinamento.sementes import semear_worker
@@ -334,8 +336,6 @@ def treinar(
         n_classes=config.modelo.n_classes,
         canais_por_nivel=config.modelo.canais_por_nivel,
     ).to(dispositivo)
-    from treinamento.modelo import descrever_arquitetura
-
     arquitetura = descrever_arquitetura(modelo)
 
     conjunto_treino, amostrador, validacao = _conjuntos(
@@ -509,10 +509,118 @@ def treinar(
             )
             break
 
+    calibracao = calibrar_e_gravar(
+        execucao,
+        config=config,
+        carregador_validacao=carregador_validacao,
+        caminho_melhor=caminho_melhor,
+        commit_git=commit,
+        device=device,
+    )
+
     return ResultadoTreino(
         melhor_epoca=melhor_epoca,
         melhor_dice=melhor_dice,
         epocas_executadas=epocas_executadas,
         caminho_melhor=caminho_melhor,
         caminho_ultimo=caminho_ultimo,
+        calibracao=calibracao,
     )
+
+
+def _probabilidades(
+    modelo: UNet, carregador: DataLoader, *, device: str
+) -> tuple[list[np.ndarray], list[np.ndarray], list[np.ndarray]]:
+    """Mapas de probabilidade da classe hemorragia, separados por referência.
+
+    Devolve `(prob_positivas, referencias, prob_negativas)` — probabilidades
+    cruas, sem limiar: quem binariza é a varredura da calibração.
+    """
+    dispositivo = torch.device(device)
+    modelo.eval()
+    prob_positivas: list[np.ndarray] = []
+    referencias: list[np.ndarray] = []
+    prob_negativas: list[np.ndarray] = []
+
+    with torch.no_grad():
+        for entradas, alvos in carregador:
+            logits = modelo(entradas.to(dispositivo))
+            probabilidade = torch.softmax(logits.float(), dim=1)[:, 1]
+            for prob, alvo in zip(
+                probabilidade.cpu().numpy(), alvos.cpu().numpy(), strict=True
+            ):
+                if alvo.any():
+                    prob_positivas.append(prob)
+                    referencias.append(alvo)
+                else:
+                    prob_negativas.append(prob)
+    return prob_positivas, referencias, prob_negativas
+
+
+def calibrar_e_gravar(
+    execucao: Execucao,
+    *,
+    config: ConfiguracaoExperimento,
+    carregador_validacao: DataLoader,
+    caminho_melhor: Path,
+    commit_git: str,
+    device: str,
+) -> ResultadoCalibracao:
+    """Calibra o limiar de inferência NA VALIDAÇÃO e o grava em dois lugares.
+
+    O modelo é recarregado de `melhor.pth` (e não reaproveitado da última
+    época): o checkpoint escolhido é o que a Phase 5 vai usar, e calibrar
+    sobre pesos diferentes daqueles produziria um limiar que nunca foi medido
+    para o modelo publicado.
+
+    LIMITAÇÃO A DECLARAR NO ARTIGO: a varredura usa as MESMAS imagens de
+    validação que selecionaram o checkpoint (D-40), o que é um pequeno
+    otimismo na validação. É aceitável porque o número publicado vem do teste
+    congelado, que nunca participa nem da parada nem desta varredura (D-22).
+
+    A curva inteira vai para `calibracao_limiar.json` (D-44): devolver só o
+    limiar esconderia a diferença entre um pico estreito e um platô largo. O
+    mesmo valor é regravado DENTRO de `melhor.pth`, para que a inferência não
+    dependa de dois arquivos casados.
+    """
+    if not caminho_melhor.is_file():
+        raise RuntimeError(
+            f"nenhum checkpoint melhor para calibrar; esperado {caminho_melhor}. "
+            "A calibração só existe depois de ao menos uma época concluída."
+        )
+
+    ckpt = torch.load(caminho_melhor, weights_only=True, map_location="cpu")
+    modelo = construir_modelo(ckpt["arquitetura"]).to(torch.device(device))
+    modelo.load_state_dict(ckpt["estado_modelo"])
+
+    prob_positivas, referencias, prob_negativas = _probabilidades(
+        modelo, carregador_validacao, device=device
+    )
+    calibracao = calibrar_limiar(
+        prob_positivas, referencias, prob_negativas=prob_negativas
+    )
+
+    # `_gravar_texto` com `newline="\n"` explícito: no Windows o padrão
+    # gravaria `\r\n` e o artefato ficaria sujo para diff.
+    _gravar_texto(
+        execucao.diretorio / ARQUIVO_CALIBRACAO,
+        json.dumps(calibracao.como_dicionario(), ensure_ascii=False, indent=2) + "\n",
+    )
+
+    salvar_checkpoint(
+        caminho_melhor,
+        modelo=modelo,
+        config=config,
+        arquitetura=ckpt["arquitetura"],
+        epoca=int(ckpt["epoca"]),
+        melhor_dice=float(ckpt["melhor_dice_validacao"]),
+        limiar=calibracao.limiar,
+        commit_git=commit_git,
+        nome_execucao=execucao.diretorio.name,
+    )
+    print(
+        f"laco: limiar calibrado em {calibracao.limiar} "
+        f"({calibracao.criterio}, desempate por {calibracao.regra_desempate}) "
+        f"sobre {calibracao.n_imagens_positivas} positivas de validação"
+    )
+    return calibracao

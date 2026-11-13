@@ -324,7 +324,10 @@ def test_json_de_calibracao_traz_a_grade_inteira(treinar_sintetico):
     for serie in ("dice_medio", "dice_agregado", "taxa_fp_negativas"):
         assert len(conteudo[serie]) == 91
     assert conteudo["limiar"] in conteudo["grade"]
-    assert "\r" not in caminho.read_text(encoding="utf-8", newline="")
+    # `\n` explícito: no Windows o padrão gravaria `\r\n` e o artefato ficaria
+    # sujo para diff. Lido em bytes, porque `Path.read_text` do 3.12 não aceita
+    # `newline=` e a leitura em texto traduziria a quebra de linha.
+    assert b"\r" not in caminho.read_bytes()
 
 
 def test_limiar_calibrado_vive_dentro_do_melhor_checkpoint(treinar_sintetico):
