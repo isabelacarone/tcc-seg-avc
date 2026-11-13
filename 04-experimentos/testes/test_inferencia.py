@@ -39,6 +39,8 @@ from __future__ import annotations
 
 import ast
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -480,3 +482,59 @@ def test_segunda_execucao_sem_forcar_falha(treino_minimo, tmp_path):
     with pytest.raises(ValueError, match=str(indice.name)):
         inferencia.principal(argumentos)
     assert inferencia.principal([*argumentos, "--forcar"]) == 0
+
+
+# --- Determinismo byte a byte, pelo ponto de entrada real --------------------
+
+
+def _rodar_script(caminho_yaml, caminho_checkpoint, destino, device) -> None:
+    concluido = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT_INFERENCIA),
+            "--checkpoint",
+            str(caminho_checkpoint),
+            "--config",
+            str(caminho_yaml),
+            "--destino",
+            str(destino),
+            "--device",
+            device,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert concluido.returncode == 0, concluido.stderr
+
+
+def _exigir_identicos(primeiro: Path, segundo: Path) -> int:
+    a = sorted(primeiro.rglob("*.npy"))
+    b = sorted(segundo.rglob("*.npy"))
+    assert a and len(a) == len(b)
+    for esquerda, direita in zip(a, b, strict=True):
+        assert esquerda.relative_to(primeiro) == direita.relative_to(segundo)
+        assert np.array_equal(np.load(esquerda), np.load(direita)), esquerda.name
+    return len(a)
+
+
+@pytest.mark.smoke
+def test_inferencia_identica_byte_a_byte_cpu(treino_minimo, tmp_path):
+    caminho_yaml, diretorio = treino_minimo
+    checkpoint = diretorio / laco.ARQUIVO_MELHOR
+    primeiro, segundo = tmp_path / "rodada-a", tmp_path / "rodada-b"
+    _rodar_script(caminho_yaml, checkpoint, primeiro, "cpu")
+    _rodar_script(caminho_yaml, checkpoint, segundo, "cpu")
+    assert _exigir_identicos(primeiro, segundo) > 0
+
+
+@pytest.mark.gpu
+def test_inferencia_identica_byte_a_byte_cuda(treino_minimo, tmp_path):
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA ausente")
+    caminho_yaml, diretorio = treino_minimo
+    checkpoint = diretorio / laco.ARQUIVO_MELHOR
+    primeiro, segundo = tmp_path / "cuda-a", tmp_path / "cuda-b"
+    _rodar_script(caminho_yaml, checkpoint, primeiro, "cuda")
+    _rodar_script(caminho_yaml, checkpoint, segundo, "cuda")
+    assert _exigir_identicos(primeiro, segundo) > 0
