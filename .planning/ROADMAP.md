@@ -69,12 +69,16 @@ Plans:
   2. Curvas de perda/métricas são registradas e checkpoints salvos em pasta fora do sync, com critério de parada aplicado
   3. Script de inferência gera máscaras preditas reprodutíveis (mesma entrada → mesma saída) para um split dado
   4. Smoke test em CPU (subset pequeno) passa, provando que o pipeline não depende de ambiente específico
-**Plans**: 3 plans
+**Plans**: 7 plans
 
 Plans:
-- [ ] 03-01: Dataset/dataloader sobre os splits versionados (janelas como canais de entrada)
-- [ ] 03-02: Loop de treino da U-Net com PerdaCombinada, logging e checkpoints
-- [ ] 03-03: Inferência determinística e smoke test fim a fim
+- [ ] 03-01-PLAN.md — Wave 0 de teste: marcadores smoke/gpu/cache e fixture `cache_sintetico`
+- [ ] 03-02-PLAN.md — Correção do YAML citável (D-32, D-47) e schema tipado dos blocos novos
+- [ ] 03-03-PLAN.md — Dataset sobre o cache, amostrador 1:1 por época e augmentação do par
+- [ ] 03-04-PLAN.md — U-Net de referência e módulo de métricas compartilhado com a Phase 5
+- [ ] 03-05-PLAN.md — Laço de treino com AMP, curvas, parada antecipada, checkpoints e calibração
+- [ ] 03-06-PLAN.md — Inferência determinística e prova byte a byte por subprocesso
+- [ ] 03-07-PLAN.md — Smoke test de CPU fim a fim, execução real na GPU e rastreabilidade
 
 ### Phase 4: Trilha B — nnU-Net 2D
 **Goal**: nnU-Net 2D (nnunetv2 oficial) treina sobre exatamente os mesmos splits versionados e produz predições comparáveis às da U-Net
