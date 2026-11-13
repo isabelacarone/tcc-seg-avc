@@ -37,6 +37,7 @@ depois. Não chamar `inferencia.principal` in-process sem essa fixture.
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 
@@ -123,16 +124,46 @@ def test_fixar_determinismo_liga_os_flags(flags_torch_restaurados):
     assert torch.backends.cudnn.benchmark is False
 
 
+def _e_docstring(no) -> bool:
+    return isinstance(no, ast.Expr) and isinstance(no.value, ast.Constant)
+
+
 def test_modulo_define_cublas_antes_de_importar_torch():
     """A variável tem de ser a PRIMEIRA linha executável, antes de `import torch`.
 
     Lido da fonte, não do ambiente: no processo do pytest o torch já foi
     importado na coleta, e um `os.environ` correto aqui não provaria a ordem.
     """
-    fonte = SCRIPT_INFERENCIA.read_text(encoding="utf-8")
-    posicao_env = fonte.index("CUBLAS_WORKSPACE_CONFIG")
-    posicao_torch = fonte.index("import torch")
-    assert posicao_env < posicao_torch
+    arvore = ast.parse(SCRIPT_INFERENCIA.read_text(encoding="utf-8"))
+
+    # Pela ARVORE, nao por busca de texto: a propria docstring fala de
+    # `import torch`, e um teste textual acusaria a ordem errada.
+    corpo = [no for no in arvore.body if not _e_docstring(no)]
+    atribuicao = next(
+        no
+        for no in corpo
+        if isinstance(no, ast.Expr)
+        and isinstance(no.value, ast.Call)
+        and ast.unparse(no.value.func).endswith("environ.setdefault")
+    )
+    assert ast.literal_eval(atribuicao.value.args[0]) == "CUBLAS_WORKSPACE_CONFIG"
+
+    importes_de_torch = [
+        no.lineno
+        for no in ast.walk(arvore)
+        if isinstance(no, (ast.Import, ast.ImportFrom))
+        and "torch" in (ast.unparse(no))
+    ]
+    assert importes_de_torch
+    assert atribuicao.lineno < min(importes_de_torch)
+
+    # E a PRIMEIRA linha executavel: so o `__future__` e o `import os` podem
+    # precede-la. Nenhum import de terceiros cabe antes.
+    assert [ast.unparse(no) for no in corpo[:2]] == [
+        "from __future__ import annotations",
+        "import os",
+    ]
+    assert corpo.index(atribuicao) == 2
 
 
 def test_fixar_determinismo_recusa_cublas_divergente(
