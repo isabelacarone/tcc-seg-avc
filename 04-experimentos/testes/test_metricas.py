@@ -222,3 +222,41 @@ def test_calibracao_exige_o_mesmo_numero_de_preditas_e_referencias():
     with pytest.raises(ValueError) as erro:
         calibrar_limiar([prob, prob], [np.zeros(forma, dtype=np.uint8)])
     assert "recebido 2 e 1" in str(erro.value)
+
+
+@pytest.mark.gpu
+def test_dice_amp_igual_a_fp32_para_lesao_minima():
+    """Trava uma MEDIÇÃO da política do autocast, não corrige um problema.
+
+    `softmax` e `cross_entropy` estão na lista fp32 do autocast do PyTorch: é
+    por isso que `PerdaCombinada` NÃO precisa de alteração nem de ser chamada
+    fora do autocast. Envolvê-la em `autocast(enabled=False)` seria código
+    defensivo contra algo que a biblioteca já resolve, e esconderia a razão.
+
+    Se uma versão futura do torch mudar essa política, é aqui que o projeto
+    fica sabendo — em vez de o Dice da menor lesão da base degradar em
+    silêncio, que é o modo de falha caro.
+    """
+    import torch
+    import torch.nn.functional as F
+
+    from treinamento.perdas import PerdaCombinada
+
+    if not torch.cuda.is_available():
+        pytest.skip("sem CUDA disponível")
+
+    torch.manual_seed(42)
+    # Menor lesão da base: 56 px. É o caso em que uma degradação numérica
+    # apareceria primeiro, porque o termo Dice é dominado por poucos pixels.
+    alvo = torch.zeros(1, 64, 64, dtype=torch.long, device="cuda")
+    alvo.view(1, -1)[:, :56] = 1
+    logits = torch.randn(1, 2, 64, 64, device="cuda", dtype=torch.float32)
+
+    perda = PerdaCombinada()
+    referencia = perda(logits, alvo)
+
+    with torch.amp.autocast("cuda", dtype=torch.float16):
+        assert F.softmax(logits, dim=1).dtype == torch.float32
+        sob_amp = perda(logits, alvo)
+
+    assert sob_amp.item() == pytest.approx(referencia.item(), abs=1e-5)
