@@ -9,6 +9,7 @@ arquitetura, não fixado em 32.
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 
@@ -275,9 +276,19 @@ def test_treino_nao_captura_excecao_larga():
 
 
 def test_laco_nao_importa_avaliacao_nem_servico_remoto():
+    """D-14/D-22 lidas nos imports, não no texto: a docstring cita `torch.cuda.amp`
+    justamente para registrar que ele está depreciado e não é usado."""
     fonte = Path(laco.__file__).read_text(encoding="utf-8")
+    arvore = ast.parse(fonte)
+    modulos: list[str] = []
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Import):
+            modulos.extend(alias.name for alias in no.names)
+        elif isinstance(no, ast.ImportFrom) and no.module:
+            modulos.append(no.module)
     for proibido in ("avaliacao", "tensorboard", "wandb", "torch.cuda.amp"):
-        assert proibido not in fonte
+        assert not any(modulo.startswith(proibido) for modulo in modulos)
+    assert "from torch.amp import" in fonte
 
 
 def test_sementes_do_protocolo_sao_as_do_teste():
