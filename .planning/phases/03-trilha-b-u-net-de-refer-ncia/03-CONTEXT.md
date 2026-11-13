@@ -95,6 +95,14 @@ código novo desta fase pode importar `avaliacao`.
   fisicamente calibrados, e é exatamente o tipo de augmentação que um revisor de imagem
   médica questiona. Nenhuma decisão do protocolo existia sobre augmentação — esta é a
   primeira, e precisa constar do artigo.
+  **Correcao de biblioteca (2026-11-13):** a pesquisa afirmou que `geometria.py` usa
+  `scipy.ndimage` e recomendou `affine_transform` por consistencia. **Usa `skimage.transform.resize`**,
+  e a docstring do modulo **rejeita explicitamente** `scipy.ndimage.zoom` (o shape de saida pode
+  divergir em 1 px). `scipy` e `scikit-image` sao ambas dependencias pinadas, entao as duas rotas
+  sao viaveis; a escolha deixa de ser "consistencia com o vizinho" e vira decisao com justificativa
+  propria. `affine_transform` continua defensavel porque recebe o shape de saida explicitamente — o
+  defeito que motivou a rejeicao de `zoom` nao se aplica. Qualquer que seja a escolha, a docstring
+  precisa dizer por que nao contradiz o modulo vizinho.
 - **D-40:** **O modelo final é o checkpoint de melhor Dice de validação.** Coerente com
   `paciencia_parada: 15` já versionada no YAML (15 épocas sem ganho de Dice na validação).
   A seleção usa validação e **nunca** o teste — é o ponto inteiro do congelamento.
@@ -140,9 +148,18 @@ código novo desta fase pode importar `avaliacao`.
   arquivo com coluna `split`** (`split_interno.csv`), que e como `carregar_split(caminho_csv,
   split)` foi escrita. Mesmo defeito da D-32 e pela mesma causa: campo escrito antes da decisao
   correspondente e nunca lido, porque a Phase 3 e a primeira consumidora da secao `dados:`.
-  **Correcao:** as duas chaves viram uma so, apontando para `split_interno.csv`, com o rotulo do
-  split passado como argumento. E tarefa explicita do plano, nao ajuste incidental — o YAML e
-  artefato citavel do artigo (CLAIM 2024, item 25).
+  **Restricoes que a correcao tem de respeitar** (confirmadas no codigo, 2026-11-13):
+  (a) **Nao criar segunda fonte de verdade.** `ConfiguracaoPreprocessamento.caminho_split_interno`
+  JA existe e ja aponta para `02-dados/splits/split_interno.csv`. Acrescentar a mesma rota em
+  `dados:` duplicaria o caminho em dois lugares do mesmo YAML.
+  (b) **A garantia estrutural muda de lugar, e isso precisa ser dito.** A docstring de
+  `ConfiguracaoDados` registra que a ausencia de `split_teste` e deliberada ("Sem `split_teste`,
+  por regra") — hoje o teste e inatingivel porque nenhuma chave o nomeia. Com arquivo unico, a
+  garantia passa a ser a guarda de `carregar_split` (D-22), que e verificada por teste. A
+  garantia fica mais forte, nao mais fraca, mas a troca tem de ser explicita na docstring, nao
+  silenciosa.
+  **Checkpoint humano:** os nomes finais das chaves sao artefato citavel do artigo (CLAIM 2024,
+  item 25). O plano propoe, a usuaria confirma antes de gravar.
 - **D-48:** **Nenhuma contagem de imagens vira constante de codigo.** Os numeros das D-35/D-36/
   D-38 (750 positivas de treino, 162 `Bleeding` e 664 `Normal` na validacao) estao agora
   **medidos** no CSV congelado, mas devem ser sempre lidos dele. Um numero embutido vira mentira
