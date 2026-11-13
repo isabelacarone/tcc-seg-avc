@@ -16,10 +16,10 @@
 
 ### Trilha B — Segmentação de Hemorragia (SEG)
 
-- [ ] **SEG-01**: U-Net de referência treina na tarefa de segmentação de hemorragia usando a PerdaCombinada (CE ponderada + Dice suavizado) já implementada
-- [ ] **SEG-02**: Loop de treino registra curvas de perda/métricas, salva checkpoints em pasta fora do sync do OneDrive e aplica critério de parada definido no plano
+- [x] **SEG-01**: U-Net de referência treina na tarefa de segmentação de hemorragia usando a PerdaCombinada (CE ponderada + Dice suavizado) já implementada
+- [x] **SEG-02**: Loop de treino registra curvas de perda/métricas, salva checkpoints em pasta fora do sync do OneDrive e aplica critério de parada definido no plano
 - [ ] **SEG-03**: nnU-Net 2D treina via framework oficial (nnunetv2) com a base convertida para o formato nnU-Net, respeitando exatamente os mesmos splits versionados
-- [ ] **SEG-04**: Inferência determinística gera máscaras preditas para os conjuntos de validação e teste, prontas para o módulo de avaliação
+- [x] **SEG-04**: Inferência determinística gera máscaras preditas para os conjuntos de validação e teste, prontas para o módulo de avaliação — **atendido quanto à VALIDAÇÃO (e ao treino); as máscaras do teste congelado são da Phase 5**, pelo ponto de entrada separado `avaliacao/`, por D-22. A Phase 3 não poderia produzi-las sem furar o congelamento da partição
 
 ### Trilha A — Classificação (CLS)
 
@@ -76,9 +76,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PREP-04 | Phase 2 | Complete (02-03) |
 | PREP-05 | Phase 2 | Complete (02-06: particao congelada em 6c8aa4b) |
 | PREP-06 | Phase 2 | Complete (02-04: guarda declarativa; 02-06: carregador recusa o teste + teste AST) |
-| SEG-01 | Phase 3 | Pending |
-| SEG-02 | Phase 3 | Pending |
-| SEG-04 | Phase 3 | Pending |
+| SEG-01 | Phase 3 | Complete (03-03: dataset + amostrador balanceado; 03-04: U-Net de 5 níveis com 20,61 M parâmetros; 03-05: o laço treina com a `PerdaCombinada` — CE ponderada + Dice suavizado) |
+| SEG-02 | Phase 3 | Complete (03-05: `metricas.csv` + `metricas.jsonl` por época, `melhor.pth`/`ultimo.pth` gravados em `<raiz_saida>` fora do sync do OneDrive por D-12, parada antecipada por paciência sobre o Dice de validação por D-38) |
+| SEG-04 | Phase 3 | Complete (03-06: máscaras preditas de VALIDAÇÃO — e de treino; o texto do requisito diz "validação e teste", e o teste congelado fica para a Phase 5, pelo ponto de entrada separado `avaliacao/`, por D-22) |
 | SEG-03 | Phase 4 | Pending |
 | AVAL-01 | Phase 5 | Pending |
 | AVAL-02 | Phase 5 | Pending |
