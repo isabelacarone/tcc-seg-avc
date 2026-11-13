@@ -9,7 +9,7 @@
 ## Sumário
 
 A pergunta mais cara desta fase — "cabe em 6 GB?" — foi respondida por medição direta na
-RTX 2060 do projeto, com a arquitetura exata da D-30/D-32/D-33 (5 downsamples, base 32,
+RTX 2060 do projeto, com a arquitetura exata da D-31/D-33/D-34 (5 downsamples, base 32,
 InstanceNorm afim, entrada 2×512×512, batch 4, AMP ligada): **pico de 1,92 GiB alocados /
 2,05 GiB reservados, 20,6 M parâmetros**. Não é marginal — é confortável. Nenhum dos
 "alavancadores" previstos na pergunta (channels_last, gradient checkpointing, batch 2 +
@@ -18,7 +18,7 @@ acumulação) é necessário; `batch_size: 4` do YAML fica intocado, e há folga
 reservados), o que dá uma rota de contingência trivial caso a AMP apresente qualquer
 instabilidade numérica.
 
-A segunda surpresa boa: **o PyTorch 2.14 já protege o Dice da D-30 contra underflow/overflow
+A segunda surpresa boa: **o PyTorch 2.14 já protege o Dice da D-31 contra underflow/overflow
 em fp16 sem nenhuma intervenção**. `F.softmax` e `F.cross_entropy` estão na política fp32 do
 autocast — medido: dentro de `torch.amp.autocast("cuda")` os logits são `float16` mas a saída
 do softmax é `float32`, e a perda Dice sai bit a bit igual à versão fp32 pura. O risco é real
@@ -26,7 +26,7 @@ se alguém burlar isso (a soma do mapa de probabilidade em fp16 puro mede `inf`,
 524.375 > 65.504), mas `PerdaCombinada` **como está escrita** não precisa de nenhuma mudança
 nem de ser chamada fora do autocast.
 
-A terceira: **o determinismo da D-41 não restringe a arquitetura**. Com
+A terceira: **o determinismo da D-42 não restringe a arquitetura**. Com
 `torch.use_deterministic_algorithms(True)` + `CUBLAS_WORKSPACE_CONFIG=:4096:8` +
 `cudnn.deterministic=True`/`benchmark=False`, todas as operações da U-Net — incluindo
 `ConvTranspose2d` no **backward** — rodaram sem levantar
@@ -38,7 +38,7 @@ por outro critério (aqui: ConvTranspose2d, por ser o padrão do nnU-Net 2D e po
 **Recomendação primária:** implementar a U-Net no repositório com `ConvTranspose2d`,
 InstanceNorm afim, `bias=False` nas convoluções seguidas de norma, batch 4 com AMP, e
 concentrar o esforço de planejamento não na arquitetura (que é barata e já está medida) mas
-em três contratos: (a) a **dependência não satisfeita** do plano 02-06, (b) o **módulo de
+em três contratos: (a) a **correção do falso bloqueio do 02-06** e a discrepância real do YAML, (b) o **módulo de
 métricas compartilhado** com a Phase 5, e (c) o **conteúdo do checkpoint**.
 
 ---
@@ -46,45 +46,45 @@ métricas compartilhado** com a Phase 5, e (c) o **conteúdo do checkpoint**.
 <user_constraints>
 ## Restrições do Usuário (do 03-CONTEXT.md)
 
-### Decisões travadas (D-30 a D-45)
+### Decisões travadas (D-31 a D-46)
 
-- **D-30:** U-Net escrita no repositório, encoder/decoder clássico (Ronneberger), sem pesos
+- **D-31:** U-Net escrita no repositório, encoder/decoder clássico (Ronneberger), sem pesos
   pré-treinados. Recusados `segmentation_models_pytorch` e `MONAI UNet`.
-- **D-31:** `modelo.canais_entrada` corrigido de 1 para 2 (uma janela por canal, D-28).
-- **D-32:** InstanceNorm, não BatchNorm. Recusada GroupNorm.
-- **D-33:** 5 níveis de downsampling, base 32 canais (32→64→128→256→512).
-- **D-34:** A U-Net treina apenas em `Bleeding` (750 no treino). Filtrar por
+- **D-32:** `modelo.canais_entrada` corrigido de 1 para 2 (uma janela por canal, D-28).
+- **D-33:** InstanceNorm, não BatchNorm. Recusada GroupNorm.
+- **D-34:** 5 níveis de downsampling, base 32 canais (32→64→128→256→512).
+- **D-35:** A U-Net treina apenas em `Bleeding` (750 no treino). Filtrar por
   `classe == "Bleeding"`, **não** por `alvo_trilha_b` (que também marca `Ischemia`).
-- **D-35:** `Normal` entra no treino em proporção fixa 1:1 com as positivas (750/época),
+- **D-36:** `Normal` entra no treino em proporção fixa 1:1 com as positivas (750/época),
   sorteadas pelo gerador semeado com 42. A proporção é hiperparâmetro do YAML versionado.
-- **D-36:** As Normais são **resorteadas a cada época**, com determinismo preservado via
+- **D-37:** As Normais são **resorteadas a cada época**, com determinismo preservado via
   gerador derivado da semente do protocolo.
-- **D-37:** Validação com papel duplo: **Dice médio nas 162 `Bleeding`** é a métrica de parada
+- **D-38:** Validação com papel duplo: **Dice médio nas 162 `Bleeding`** é a métrica de parada
   e de seleção; a **taxa de falso positivo nas 664 `Normal`** é registrada ao lado, **sem**
   entrar no critério de parada. A validação **não** é amostrada.
-- **D-38:** Augmentação geométrica conservadora: flip horizontal, rotação ±10°, escala ±10%,
+- **D-39:** Augmentação geométrica conservadora: flip horizontal, rotação ±10°, escala ±10%,
   aplicados ao **par** imagem+máscara pela mesma transformação, máscara por vizinho mais
   próximo. Cada transformação e sua probabilidade vão para o YAML. **Recusada augmentação de
   intensidade** (altera HU, fisicamente calibrado).
-- **D-39:** O modelo final é o checkpoint de melhor Dice de validação; `paciencia_parada: 15`.
+- **D-40:** O modelo final é o checkpoint de melhor Dice de validação; `paciencia_parada: 15`.
   A seleção **nunca** usa o teste.
-- **D-40:** Dois checkpoints por execução: `melhor.pth` e `ultimo.pth`, em
+- **D-41:** Dois checkpoints por execução: `melhor.pth` e `ultimo.pth`, em
   `<raiz_saida>/<execucao>/`.
-- **D-41:** Determinismo bit a bit **na inferência**, via `torch.use_deterministic_algorithms(True)`
+- **D-42:** Determinismo bit a bit **na inferência**, via `torch.use_deterministic_algorithms(True)`
   e cuDNN determinístico, **provado por teste que roda duas vezes e compara byte a byte**.
   **Não** se exige determinismo bit a bit no treino.
-- **D-42:** Binarização por limiar de probabilidade calibrado **exclusivamente nas 162
+- **D-43:** Binarização por limiar de probabilidade calibrado **exclusivamente nas 162
   `Bleeding` da validação**, não por `argmax`.
-- **D-43:** O limiar é artefato da execução, não do YAML. Grava-se o limiar escolhido **e a
+- **D-44:** O limiar é artefato da execução, não do YAML. Grava-se o limiar escolhido **e a
   curva inteira** junto do checkpoint.
-- **D-44:** **Nenhum pós-processamento morfológico** nas máscaras preditas.
-- **D-45:** Smoke test de CPU como teste de pytest com marcador próprio: ~8 imagens, 2 épocas,
+- **D-45:** **Nenhum pós-processamento morfológico** nas máscaras preditas.
+- **D-46:** Smoke test de CPU como teste de pytest com marcador próprio: ~8 imagens, 2 épocas,
   `device="cpu"`, percorrendo treino → checkpoint → inferência → máscara.
 
 ### Discrição do Claude (planner/researcher decidem)
 
 Agendamento da taxa de aprendizado; inicialização de pesos; upsampling por transposed conv vs.
-interpolação+conv; granularidade do `n_workers` no Windows; grade exata de limiares da D-43.
+interpolação+conv; granularidade do `n_workers` no Windows; grade exata de limiares da D-44.
 
 ### Ideias deferidas (FORA DE ESCOPO)
 
@@ -100,7 +100,7 @@ canais (Phase 6); pós-processamento morfológico; determinismo bit a bit no tre
 
 | ID | Descrição | Suporte da pesquisa |
 |----|-----------|---------------------|
-| **SEG-01** | U-Net de referência treina na segmentação de hemorragia usando a `PerdaCombinada` já implementada | §Arquitetura (§8 abaixo) fixa a U-Net exata e mede que ela cabe; §AMP prova que a `PerdaCombinada` **não precisa de alteração** sob autocast; §Composição dos lotes resolve D-34/D-35/D-36 |
+| **SEG-01** | U-Net de referência treina na segmentação de hemorragia usando a `PerdaCombinada` já implementada | §Arquitetura (§8 abaixo) fixa a U-Net exata e mede que ela cabe; §AMP prova que a `PerdaCombinada` **não precisa de alteração** sob autocast; §Composição dos lotes resolve D-35/D-36/D-37 |
 | **SEG-02** | Loop de treino registra curvas de perda/métricas, salva checkpoints fora do sync e aplica critério de parada | §Registro e colunas novas de `COLUNAS_METRICAS`; §Conteúdo do checkpoint; §Parada antecipada; a infraestrutura da D-13 (`criar_execucao`, `registrar_metricas_da_epoca`) já existe e só precisa ser chamada na ordem certa |
 | **SEG-04** | Inferência determinística gera máscaras preditas para validação e teste, prontas para o módulo de avaliação | §Determinismo (receita medida, repetibilidade byte a byte confirmada); §Formato das máscaras preditas; §Métricas compartilhadas com a Phase 5. **Nesta fase a inferência roda só sobre validação** — o teste é da Phase 5, pelo ponto de entrada `avaliacao/` |
 
@@ -108,32 +108,56 @@ canais (Phase 6); pós-processamento morfológico; determinismo bit a bit no tre
 
 ---
 
-## ⚠️ Bloqueio de dependência (ler antes de planejar)
+## ⚠️ Correção do orquestrador: o "bloqueio" não existe (ler antes de planejar)
 
-**O plano 02-06 não foi executado.** Verificado no repositório em 2026-11-12
-`[VERIFIED: ls / git]`:
+**Esta seção substitui o bloqueio que a pesquisa reportou.** O pesquisador leu uma árvore de
+trabalho desatualizada e concluiu que o plano 02-06 não tinha sido executado. **Foi.** A causa
+foi de branch, não de código: a `feature/fase-03-*` nasceu de uma `master` anterior ao merge do
+PR #2, então os arquivos da Phase 2 realmente não estavam no disco quando a pesquisa rodou. A
+branch foi rebaseada sobre a `master` já mergeada (`354bc50`) e tudo está presente
+`[VERIFIED: ls + git ls-tree, 2026-11-13]`:
 
-| Artefato que a Phase 3 consome | Estado real |
+| Artefato que a Phase 3 consome | Estado real (após o rebase) |
 |---|---|
-| `04-experimentos/treinamento/dados.py` (`carregar_split`, `RegistroSplit`) | **NÃO EXISTE** |
-| `04-experimentos/avaliacao/dados_avaliacao.py` | **NÃO EXISTE** (pasta `avaliacao/` só tem `__pycache__`) |
-| `02-dados/splits/treino.csv` / `validacao.csv` / `split_interno.csv` | **NÃO EXISTEM** (só `02-06-PLAN.md` os especifica) |
-| Teste AST `test_nenhum_modulo_de_treinamento_importa_avaliacao` | **NÃO EXISTE** ainda (previsto na Task 2 do 02-06) |
-| Cache materializado em `tcc-runs/preproc/v1` | **EXISTE** (02-05 executado, 6.830 imagens, 5,01 GiB) |
+| `04-experimentos/treinamento/dados.py` (`carregar_split`, `RegistroSplit`) | **EXISTE** |
+| `04-experimentos/avaliacao/dados_avaliacao.py` | **EXISTE** |
+| `02-dados/splits/split_interno.csv` / `split_externo.csv` / `exclusoes.csv` / `estratos.json` | **EXISTEM** (congelados em `6c8aa4b`) |
+| Teste AST `test_nenhum_modulo_de_treinamento_importa_avaliacao` | **EXISTE** (`04-experimentos/testes/test_dados.py`) |
+| Cache materializado em `tcc-runs/preproc/v1` | **EXISTE** (6.830 imagens) |
 
-O 03-CONTEXT.md cita `dados.py` e os splits como "contratos de código que esta fase consome
-(não reescrever)" — eles **ainda vão nascer** no 02-06, que tem checkpoint humano antes do
-congelamento. **Consequência para o planner:** a Phase 3 não pode começar antes do 02-06
-fechar, e o plano 03-01 deve declarar essa dependência explicitamente em vez de assumir os
-arquivos. As colunas de `split_interno.csv` estão especificadas em `02-06-PLAN.md` linhas
-177-188 e são o contrato a programar contra `[VERIFIED: 02-06-PLAN.md]`:
-`id, grupo, classe, rotulo, caminho_hu, caminho_mascara, split, tercil, estrato, area_px,
-area_mm2, fracao_area, linhas_validas, colunas_validas, spacing_efetivo_linha,
-spacing_efetivo_coluna, alvo_trilha_b, avaliacao_trilha_b, sha256_pixeldata`.
+**Nada bloqueia a Phase 3.** Onde o resto deste documento disser que um artefato "nasce no
+02-06", "ainda vai nascer" ou "bloqueia a fase", leia como **já existente e congelado** — o
+planner deve programar contra o arquivo real, não contra a especificação do `02-06-PLAN.md`.
 
-Nota sobre os números da D-34/D-35/D-37 (750 positivas de treino, 162 `Bleeding` e 664
-`Normal` na validação): são **projeções** feitas antes do split existir `[ASSUMED]`. Nenhum
-código desta fase deve conter esses números como constante; eles saem da contagem do CSV.
+As contagens continuam valendo, e agora são **medidas**, não projeções `[VERIFIED: contagem do
+CSV congelado]`: treino 750 `Bleeding` / 791 `Ischemia` / 3.098 `Normal`; validação 162 / 171 /
+664; teste 162 / 168 / 664. **Mesmo assim nenhum desses números deve virar constante de
+código** — a recomendação original do pesquisador segue correta pelo motivo certo: a contagem
+sai do CSV, e um número embutido vira mentira silenciosa se o CSV mudar.
+
+### ⚠️ Discrepância real encontrada na verificação (o planner PRECISA tratar)
+
+`04-experimentos/configuracoes/unet-base.yaml` aponta para dois arquivos que **não existem e
+nunca existiram**:
+
+```yaml
+dados:
+  split_treino: 02-dados/splits/treino.csv        # NÃO EXISTE
+  split_validacao: 02-dados/splits/validacao.csv  # NÃO EXISTE
+```
+
+A partição congelada é **um arquivo único com coluna `split`** (`split_interno.csv`), não dois
+arquivos separados — é exatamente assim que `carregar_split(caminho_csv, split)` foi escrita.
+
+É o mesmo defeito do `canais_entrada: 1` que a D-32 corrigiu, e pela mesma causa: campo escrito
+no YAML antes da decisão correspondente, **nunca lido por nenhum código até agora**, porque a
+Phase 3 é a primeira consumidora da seção `dados:`. Não invalida nenhum número já produzido.
+
+**Correção a planejar:** substituir as duas chaves por uma só, apontando para
+`02-dados/splits/split_interno.csv`, com o rótulo do split (`treino`/`validacao`) passado como
+argumento — que é o contrato que `carregar_split` já impõe e que a guarda da D-22 depende. O
+planner deve tratar isso como tarefa explícita, não como ajuste incidental: o YAML é artefato
+citável do artigo (CLAIM 2024, item 25).
 
 ---
 
@@ -143,12 +167,12 @@ código desta fase deve conter esses números como constante; eles saem da conta
 |------------|-----------------|-------------------|---------------|
 | Leitura do cache `.npy` (HU + máscara) | `Dataset` (`treinamento/`) | worker do DataLoader | O cache já está em 512×512; `np.load` com `mmap_mode=None` é ~95× mais barato que o DICOM (medido no 02-05) |
 | Janelamento HU → 2 canais | `Dataset`, via `imagem.montar_canais` | — | Janela é parâmetro do YAML (D-28); **não** materializada em disco, por decisão do 02-05 |
-| Augmentação geométrica (D-38) | `Dataset`, **sobre HU**, antes de `montar_canais` | — | Ver §Augmentação: interpolar HU é fisicamente definido; interpolar valor já clipado em [0,1] não é |
-| Sorteio 1:1 de negativas por época (D-35/D-36) | `Sampler` (`torch.utils.data.Sampler`) | gerador semeado no processo **principal** | O sorteio tem de ocorrer no processo pai, nunca no worker — ver §Sampler |
+| Augmentação geométrica (D-39) | `Dataset`, **sobre HU**, antes de `montar_canais` | — | Ver §Augmentação: interpolar HU é fisicamente definido; interpolar valor já clipado em [0,1] não é |
+| Sorteio 1:1 de negativas por época (D-36/D-37) | `Sampler` (`torch.utils.data.Sampler`) | gerador semeado no processo **principal** | O sorteio tem de ocorrer no processo pai, nunca no worker — ver §Sampler |
 | Perda | `treinamento/perdas.py` (já pronto) | — | Consumido sem alteração |
 | Métricas de validação (Dice por imagem, FP em negativa) | **`treinamento/metricas.py` (novo)** | importado pela Phase 5 | A guarda proíbe `treinamento → avaliacao`; a direção inversa é permitida. Ver §Métricas |
 | Registro de curvas/proveniência | `treinamento/registro.py` (já pronto, com colunas novas) | — | D-13/D-14 já implementadas |
-| Calibração de limiar (D-42/D-43) | fim do treino, dentro do laço de treino | artefato JSON na pasta da execução | Vê só validação; a Phase 5 lê o valor pronto |
+| Calibração de limiar (D-43/D-44) | fim do treino, dentro do laço de treino | artefato JSON na pasta da execução | Vê só validação; a Phase 5 lê o valor pronto |
 | Inferência determinística (SEG-04) | script/módulo de inferência em `treinamento/` | — | Nesta fase lê apenas `validacao`; a Phase 5 reusa com `dados_avaliacao` |
 
 ---
@@ -161,7 +185,7 @@ Medição executada em 2026-11-12 na RTX 2060 do projeto (6,00 GiB totais), com 
 
 | Config | Parâmetros | Pico alocado | Pico reservado |
 |---|---|---|---|
-| **bs 4, AMP, ConvTranspose2d, 5 níveis** ← o da D-33 | 20,61 M | **1,92 GiB** | 2,05 GiB |
+| **bs 4, AMP, ConvTranspose2d, 5 níveis** ← o da D-34 | 20,61 M | **1,92 GiB** | 2,05 GiB |
 | bs 4, **sem AMP**, ConvTranspose2d, 5 níveis | 20,61 M | 3,59 GiB | 4,77 GiB |
 | bs 2, AMP, ConvTranspose2d, 5 níveis | 20,61 M | 1,10 GiB | 1,20 GiB |
 | bs 4, AMP, ConvTranspose2d, **channels_last** | 20,61 M | 1,92 GiB | 2,09 GiB |
@@ -184,8 +208,8 @@ Medição executada em 2026-11-12 na RTX 2060 do projeto (6,00 GiB totais), com 
    2,14 GiB), ao contrário da intuição comum. Mais um argumento para a §8.
 5. Há folga para `batch_size: 8` (~3,4 GiB estimados por extrapolação linear do par bs2/bs4)
    `[ASSUMED — extrapolado, não medido]`. **Não** mudar: `batch_size: 4` já está no YAML
-   citável e a D-32 justificou a InstanceNorm *por causa* do lote pequeno; mexer agora
-   reabriria a D-32 sem ganho.
+   citável e a D-33 justificou a InstanceNorm *por causa* do lote pequeno; mexer agora
+   reabriria a D-33 sem ganho.
 
 **Nota para o planner:** o script de medição é reprodutível e vale como tarefa de verificação
 do plano 03-02 (medir `torch.cuda.max_memory_allocated()` ao fim da época 1 e registrá-lo no
@@ -213,7 +237,7 @@ escalonador.update()
 
 `torch.cuda.amp.autocast` / `torch.cuda.amp.GradScaler` estão depreciados desde o 2.4 em favor
 de `torch.amp.*` com o device como primeiro argumento `[CITED: pytorch.org/docs/stable/amp.html]`.
-O `enabled=` permite que o mesmo código rode no smoke test de CPU da D-45 sem ramificação:
+O `enabled=` permite que o mesmo código rode no smoke test de CPU da D-46 sem ramificação:
 com `enabled=False` o `GradScaler` vira passagem direta.
 
 ### O Dice em fp16 **não** subestima — medido
@@ -252,7 +276,7 @@ atualizações do que o log de épocas sugere.
 
 ---
 
-## 3. Determinismo (D-41) — receita medida e o que ela **não** restringe
+## 3. Determinismo (D-42) — receita medida e o que ela **não** restringe
 
 ### Receita `[VERIFIED: execução local em torch 2.14.1 + RTX 2060]`
 
@@ -273,7 +297,7 @@ Num **script de inferência** isso é fácil (definir no topo, antes dos imports
 pytest** não é — o `torch` já foi importado pelo conftest/coleta. Duas saídas, nesta ordem de
 preferência:
 
-1. O teste da D-41 roda a inferência em **subprocesso** (`subprocess.run` do script de
+1. O teste da D-42 roda a inferência em **subprocesso** (`subprocess.run` do script de
    inferência, duas vezes, comparando os `.npy` byte a byte). É o que prova o critério 3 do
    ROADMAP de verdade: prova o **ponto de entrada**, não uma função.
 2. Alternativa, se o custo de subprocesso incomodar: o módulo de inferência expõe uma função
@@ -299,19 +323,19 @@ Testado sob `use_deterministic_algorithms(True)`, forward **e** backward, em CUD
 E a prova direta: **duas inferências consecutivas do mesmo módulo sobre a mesma entrada deram
 arrays byte a byte idênticos** (`np.array_equal(a, b) == True`).
 
-**Consequência para a D-41 e para a §8:** a preocupação de que o determinismo forçasse
+**Consequência para a D-42 e para a §8:** a preocupação de que o determinismo forçasse
 `Upsample+Conv` em vez de `ConvTranspose2d` **não se confirma no torch 2.14**. (Historicamente
 `ConvTranspose2d` backward era o caso clássico de não-determinismo em cuDNN; `cudnn.deterministic=True`
 seleciona o algoritmo determinístico.) A escolha de upsampling fica livre — e como o backward
-também é determinístico, nem o treino ficaria impedido, caso a D-41 seja um dia estendida.
+também é determinístico, nem o treino ficaria impedido, caso a D-42 seja um dia estendida.
 
 **Colisão com `fixar_sementes` (D-15):** `sementes.fixar_sementes` define deliberadamente
 `cudnn.benchmark = True` e `cudnn.deterministic = False`, e a docstring do módulo diz em letras
 maiúsculas para **não** trocar isso sem reabrir a D-15. O script de inferência precisa então
 chamar `fixar_sementes(...)` **e depois** sobrescrever os dois flags, com comentário citando
-D-41 vs. D-15. Esconder isso dentro de `sementes.py` seria contradizer a docstring; o lugar
+D-42 vs. D-15. Esconder isso dentro de `sementes.py` seria contradizer a docstring; o lugar
 certo é uma função `fixar_determinismo()` no módulo de inferência, explicitamente documentada
-como "complementa `fixar_sementes` só na inferência (D-41), não no treino (D-15)".
+como "complementa `fixar_sementes` só na inferência (D-42), não no treino (D-15)".
 
 **Determinismo também depende do DataLoader:** na inferência, usar `shuffle=False`, ordem de
 iteração derivada da ordem do CSV (que é ordenada por `(grupo, id)`), e `num_workers=0` ou o
@@ -322,17 +346,17 @@ irrelevante numa passada.
 
 ---
 
-## 4. Sampler com resorteio por época (D-35/D-36) reprodutível no Windows
+## 4. Sampler com resorteio por época (D-36/D-37) reprodutível no Windows
 
 ### O desenho
 
 ```python
 class AmostradorBalanceado(Sampler[int]):
-    """1:1 positivas/negativas por época, negativas resorteadas (D-35, D-36).
+    """1:1 positivas/negativas por época, negativas resorteadas (D-36, D-37).
 
-    Determinismo (D-36): a semente de CADA época é derivada da semente do
+    Determinismo (D-37): a semente de CADA época é derivada da semente do
     protocolo pela regra `semente_base + epoca`, não de um gerador que
-    "avança" — assim retomar na época 80 (D-40) reproduz exatamente o mesmo
+    "avança" — assim retomar na época 80 (D-41) reproduz exatamente o mesmo
     sorteio da execução original, que um gerador com estado interno NÃO
     garantiria.
     """
@@ -359,10 +383,10 @@ class AmostradorBalanceado(Sampler[int]):
 O padrão `set_epoch` do `DistributedSampler` existe exatamente por isso `[CITED:
 pytorch.org/docs/stable/data.html#torch.utils.data.distributed.DistributedSampler.set_epoch]`.
 Com um `torch.Generator` persistente, o sorteio da época N depende de quantos números foram
-consumidos antes — e a D-40 prevê **retomar um treino interrompido na época 80**, caso em que
+consumidos antes — e a D-41 prevê **retomar um treino interrompido na época 80**, caso em que
 o estado do gerador não seria o mesmo. Derivar da época torna cada época independentemente
 reproduzível. O laço de treino chama `amostrador.definir_epoca(epoca)` **antes** de iterar o
-DataLoader; esquecer essa chamada congelaria as negativas e silenciosamente violaria a D-36 —
+DataLoader; esquecer essa chamada congelaria as negativas e silenciosamente violaria a D-37 —
 vale um teste (`duas épocas consecutivas produzem conjuntos de negativas diferentes; a mesma
 época duas vezes produz o mesmo conjunto`).
 
@@ -386,14 +410,14 @@ vale um teste (`duas épocas consecutivas produzem conjuntos de negativas difere
   `persistent_workers=False`. Com ~1.500 amostras/época e 375 lotes, isso é overhead real.
   Recomendação: `persistent_workers=True` e `num_workers=4` (o valor já no YAML), com
   `pin_memory=True`. **Atenção:** com `persistent_workers=True` o `__iter__` do Sampler
-  continua sendo chamado no pai a cada época, então a D-36 segue valendo.
+  continua sendo chamado no pai a cada época, então a D-37 segue valendo.
 - `n_workers` no Windows: 4 é razoável para um Ryzen/i5+ com `np.load` de 512 KiB por amostra.
   **Não** subir sem medir — RAM de spawn × 4 processos × torch não é grátis. Se o treino ficar
   limitado por CPU, medir com `n_workers` em {0, 2, 4, 8} e registrar o tempo por época.
 
 ---
 
-## 5. Augmentação (D-38) — hand-rolled com `scipy.ndimage`, **sobre HU**
+## 5. Augmentação (D-39) — hand-rolled com `scipy.ndimage`, **sobre HU**
 
 ### Recomendação: hand-rolled com `scipy.ndimage.affine_transform`
 
@@ -401,13 +425,13 @@ vale um teste (`duas épocas consecutivas produzem conjuntos de negativas difere
 |---|---|
 | **`scipy.ndimage` (hand-rolled)** | **RECOMENDADO.** `scipy==1.18.1` já é dependência direta pinada e já é usado em `imagem.py` (`binary_dilation`, `label`); `geometria.py` já faz reamostragem no mesmo espírito, com `order=1` para a imagem e `order=0` para a máscara, e o projeto já confia nesse comportamento. Zero dependência nova para o CLAIM 23. Determinístico e trivial de testar. |
 | `torchvision.transforms.v2` | `torchvision==0.29.1` já está pinado, então o custo de dependência é zero também. Mas: as transformações v2 operam em tensores e usam o RNG global do torch, o que complica o controle de semente por worker; e a API de "mesma transformação para imagem e máscara" exige embrulhar a máscara em `tv_tensors.Mask`, acrescentando um conceito a explicar no artigo. Ganho: nenhum neste caso. |
-| MONAI | Recusada pela D-30 pelo mesmo motivo (dependência grande para uma classe). Vale aqui também. |
+| MONAI | Recusada pela D-31 pelo mesmo motivo (dependência grande para uma classe). Vale aqui também. |
 
 Esboço (uma única interpolação por amostra, uma única matriz):
 
 ```python
 def aumentar_par(hu, mascara, *, gerador, p_flip, graus_max, escala_max):
-    """Flip + rotação + escala aplicados ao PAR pela MESMA matriz (D-38).
+    """Flip + rotação + escala aplicados ao PAR pela MESMA matriz (D-39).
 
     A máscara usa `order=0` (vizinho mais próximo) pela mesma razão da D-27:
     interpolar rótulo inventa anotação fracionária na borda da lesão.
@@ -451,7 +475,7 @@ def aumentar_par(hu, mascara, *, gerador, p_flip, graus_max, escala_max):
 
 ---
 
-## 6. Calibração de limiar (D-42/D-43) feita honestamente
+## 6. Calibração de limiar (D-43/D-44) feita honestamente
 
 **Qual Dice maximizar — a pergunta importa e a resposta vem da AVAL-01.** As duas definições
 divergem muito em segmentação com lesões minúsculas:
@@ -462,7 +486,7 @@ divergem muito em segmentação com lesões minúsculas:
   lesões grandes. É o que a `DiceLossSuave` otimiza no treino (ela soma sobre o lote inteiro
   antes da razão — ver `perdas.py`).
 
-**AVAL-01 diz literalmente "Dice médio por imagem positiva"**, e a D-37 repete ("Dice médio nas
+**AVAL-01 diz literalmente "Dice médio por imagem positiva"**, e a D-38 repete ("Dice médio nas
 162 `Bleeding` da validação"). Logo: **maximizar o Dice médio por imagem sobre as `Bleeding` da
 validação.** Que isso difira do que a perda otimiza não é incoerência — é precisamente por que
 a calibração existe.
@@ -476,11 +500,11 @@ falso positivo) e documentar a regra — sem regra explícita, `argmax` do numpy
 primeiro e a escolha fica dependente da ordem do array.
 
 **Vazamento a evitar:** a varredura usa as mesmas 162 imagens que selecionaram o checkpoint
-(D-39). Isso **é** um pequeno otimismo na validação, e é aceitável porque o número do artigo
+(D-40). Isso **é** um pequeno otimismo na validação, e é aceitável porque o número do artigo
 vem do **teste congelado** na Phase 5 — mas precisa constar das limitações. Registrar essa
 frase no SUMMARY da fase.
 
-**O que persistir junto do checkpoint (D-43):**
+**O que persistir junto do checkpoint (D-44):**
 
 ```json
 {
@@ -497,7 +521,7 @@ frase no SUMMARY da fase.
 }
 ```
 
-Gravar a curva **inteira** (as 91 linhas) é o ponto da D-43: o revisor vê que não houve
+Gravar a curva **inteira** (as 91 linhas) é o ponto da D-44: o revisor vê que não houve
 garimpo. Registrar o Dice agregado e a taxa de FP **ao lado**, mesmo não sendo o critério, é
 barato e responde de antemão a pergunta "e se você tivesse otimizado a outra métrica?".
 Formato: um `calibracao_limiar.json` na pasta da execução **e** o campo `limiar` dentro do
@@ -516,11 +540,11 @@ direção inversa. Portanto:
 > Phase 5 importa `from treinamento.metricas import ...` dentro de `avaliacao/`.
 
 Parece contraintuitivo (código de avaliação num pacote chamado `treinamento`), mas é a única
-posição que respeita a guarda sem criar pacote novo, e a D-37 já estabeleceu que estas métricas
+posição que respeita a guarda sem criar pacote novo, e a D-38 já estabeleceu que estas métricas
 são **de treino também** — elas são o critério de parada. Alternativa se o planner preferir
 semântica sobre minimalismo: um pacote neutro `04-experimentos/comum/metricas.py`, importado
 pelos dois lados (a guarda AST só vigia `avaliacao`, então `treinamento → comum` passa).
-**Recomendo `treinamento/metricas.py`** — menos superfície, e a D-37 justifica o nome.
+**Recomendo `treinamento/metricas.py`** — menos superfície, e a D-38 justifica o nome.
 
 Em qualquer dos dois casos, `metricas.py` tem de ser **puro**: numpy/torch, sem I/O, sem
 configuração, sem `Dataset`. É o que permite a Phase 5 reusá-lo sem arrastar o laço de treino.
@@ -542,15 +566,15 @@ a função expõe o parâmetro, e a métrica reportada filtra por `classe == "Bl
 métrica de avaliação; usá-lo na métrica introduziria um viés minúsculo e inexplicável no
 artigo.
 
-**Taxa de falso positivo em imagem negativa (AVAL-02)** — a definição honesta, dadas a D-44 e a
+**Taxa de falso positivo em imagem negativa (AVAL-02)** — a definição honesta, dadas a D-45 e a
 base:
 
 > `taxa_fp = (nº de imagens `Normal` com ao menos 1 pixel predito positivo) / (nº de `Normal`)`
 
-Razão de ser "≥ 1 pixel" e não "≥ k pixels" ou "≥ 1 componente conexo de tamanho ≥ k": a **D-44
+Razão de ser "≥ 1 pixel" e não "≥ k pixels" ou "≥ 1 componente conexo de tamanho ≥ k": a **D-45
 proíbe pós-processamento morfológico**, com o argumento de que qualquer limiar de tamanho é
 arbitrário e apagaria a menor lesão da base (56 px). Uma métrica com limiar de tamanho é esse
-mesmo pós-processamento, aplicado na contagem em vez de na máscara — seria a D-44 pela porta
+mesmo pós-processamento, aplicado na contagem em vez de na máscara — seria a D-45 pela porta
 dos fundos. "Qualquer pixel" é a definição mais severa e a menos discutível.
 
 Isso produz uma taxa provavelmente alta, e é por isso que **três números secundários devem
@@ -564,7 +588,7 @@ base). Juntos, eles separam "o modelo alucina lesões" de "o modelo deixa pixels
 tem 114 espaçamentos distintos (D-27). A Phase 3 não precisa reportar, mas a função deve nascer
 aqui para a Phase 5 não reimplementar.
 
-**Regra inegociável:** a métrica que a D-37 usa como critério de parada e a que a Phase 5
+**Regra inegociável:** a métrica que a D-38 usa como critério de parada e a que a Phase 5
 reporta no teste têm de ser **a mesma chamada de função**. Um teste de contrato
 (`test_metricas.py`) com máscaras sintéticas de resposta conhecida protege isso.
 
@@ -574,11 +598,11 @@ reporta no teste têm de ser **a mesma chamada de função**. Um teste de contra
 
 | Detalhe | Recomendação | Justificativa |
 |---|---|---|
-| **Interpretação da D-33** | 5 estágios de encoder (32, 64, 128, 256, 512), **5 max-pools**, bottleneck com 512 canais (teto), decoder espelhado | 512/2⁵ = 16×16 no bottleneck — campo receptivo cobre a imagem, como a D-33 pede. Medido: 20,61 M parâmetros, 1,92 GiB. A alternativa (4 pools) dá 7,76 M params e foi medida também, mas o bottleneck em 32×32 reduz o campo receptivo contra a intenção explícita da D-33 |
-| **Teto de canais em 512** | sim, o bottleneck **não** vai a 1024 | É o default do nnU-Net 2D (`max_num_features=512`), e a D-32 adotou InstanceNorm justamente por comparabilidade com a Phase 4 `[ASSUMED — default do nnU-Net citado de memória; confirmar contra o nnunetv2 2.8.1 instalado na Phase 4, não bloqueia esta fase]` |
-| **`InstanceNorm2d(affine=?)`** | **`affine=True`** | O default do PyTorch é `affine=False`, que remove 2 parâmetros aprendíveis por canal e deixa a rede sem capacidade de reescalar a ativação normalizada. O nnU-Net usa `affine=True`. Foi o que medi (1,92 GiB já inclui isso). `track_running_stats=False` (o default) — InstanceNorm em inferência deve usar a estatística da própria imagem, senão o comportamento muda entre treino e inferência e o determinismo da D-41 vira outra coisa |
+| **Interpretação da D-34** | 5 estágios de encoder (32, 64, 128, 256, 512), **5 max-pools**, bottleneck com 512 canais (teto), decoder espelhado | 512/2⁵ = 16×16 no bottleneck — campo receptivo cobre a imagem, como a D-34 pede. Medido: 20,61 M parâmetros, 1,92 GiB. A alternativa (4 pools) dá 7,76 M params e foi medida também, mas o bottleneck em 32×32 reduz o campo receptivo contra a intenção explícita da D-34 |
+| **Teto de canais em 512** | sim, o bottleneck **não** vai a 1024 | É o default do nnU-Net 2D (`max_num_features=512`), e a D-33 adotou InstanceNorm justamente por comparabilidade com a Phase 4 `[ASSUMED — default do nnU-Net citado de memória; confirmar contra o nnunetv2 2.8.1 instalado na Phase 4, não bloqueia esta fase]` |
+| **`InstanceNorm2d(affine=?)`** | **`affine=True`** | O default do PyTorch é `affine=False`, que remove 2 parâmetros aprendíveis por canal e deixa a rede sem capacidade de reescalar a ativação normalizada. O nnU-Net usa `affine=True`. Foi o que medi (1,92 GiB já inclui isso). `track_running_stats=False` (o default) — InstanceNorm em inferência deve usar a estatística da própria imagem, senão o comportamento muda entre treino e inferência e o determinismo da D-42 vira outra coisa |
 | **`bias` nas convoluções** | **`bias=False`** nas `Conv2d` seguidas de InstanceNorm; `bias=True` só na `Conv2d` 1×1 de saída | A normalização subtrai a média imediatamente depois; o bias é matematicamente anulado e só gasta parâmetro e memória |
-| **Upsampling** | **`ConvTranspose2d(c_in, c_out, 2, stride=2)`** | Medido: menos memória que `Upsample+Conv` (1,92 vs. 2,14 GiB), determinístico no backward sob `use_deterministic_algorithms(True)` (medido), e é o default do nnU-Net 2D — alinha com a D-32. O artefato de tabuleiro, argumento clássico contra, é mitigado por kernel 2 com stride 2 (sem sobreposição) |
+| **Upsampling** | **`ConvTranspose2d(c_in, c_out, 2, stride=2)`** | Medido: menos memória que `Upsample+Conv` (1,92 vs. 2,14 GiB), determinístico no backward sob `use_deterministic_algorithms(True)` (medido), e é o default do nnU-Net 2D — alinha com a D-33. O artefato de tabuleiro, argumento clássico contra, é mitigado por kernel 2 com stride 2 (sem sobreposição) |
 | **Padding** | `padding=1` em todas as 3×3, "same" | 512 é divisível por 2⁵ = 32, então nenhum ajuste de shape é necessário em nenhum nível. Mas o cache **garante** 512×512 (D-27); mesmo assim o `Dataset` deve validar o shape e levantar `ValueError` com o shape recebido (D-18) — um `.npy` de outra versão de cache entraria em silêncio |
 | **Ativação** | `LeakyReLU(0.01, inplace=True)` | Default do nnU-Net; `inplace=True` economiza ativação, compatível com autograd nesta posição |
 | **Inicialização de pesos** | **`kaiming_normal_(w, a=0.01, nonlinearity="leaky_relu")`** nas convoluções, bias zero, parâmetros afins da InstanceNorm em (1, 0) | É o que o nnU-Net aplica, e o `a` tem de casar com a inclinação do LeakyReLU, senão a variância propagada fica errada. Com InstanceNorm a inicialização importa menos que numa rede sem norma, mas declarar é grátis e é item do CLAIM 25 |
@@ -587,7 +611,7 @@ reporta no teste têm de ser **a mesma chamada de função**. Um teste de contra
 
 ---
 
-## 9. Conteúdo do checkpoint (D-40) e o `weights_only=True`
+## 9. Conteúdo do checkpoint (D-41) e o `weights_only=True`
 
 **Mudança de default do torch 2.6+:** `torch.load` passou a usar `weights_only=True` por
 padrão, o que **recusa** desserializar objetos Python arbitrários (dataclasses, enums,
@@ -607,7 +631,7 @@ padrão, o que **recusa** desserializar objetos Python arbitrários (dataclasses
   "estado_modelo": modelo.state_dict(),
   "epoca": 73,
   "melhor_dice_validacao": 0.7412,
-  "limiar": 0.42,                       # D-43 — vai junto do modelo, não só no JSON
+  "limiar": 0.42,                       # D-44 — vai junto do modelo, não só no JSON
   "configuracao": configuracao_como_dicionario(config),   # dict puro, recarregável
   "arquitetura": {"canais": [32,64,128,256,512], "canais_entrada": 2, "n_classes": 2,
                   "norma": "instance_affine", "upsampling": "transposta"},
@@ -621,7 +645,7 @@ padrão, o que **recusa** desserializar objetos Python arbitrários (dataclasses
 `estado_otimizador`, `estado_escalonador` (o `GradScaler`), `estado_agendador`, `epoca`,
 `epocas_sem_ganho` (contador da parada antecipada) e `estado_rng` (o `torch.get_rng_state()` /
 `np.random.get_state()` — **opcional**, já que o sampler da §4 deriva da época e dispensa o
-estado do RNG para a composição dos lotes; a augmentação não seria idêntica, mas a D-41 não
+estado do RNG para a composição dos lotes; a augmentação não seria idêntica, mas a D-42 não
 exige determinismo de treino).
 
 O `arquitetura` explícito é o que elimina adivinhação na Phase 5: construir o modelo a partir
@@ -631,11 +655,11 @@ o modelo só a partir do checkpoint, sem ler o YAML.
 
 ---
 
-## 10. Smoke test de CPU (D-45)
+## 10. Smoke test de CPU (D-46)
 
 O `conftest.py` já tem o padrão exato: `raiz_base` faz `pytest.skip` quando a base real falta,
 e `par_overlay_png_sintetico` / `indice_sintetico` constroem dados sintéticos
-**auto-contidos** `[VERIFIED: 04-experimentos/testes/conftest.py]`. A D-45 pede um teste
+**auto-contidos** `[VERIFIED: 04-experimentos/testes/conftest.py]`. A D-46 pede um teste
 auto-contido, portanto segue o segundo padrão, **não** o primeiro: **nada de `skip`** — um
 smoke test que pula quando o cache falta não protegeria ninguém que acabou de clonar.
 
@@ -650,7 +674,7 @@ smoke test que pula quando o cache falta não protegeria ninguém que acabou de 
    e não um brinquedo. Com base 32 e 64×64 em CPU, 2 épocas de 8 imagens rodam em poucos
    segundos.
 3. **Marcador novo** em `pyproject.toml` (`--strict-markers` derruba a coleta inteira se
-   faltar): `smoke: smoke test de CPU do pipeline de treino→inferência (D-45); lento, sem GPU`.
+   faltar): `smoke: smoke test de CPU do pipeline de treino→inferência (D-46); lento, sem GPU`.
    Alternativa: não marcar, se rodar em < 5 s — mas marcar permite `-m "not smoke"` na
    iteração rápida, e o CLAUDE.md pede a suíte completa antes de merge de qualquer forma.
 4. **Caminho exercitado:** `fixar_sementes` → `criar_execucao` (com `tmp_path` como
@@ -661,7 +685,7 @@ smoke test que pula quando o cache falta não protegeria ninguém que acabou de 
    funciona em CPU como passagem direta, mas forçar `usar_amp=False` deixa o teste explícito).
    `n_workers=0` — no Windows, `num_workers>0` dentro de pytest com spawn reimporta o módulo de
    teste e é fonte conhecida de travamento.
-6. **O teste de determinismo da D-41 é separado** do smoke test e roda em CPU também (o
+6. **O teste de determinismo da D-42 é separado** do smoke test e roda em CPU também (o
    determinismo em CPU é trivial, mas prova o contrato do *script*). O teste de determinismo
    **em CUDA** deve ser marcado `gpu` e pular quando `torch.cuda.is_available()` é falso — esse
    sim é legítimo pular.
@@ -680,7 +704,7 @@ smoke test que pula quando o cache falta não protegeria ninguém que acabou de 
 | Framework | pytest 9.2.0 (grupo `dev` do `pyproject.toml`) `[VERIFIED: pyproject.toml]` |
 | Arquivo de config | `pyproject.toml` → `[tool.pytest.ini_options]`, `pythonpath=["04-experimentos"]`, `testpaths=["04-experimentos/testes"]`, `addopts="-q --strict-markers"` |
 | Marcadores existentes | `base` (testes que leem a base real; pulam quando ausente) |
-| Marcadores a declarar | `smoke` (D-45, CPU, auto-contido), `gpu` (pula sem CUDA), `cache` (exige o cache materializado) — **declarar em `markers` ou `--strict-markers` derruba a coleta inteira** |
+| Marcadores a declarar | `smoke` (D-46, CPU, auto-contido), `gpu` (pula sem CUDA), `cache` (exige o cache materializado) — **declarar em `markers` ou `--strict-markers` derruba a coleta inteira** |
 | Comando rápido | `uv run pytest -m "not gpu and not cache"` |
 | Suíte completa | `uv run pytest` |
 
@@ -692,32 +716,32 @@ smoke test que pula quando o cache falta não protegeria ninguém que acabou de 
 | 1b | *Proxy automatizado do critério 1* | smoke | `uv run pytest -m smoke -k treino_fim_a_fim` — mesma U-Net, 64×64, 8 imagens sintéticas, 2 épocas | **não** | **não** |
 | 2 | Curvas registradas e checkpoints fora do sync, com critério de parada aplicado | unit + smoke | `test_colunas_metricas_cobrem_fp_e_termos_separados` (afirma que `COLUNAS_METRICAS` contém `dice_validacao`, `taxa_fp_validacao`, `perda_ce_treino`, `perda_dice_treino`); `test_parada_antecipada_dispara_apos_paciencia` (laço com Dice sintético decrescente, sem rede); `test_smoke_grava_melhor_e_ultimo_pth`; `test_raiz_saida_fora_do_repositorio` (já existe o mecanismo em `configuracao.resolver_raiz_saida`) | **não** | **não** |
 | 3 | Inferência gera máscaras reprodutíveis (mesma entrada → mesma saída) | determinismo | `test_inferencia_identica_byte_a_byte_cpu` (duas execuções, `np.array_equal`) **e** `test_inferencia_identica_byte_a_byte_cuda` marcado `gpu`. Preferência: invocar o **script** por `subprocess` duas vezes, porque `CUBLAS_WORKSPACE_CONFIG` precisa anteceder o `import torch` (ver §3) | parcial (versão CPU não; versão CUDA sim, e pula) | **não** (usa o cache sintético) |
-| 4 | Smoke test em CPU (subset pequeno) passa | smoke | `uv run pytest -m smoke` — é literalmente o critério 4 (D-45) | **não** | **não** |
+| 4 | Smoke test em CPU (subset pequeno) passa | smoke | `uv run pytest -m smoke` — é literalmente o critério 4 (D-46) | **não** | **não** |
 
 ### Testes de contrato adicionais (não são critérios do ROADMAP, mas protegem números do artigo)
 
 | Teste | O que protege |
 |---|---|
 | `test_dice_amp_igual_a_fp32_para_lesao_minima` (marcado `gpu`) | A política fp32 do autocast medida na §2; quebra se uma versão futura do torch mudá-la |
-| `test_sampler_resorteia_entre_epocas_e_repete_a_mesma_epoca` | D-36 — pega o `definir_epoca` esquecido |
-| `test_sampler_usa_apenas_classe_bleeding_como_positiva` | D-34 — pega a confusão `alvo_trilha_b` vs. `classe == "Bleeding"`, que incluiria 791 `Ischemia` em silêncio |
-| `test_augmentacao_aplica_a_mesma_transformacao_ao_par` | D-38/D-27 — desalinhamento de 1 px não quebra shape e derruba o Dice invisivelmente |
+| `test_sampler_resorteia_entre_epocas_e_repete_a_mesma_epoca` | D-37 — pega o `definir_epoca` esquecido |
+| `test_sampler_usa_apenas_classe_bleeding_como_positiva` | D-35 — pega a confusão `alvo_trilha_b` vs. `classe == "Bleeding"`, que incluiria 791 `Ischemia` em silêncio |
+| `test_augmentacao_aplica_a_mesma_transformacao_ao_par` | D-39/D-27 — desalinhamento de 1 px não quebra shape e derruba o Dice invisivelmente |
 | `test_augmentacao_preenche_com_hu_minimo` | §5 — pad com 0 HU ensina líquor na borda |
 | `test_metricas_dice_por_imagem_valores_conhecidos` | §7 — contrato com a Phase 5 |
 | `test_checkpoint_carrega_com_weights_only_true` | §9 — pega a dataclass serializada |
 | `test_modelo_reconstruido_so_do_checkpoint` | §9 — a Phase 5 não deve adivinhar a arquitetura |
-| `test_config_modelo_canais_entrada_igual_2` | D-31 — a correção do YAML |
+| `test_config_modelo_canais_entrada_igual_2` | D-32 — a correção do YAML |
 
 ### Lacunas (Wave 0)
 
 - [ ] `04-experimentos/testes/test_modelo.py` — shapes, contagem de parâmetros, `bias=False`, `affine=True`
 - [ ] `04-experimentos/testes/test_conjunto_dados.py` — `Dataset`, `Sampler`, augmentação
 - [ ] `04-experimentos/testes/test_metricas.py` — contrato com a Phase 5
-- [ ] `04-experimentos/testes/test_inferencia.py` — determinismo (D-41)
-- [ ] `04-experimentos/testes/test_smoke_cpu.py` — D-45
+- [ ] `04-experimentos/testes/test_inferencia.py` — determinismo (D-42)
+- [ ] `04-experimentos/testes/test_smoke_cpu.py` — D-46
 - [ ] Fixture `cache_sintetico` em `conftest.py` (8 pares 64×64 + CSV de split sintético)
 - [ ] Marcadores `smoke`, `gpu`, `cache` declarados em `pyproject.toml`
-- [ ] **Bloqueado:** `test_dados.py` e o teste AST nascem no plano 02-06, não aqui
+- [x] `test_dados.py` e o teste AST **já existem** (02-06); esta fase herda os dois, não os reescreve
 
 Nenhuma instalação de framework é necessária — pytest 9.2.0 já está no grupo `dev`.
 
@@ -726,7 +750,7 @@ Nenhuma instalação de framework é necessária — pytest 9.2.0 já está no g
 ## Pilha Padrão (Standard Stack)
 
 **Nenhuma dependência nova.** Esta é a conclusão mais importante desta seção, e ela decorre da
-D-30 (U-Net no repositório), da D-38 (augmentação hand-rolled) e do CLAIM 23.
+D-31 (U-Net no repositório), da D-39 (augmentação hand-rolled) e do CLAIM 23.
 
 | Biblioteca | Versão pinada | Papel nesta fase | Já é dependência? |
 |---|---|---|---|
@@ -743,7 +767,7 @@ D-30 (U-Net no repositório), da D-38 (augmentação hand-rolled) e do CLAIM 23.
 **Não aplicável:** esta fase **não instala nenhum pacote externo**. Todos os módulos usados já
 estão em `pyproject.toml` + `uv.lock` com hashes, instalados e verificados nas Phases 1 e 2.
 Não houve, portanto, superfície para `slopcheck`. Se o planner introduzir qualquer dependência
-nova, isso reabre a D-30/D-38 e exige checkpoint humano (o padrão do 02-01).
+nova, isso reabre a D-31/D-39 e exige checkpoint humano (o padrão do 02-01).
 
 ---
 
@@ -756,7 +780,7 @@ nova, isso reabre a D-30/D-38 e exige checkpoint humano (o padrão do 02-01).
 | Reamostragem afim com preenchimento | matriz + `map_coordinates` à mão | `scipy.ndimage.affine_transform` | `order`, `mode`, `cval` e o offset de centro corretos; é a mesma família que `geometria.py` já usa |
 | Semeadura de worker no Windows | `np.random.seed(id_worker)` | `sementes.semear_worker` (já existe) | Deriva de `torch.initial_seed()`, que já traz a cadeia correta do `generator` do DataLoader |
 | Registro de execução, proveniência, CSV/JSONL de métricas | qualquer logger novo | `registro.criar_execucao` / `registrar_metricas_da_epoca` | Já implementa os 4 artefatos da D-13; a D-14 **proíbe** TensorBoard/W&B |
-| Carregamento de split com guarda do teste | ler o CSV no `Dataset` | `dados.carregar_split` (nasce no 02-06) | A guarda da D-22 é por construção; um `pd.read_csv` no `Dataset` a contorna |
+| Carregamento de split com guarda do teste | ler o CSV no `Dataset` | `dados.carregar_split` (já existe, 02-06) | A guarda da D-22 é por construção; um `pd.read_csv` no `Dataset` a contorna |
 | Contagem de componentes conexos | flood fill próprio | `scipy.ndimage.label` | Já importado em `imagem.py` |
 
 **Chave:** quase tudo que esta fase precisa de infraestrutura **já existe** nas Phases 1 e 2.
@@ -774,7 +798,7 @@ acontece:** o nome da coluna sugere exatamente isso, e o 03-CONTEXT.md alerta em
 positivas no log da época 1 não bate com o nº de `Bleeding` do CSV.
 
 ### 2. Esquecer `amostrador.definir_epoca(epoca)`
-**O que dá errado:** as mesmas 750 negativas em todas as épocas — a D-36 vira a D-35 fixa, sem
+**O que dá errado:** as mesmas 750 negativas em todas as épocas — a D-37 vira a D-36 fixa, sem
 erro algum. **Como evitar:** chamá-la logo no topo do laço de época e testar que duas épocas
 consecutivas diferem.
 
@@ -810,7 +834,7 @@ contrato (§7).
 vendo bordas corrompidas).
 
 ### 10. Assumir os números 750/162/664 como constantes
-**O que dá errado:** o split não existe ainda; se as contagens reais diferirem, o código falha
+**O que dá errado:** se o código embutir as contagens em vez de lê-las do CSV, ele falha
 ou — pior — silenciosamente treina com menos dados. **Como evitar:** contar do CSV, sempre.
 
 ---
@@ -821,8 +845,8 @@ ou — pior — silenciosamente treina com menos dados. **Como evitar:** contar 
 |---|---|---|---|
 | `torch.cuda.amp.autocast()` / `GradScaler()` | `torch.amp.autocast("cuda")` / `GradScaler("cuda")` | torch 2.4 | Usar a API nova; a antiga emite `FutureWarning` |
 | `torch.load(..., weights_only=False)` implícito | `weights_only=True` por padrão | torch 2.6 | Determina o que pode ir no checkpoint (§9) |
-| `ConvTranspose2d` backward não-determinístico | determinístico sob `cudnn.deterministic=True` | medido em 2.14.1 | Libera a arquitetura da restrição que a D-41 poderia impor |
-| `Dataset` com `__len__` fixo + oversampling por repetição de índices | `Sampler` customizado com `set_epoch` | padrão desde o `DistributedSampler` | Resolve D-35/D-36 limpo |
+| `ConvTranspose2d` backward não-determinístico | determinístico sob `cudnn.deterministic=True` | medido em 2.14.1 | Libera a arquitetura da restrição que a D-42 poderia impor |
+| `Dataset` com `__len__` fixo + oversampling por repetição de índices | `Sampler` customizado com `set_epoch` | padrão desde o `DistributedSampler` | Resolve D-36/D-37 limpo |
 
 **Depreciado / não usar:** `torch.cuda.amp.*`; `torch.set_deterministic` (renomeado para
 `use_deterministic_algorithms` no 1.8); `nn.Upsample(mode='bilinear')` sem `align_corners`
@@ -854,11 +878,11 @@ explícito (emite aviso).
 Não se aplica — esta é uma fase de construção (greenfield dentro do projeto), sem rename,
 refactor ou migração. Nenhum estado de runtime externo é renomeado ou invalidado.
 
-**Exceção parcial, digna de nota:** a D-31 altera `modelo.canais_entrada` de 1 para 2 no YAML
+**Exceção parcial, digna de nota:** a D-32 altera `modelo.canais_entrada` de 1 para 2 no YAML
 versionado. Verificado: **nenhum código lê esse campo hoje** `[VERIFIED: grep de
 `canais_entrada` — aparece só em `configuracao.py` (schema) e no YAML]`, e nenhum artefato
 `configuracao_efetiva.yaml` já gravado produziu número citado a partir dele. A correção não
-invalida nada, como a D-31 já afirmou.
+invalida nada, como a D-32 já afirmou.
 
 ---
 
@@ -872,8 +896,8 @@ invalida nada, como a D-31 já afirmou.
 | scipy | augmentação | ✓ | 1.18.1 pinada | — |
 | pytest | suíte | ✓ | 9.2.0 | — |
 | Cache materializado | treino real | ✓ | `tcc-runs/preproc/v1`, 6.830 imagens, 5,01 GiB (02-05) | cache sintético nos testes |
-| **Splits congelados** (`treino.csv`/`validacao.csv`) | **tudo** | **✗** | — | **nenhum — bloqueia a fase; vem do 02-06** |
-| **`treinamento/dados.py`** | `Dataset` | **✗** | — | **nenhum — bloqueia; vem do 02-06** |
+| **Splits congelados** (`split_interno.csv`) | **tudo** | **✓** | congelado em `6c8aa4b` | nenhum — artefato pronto, somente leitura |
+| **`treinamento/dados.py`** | `Dataset` | **✓** | `carregar_split` + `RegistroSplit` (02-06) | nenhum — consumir como está, não reescrever |
 
 **Dependências faltantes sem fallback:** splits congelados e `dados.py` (plano 02-06, não
 executado). **Esta é a única coisa que impede a Phase 3 de começar.**
@@ -888,7 +912,7 @@ executado). **Esta é a única coisa que impede a Phase 3 de começar.**
 | A2 | `kaiming_normal_(a=0.01, nonlinearity="leaky_relu")` + bias zero é a init do nnU-Net | §8 | Muito baixo — com InstanceNorm a init importa pouco; precisa constar do YAML de qualquer forma |
 | A3 | Grade `arange(0.05, 0.96, 0.01)` e desempate pelo maior limiar | §6 | Baixo — é discrição explícita da usuária; só precisa estar documentada no artigo |
 | A4 | `batch_size: 8` caberia (~3,4 GiB) | §1 | Nenhum — recomendo **não** mudar |
-| A5 | Os números 750 / 162 / 664 (D-34, D-37) | vários | **Médio** — são projeções anteriores ao split real; nenhum deles pode virar constante de código |
+| A5 | Os números 750 / 162 / 664 (D-35, D-38) | vários | **Médio** — são projeções anteriores ao split real; nenhum deles pode virar constante de código |
 | A6 | `ReduceLROnPlateau(factor=0.5, patience=7)` | §8 | Baixo — discrição do Claude; qualquer agendador com paciência < 15 serve |
 | A7 | `persistent_workers=True` com `n_workers=4` é o melhor ponto no Windows | §4 | Baixo — vale medir o tempo por época com {0,2,4,8} e registrar |
 | A8 | Dice métrica com `|P|=|G|=0 → 1,0` | §7 | Baixo — não afeta a AVAL-01 (só positivas), mas precisa estar decidido antes da Phase 5 |
@@ -899,8 +923,8 @@ executado). **Esta é a única coisa que impede a Phase 3 de começar.**
 ## Questões em Aberto
 
 1. **Os nomes das novas chaves do YAML.**
-   - Sabemos: D-35 e D-38 exigem chaves novas (`proporcao_negativas`, bloco `augmentacao`), e a
-     D-31 corrige `canais_entrada`.
+   - Sabemos: D-36 e D-39 exigem chaves novas (`proporcao_negativas`, bloco `augmentacao`), e a
+     D-32 corrige `canais_entrada`.
    - Não sabemos: os nomes exatos que a usuária quer num arquivo que vai para o artigo.
    - Recomendação: o planner propõe o bloco completo numa tarefa com `checkpoint:human-verify`
      — é um artefato citável, não um detalhe de implementação.
@@ -916,7 +940,7 @@ executado). **Esta é a única coisa que impede a Phase 3 de começar.**
      e um limiar com muito mais variância — pior remédio que doença.
 
 4. **Nome do ponto de entrada da inferência.**
-   - A D-41 fala em "script de inferência"; `execucao.py` é o ponto de entrada do treino.
+   - A D-42 fala em "script de inferência"; `execucao.py` é o ponto de entrada do treino.
    - Recomendação: `04-experimentos/treinamento/inferencia.py` com CLI própria (`--checkpoint`,
      `--split validacao`, `--saida`), para que a Phase 5 a invoque com `dados_avaliacao`
      substituído — e **não** acoplar inferência ao `execucao.py`.
@@ -925,7 +949,7 @@ executado). **Esta é a única coisa que impede a Phase 3 de começar.**
    - Recomendação: `.npy` `uint8` 512×512 por imagem, em
      `<execucao>/predicoes/<split>/<grupo>/<id>.npy`, mais um `predicoes/<split>/indice.csv`
      com `id, grupo, caminho_predicao, area_predita_px, limiar`. Gravar **também** a
-     probabilidade (`float16`) é tentador para a Phase 5 reanalisar o limiar — mas a D-43 diz
+     probabilidade (`float16`) é tentador para a Phase 5 reanalisar o limiar — mas a D-44 diz
      que a Phase 5 **recebe o limiar pronto e não recalibra**, e 826 mapas float16 de 512×512
      são ~430 MiB. Recomendação: **só a máscara binária**, decisão a confirmar com a usuária.
 
@@ -973,4 +997,4 @@ executado). **Esta é a única coisa que impede a Phase 3 de começar.**
 
 **Data da pesquisa:** 2026-11-12
 **Válida até:** ~2026-12-12 (as medições só perdem valor se o torch ou a GPU mudarem; as
-contagens de imagens mudam quando o 02-06 rodar)
+contagens saem sempre do CSV congelado, nunca de constante no código)

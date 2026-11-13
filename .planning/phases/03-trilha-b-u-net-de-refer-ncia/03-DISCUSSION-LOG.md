@@ -16,7 +16,7 @@
 | `segmentation_models_pytorch` | Encoder ResNet pré-treinado em ImageNet; converge mais rápido; dependência nova e pesos externos a declarar no CLAIM | |
 | MONAI UNet | UNet paramétrica sem pré-treino; dependência grande para usar uma classe | |
 
-**Escolha:** Escrita no repositório → **D-30**
+**Escolha:** Escrita no repositório → **D-31**
 **Notas:** O argumento decisivo foi a comparação com a Phase 4 — duas arquiteturas, nenhuma com vantagem de transfer learning.
 
 ### `canais_entrada: 1` no YAML vs. as 2 janelas da D-28
@@ -27,7 +27,7 @@
 | Corrigir para 3 | Duas janelas + terceiro canal, alinhando com o ResNet-50 da Trilha A | |
 | Deixar 1 canal | Só a janela de parênquima; reverteria a D-28 | |
 
-**Escolha:** Corrigir para 2 → **D-31**
+**Escolha:** Corrigir para 2 → **D-32**
 **Notas:** O campo nunca foi lido por código algum — a Phase 3 é a primeira consumidora —, então a correção não invalida nenhum número existente.
 
 ### Normalização interna (com `batch_size: 4`)
@@ -38,7 +38,7 @@
 | BatchNorm | Padrão da U-Net original; degrada com lote 4 em imagem médica | |
 | GroupNorm | Também independente do lote, com um hiperparâmetro a mais | |
 
-**Escolha:** InstanceNorm → **D-32**
+**Escolha:** InstanceNorm → **D-33**
 
 ### Profundidade e largura (restrição: 6 GB de VRAM)
 
@@ -49,7 +49,7 @@
 | 4 níveis, base 32 | Mais leve, campo receptivo menor | |
 | Você decide | Deixar para a pesquisa técnica medir o consumo real de VRAM | |
 
-**Escolha:** 5 níveis, base 32 → **D-33**
+**Escolha:** 5 níveis, base 32 → **D-34**
 
 ---
 
@@ -63,7 +63,7 @@
 | Bleeding + Ischemia como "lesão" | 1.541 imagens; junta hipodenso e hiperdenso num rótulo só | |
 | Multiclasse (3 classes) | Usa as 1.541; mudaria a `PerdaCombinada` e expandiria o escopo | |
 
-**Escolha:** Só Bleeding → **D-34**
+**Escolha:** Só Bleeding → **D-35**
 **Notas:** Levantado na discussão que `alvo_trilha_b` marca `true` para Ischemia também — é "tem alvo de segmentação", não "é alvo desta fase". Contagem medida no split congelado durante a discussão: treino 750 Bleeding / 791 Ischemia / 3.098 Normal.
 
 ### E as imagens Normal (3.098 no treino)?
@@ -75,7 +75,7 @@
 | Nenhuma Normal | Treino rápido e focado; número de FP da AVAL-02 sairia ruim | |
 | Você decide | Deixar a proporção para a pesquisa técnica | |
 
-**Escolha:** Proporção fixa 1:1 → **D-35**
+**Escolha:** Proporção fixa 1:1 → **D-36**
 **Notas:** Decisão tomada com a AVAL-02 explicitamente em mente — treinar para o que vai ser medido.
 
 ### Composição da validação
@@ -86,7 +86,7 @@
 | Só Dice nas 162 positivas | Mais simples; problema de FP só apareceria na avaliação final | |
 | Mesma proporção do treino | Métrica de parada passaria a depender de sorteio | |
 
-**Escolha:** Dice nas positivas + FP nas negativas → **D-37**
+**Escolha:** Dice nas positivas + FP nas negativas → **D-38**
 
 ### Sorteio das Normais
 
@@ -95,7 +95,7 @@
 | Resorteio por época | Ao longo de ~100 épocas o modelo vê boa parte das 3.098; determinístico pela semente | ✓ |
 | Subconjunto fixo | Mais fácil de auditar; joga fora 2.348 negativas | |
 
-**Escolha:** Resorteio por época → **D-36**
+**Escolha:** Resorteio por época → **D-37**
 
 ---
 
@@ -110,7 +110,7 @@
 | Geométrica + intensidade | Acrescenta ruído e brilho/contraste; mexeria nos valores HU calibrados | |
 | Flip horizontal apenas | Única transformação incontroversa em TC de crânio; ganho menor | |
 
-**Escolha:** Geométrica conservadora → **D-38**
+**Escolha:** Geométrica conservadora → **D-39**
 **Notas:** Nenhuma decisão sobre augmentação existia no protocolo, no YAML ou nas fases 1–2. Esta é a primeira e precisa constar do artigo (CLAIM 25).
 
 ### Qual checkpoint é "o modelo"?
@@ -121,7 +121,7 @@
 | Última época | Sem seleção; desperdiça a validação | |
 | Média dos N melhores | Ganho pequeno; mais um procedimento a defender | |
 
-**Escolha:** Melhor Dice de validação → **D-39**
+**Escolha:** Melhor Dice de validação → **D-40**
 
 ### O que fica salvo em disco
 
@@ -131,7 +131,7 @@
 | Só o melhor | Um arquivo; treino interrompido recomeça do zero | |
 | Todos os checkpoints | Qualquer análise retrospectiva; vários GB por execução | |
 
-**Escolha:** Melhor + último → **D-40**
+**Escolha:** Melhor + último → **D-41**
 
 ---
 
@@ -145,7 +145,7 @@
 | Bit-a-bit no treino também | Garantia máxima; kernels mais lentos e operações sem versão determinística | |
 | Semente + eval, sem flags | Reprodutível "na prática"; critério 3 ficaria indemonstrável | |
 
-**Escolha:** Bit-a-bit na inferência → **D-41**
+**Escolha:** Bit-a-bit na inferência → **D-42**
 
 ### Binarização
 
@@ -155,8 +155,8 @@
 | Limiar calibrado na validação | Maximiza Dice na validação; mais um hiperparâmetro a declarar | ✓ |
 | Argmax + remoção de componentes pequenos | Ajudaria a AVAL-02; limiar de tamanho arbitrário | |
 
-**Escolha:** Limiar calibrado na validação → **D-42**, **D-44**
-**Notas:** Escolha fora da recomendação, com a contrapartida aceita. Gerou a pergunta de acompanhamento sobre como o limiar é fixado e transportado (D-43), e a D-44 registra que pós-processamento morfológico segue recusado.
+**Escolha:** Limiar calibrado na validação → **D-43**, **D-45**
+**Notas:** Escolha fora da recomendação, com a contrapartida aceita. Gerou a pergunta de acompanhamento sobre como o limiar é fixado e transportado (D-44), e a D-45 registra que pós-processamento morfológico segue recusado.
 
 ### Onde vive o limiar
 
@@ -165,7 +165,7 @@
 | Gravado no artefato da execução | Limiar escolhido + curva inteira junto do checkpoint; teste nunca participa | ✓ |
 | Fixado no YAML versionado | Mais simples de citar; deixaria de ser calibrado | |
 
-**Escolha:** Gravado no artefato da execução → **D-43**
+**Escolha:** Gravado no artefato da execução → **D-44**
 
 ### Escopo do smoke test de CPU
 
@@ -175,7 +175,7 @@
 | Script à parte | Não polui a suíte; só prova algo quando alguém lembra de rodar | |
 | Ambos | Teste rápido na suíte + script completo para máquina nova | |
 
-**Escolha:** pytest marcado → **D-45**
+**Escolha:** pytest marcado → **D-46**
 
 ---
 
@@ -188,7 +188,7 @@ recusada nas duas.
 Seguem a critério do planner/researcher, por serem implementação e não escolha de
 protocolo: agendamento da taxa de aprendizado, inicialização de pesos, upsampling por
 transposed conv vs. interpolação+conv, `n_workers` no Windows, e a grade exata de limiares
-varrida na calibração da D-43.
+varrida na calibração da D-44.
 
 ## Deferred Ideas
 

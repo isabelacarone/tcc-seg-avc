@@ -27,7 +27,7 @@ código novo desta fase pode importar `avaliacao`.
 
 ### Arquitetura da U-Net
 
-- **D-30:** **U-Net escrita no repositório**, encoder/decoder clássico (Ronneberger), sem
+- **D-31:** **U-Net escrita no repositório**, encoder/decoder clássico (Ronneberger), sem
   pesos pré-treinados. Razão decisiva: é literalmente "a U-Net de referência" que o artigo
   descreve, citável linha a linha, e mantém limpa a comparação com o nnU-Net da Phase 4 —
   duas arquiteturas, nenhuma com vantagem de transfer learning. Alternativas recusadas:
@@ -35,20 +35,20 @@ código novo desta fase pode importar `avaliacao`.
   nova, pesos externos a declarar no CLAIM, e a "referência" passaria a carregar transfer
   learning que o protocolo não previu) e `MONAI UNet` (dependência grande para usar uma
   classe).
-- **D-31:** **`modelo.canais_entrada` corrigido de 1 para 2**, um canal por janela do
+- **D-32:** **`modelo.canais_entrada` corrigido de 1 para 2**, um canal por janela do
   protocolo (parênquima WL 40/WW 80 e ampla WL 80/WW 200), como a D-28 decidiu e como
   `imagem.montar_canais` já produz. O `1` no YAML é anterior à D-28 e **nunca foi lido por
   nenhum código** — a Phase 3 é a primeira consumidora do campo —, então corrigi-lo agora
   não invalida nenhum número já produzido. Recusado um terceiro canal para espelhar o
   ResNet-50 de 3 canais da Trilha A: seria inventado agora, sem respaldo no protocolo (a
   lacuna 2 vs. 3 canais entre trilhas segue deliberadamente deferida para a Phase 6).
-- **D-32:** **InstanceNorm**, não BatchNorm. Com `batch_size: 4` — teto da RTX 2060 em
+- **D-33:** **InstanceNorm**, não BatchNorm. Com `batch_size: 4` — teto da RTX 2060 em
   512×512 — a estatística de lote do BatchNorm é ruidosa e desestabiliza o treino entre
   épocas; a InstanceNorm normaliza por imagem e independe do tamanho do lote. Ganho
   secundário: é o padrão do nnU-Net, o que torna a comparação da Phase 4 mais justa.
   Recusada a GroupNorm por acrescentar um hiperparâmetro (número de grupos) a justificar
   no CLAIM 25 sem ganho correspondente.
-- **D-33:** **5 níveis de downsampling, base 32 canais** (32→64→128→256→512). Os 5 níveis
+- **D-34:** **5 níveis de downsampling, base 32 canais** (32→64→128→256→512). Os 5 níveis
   dão campo receptivo cobrindo os 512×512; a base 32, em vez dos 64 clássicos, é o que cabe
   em 6 GB de VRAM com `batch_size: 4` e AMP. Os 5 níveis importam mais que a largura aqui:
   a área mediana de lesão em Bleeding é 0,7% da imagem, e são os skip connections que
@@ -56,7 +56,7 @@ código novo desta fase pode importar `avaliacao`.
 
 ### Composição dos lotes
 
-- **D-34:** **A U-Net treina apenas em `Bleeding`** — 750 imagens no split de treino. É o
+- **D-35:** **A U-Net treina apenas em `Bleeding`** — 750 imagens no split de treino. É o
   que a SEG-01 pede ("segmentação de hemorragia") e o que a `PerdaCombinada` já modela
   (binária, fundo vs. hemorragia). **Atenção ao planejar:** a coluna `alvo_trilha_b` do CSV
   marca `true` também para `Ischemia` (791 no treino) — ela identifica "tem alvo de
@@ -65,18 +65,18 @@ código novo desta fase pode importar `avaliacao`.
   (isquemia é hipodensa e hemorragia hiperdensa — unir as duas ensina uma fronteira que
   nenhum radiologista reconhece) e saída multiclasse (defensável, mas mudaria a
   `PerdaCombinada` e expandiria o escopo para além da SEG-01).
-- **D-35:** **As imagens `Normal` entram no treino numa proporção fixa de 1:1 com as
+- **D-36:** **As imagens `Normal` entram no treino numa proporção fixa de 1:1 com as
   positivas** — 750 negativas por época, sorteadas pelo gerador semeado com 42. Razão: a
   AVAL-02 vai medir falso positivo em imagem negativa, e um modelo que nunca viu uma Normal
   tende a ir mal exatamente nisso. A proporção 1:1 evita afogar 750 positivas nas 3.098
   negativas disponíveis. **A proporção é hiperparâmetro do YAML versionado** (CLAIM 25),
   não constante escondida no código.
-- **D-36:** **As Normais são resorteadas a cada época**, não um subconjunto fixo. Ao longo
+- **D-37:** **As Normais são resorteadas a cada época**, não um subconjunto fixo. Ao longo
   de ~100 épocas o modelo acaba vendo boa parte das 3.098 sem nunca ter uma época
   desbalanceada. Determinismo preservado desde que o gerador do sampler seja derivado da
   semente do protocolo — o mesmo treino reproduz a mesma sequência de épocas. Recusado o
   subconjunto fixo porque jogaria fora 2.348 negativas que nunca seriam vistas.
-- **D-37:** **Validação com papel duplo, espelhando o que a Phase 5 vai reportar.** O
+- **D-38:** **Validação com papel duplo, espelhando o que a Phase 5 vai reportar.** O
   **Dice médio nas 162 `Bleeding` da validação** é a métrica de parada e de seleção de
   checkpoint; a **taxa de falso positivo nas 664 `Normal` da validação** é registrada na
   curva ao lado, sem entrar no critério de parada. Assim o que se otimiza é o que se mede
@@ -86,7 +86,7 @@ código novo desta fase pode importar `avaliacao`.
 
 ### Augmentação e seleção do modelo
 
-- **D-38:** **Augmentação geométrica conservadora**: flip horizontal, rotação de ±10° e
+- **D-39:** **Augmentação geométrica conservadora**: flip horizontal, rotação de ±10° e
   escala de ±10%, aplicados **ao par imagem+máscara pela mesma transformação**, com a
   máscara por vizinho mais próximo (mesma regra da D-27 — não inventar rótulo). Com apenas
   750 imagens positivas, treinar sem augmentação quase garante overfitting. Cada
@@ -95,19 +95,19 @@ código novo desta fase pode importar `avaliacao`.
   fisicamente calibrados, e é exatamente o tipo de augmentação que um revisor de imagem
   médica questiona. Nenhuma decisão do protocolo existia sobre augmentação — esta é a
   primeira, e precisa constar do artigo.
-- **D-39:** **O modelo final é o checkpoint de melhor Dice de validação.** Coerente com
+- **D-40:** **O modelo final é o checkpoint de melhor Dice de validação.** Coerente com
   `paciencia_parada: 15` já versionada no YAML (15 épocas sem ganho de Dice na validação).
   A seleção usa validação e **nunca** o teste — é o ponto inteiro do congelamento.
   Recusadas a última época (desperdiça a validação, que existe para isso) e a média dos N
   melhores (ganho pequeno, mais um procedimento a defender no artigo).
-- **D-40:** **Dois checkpoints por execução: `melhor.pth` e `ultimo.pth`.** O primeiro é o
+- **D-41:** **Dois checkpoints por execução: `melhor.pth` e `ultimo.pth`.** O primeiro é o
   modelo; o segundo existe só para retomar um treino interrompido na época 80 sem começar
   do zero. Gravados em `<raiz_saida>/<execucao>/`, fora do repositório, já cobertos pelo
   `.gitignore` (`*.pth`). Recusado guardar todos os checkpoints (vários GB por execução).
 
 ### Determinismo da inferência
 
-- **D-41:** **Determinismo bit-a-bit na inferência**, via `torch.use_deterministic_algorithms(True)`
+- **D-42:** **Determinismo bit-a-bit na inferência**, via `torch.use_deterministic_algorithms(True)`
   e cuDNN determinístico no script de inferência, **provado por um teste que roda a
   inferência duas vezes e compara os arrays byte a byte**. Na inferência o custo de
   desempenho é irrelevante (uma passada), e é a única forma de o critério 3 do ROADMAP ser
@@ -115,23 +115,38 @@ código novo desta fase pode importar `avaliacao`.
   kernels determinísticos são mais lentos, algumas operações não têm versão determinística e
   levantam erro, e num treino de 100 épocas isso pesa — o treino fica com semente fixa e
   `fixar_sementes`, como já estabelecido na Phase 1.
-- **D-42:** **Binarização por limiar de probabilidade calibrado na validação**, não por
+- **D-43:** **Binarização por limiar de probabilidade calibrado na validação**, não por
   `argmax` puro. **A calibração vê exclusivamente as 162 `Bleeding` da validação** — o teste
   congelado jamais participa da escolha do limiar.
-- **D-43:** **O limiar é artefato da execução, não do YAML.** Ao fim do treino, varre-se a
+- **D-44:** **O limiar é artefato da execução, não do YAML.** Ao fim do treino, varre-se a
   grade de limiares na validação, e grava-se junto do checkpoint **o limiar escolhido e a
   curva inteira** que o produziu; a inferência apenas lê esse valor. Duas consequências
   pretendidas: a Phase 5 recebe o limiar junto do modelo, sem recalibrar nada, e um revisor
   consegue ver a curva e conferir que não houve garimpo. Recusado fixar o limiar no YAML:
   deixaria de ser calibrado e viraria um valor escolhido à mão.
-- **D-44:** **Nenhum pós-processamento morfológico** nas máscaras preditas — nada de remover
+- **D-45:** **Nenhum pós-processamento morfológico** nas máscaras preditas — nada de remover
   componentes conexos pequenos. Removê-los ajudaria o número de falso positivo da AVAL-02,
   mas o limiar de tamanho seria arbitrário e apagaria justamente as lesões minúsculas que
   são o caso difícil (a menor anotada da base, `Bleeding/12817`, tem 56 px).
-- **D-45:** **Smoke test de CPU como teste de pytest com marcador próprio**, nos moldes do
+- **D-46:** **Smoke test de CPU como teste de pytest com marcador próprio**, nos moldes do
   marcador `base` já existente: ~8 imagens, 2 épocas, `device="cpu"`, percorrendo treino →
   checkpoint → inferência → máscara. Entra na suíte e roda em segundos, então pega regressão
   de verdade; um `smoke.py` avulso só prova algo quando alguém lembra de rodá-lo.
+
+### Correções de artefato descobertas na pesquisa (2026-11-13)
+
+- **D-47:** **`dados.split_treino` e `dados.split_validacao` do YAML apontam para arquivos
+  inexistentes** (`02-dados/splits/treino.csv` e `validacao.csv`). A partição congelada é **um
+  arquivo com coluna `split`** (`split_interno.csv`), que e como `carregar_split(caminho_csv,
+  split)` foi escrita. Mesmo defeito da D-32 e pela mesma causa: campo escrito antes da decisao
+  correspondente e nunca lido, porque a Phase 3 e a primeira consumidora da secao `dados:`.
+  **Correcao:** as duas chaves viram uma so, apontando para `split_interno.csv`, com o rotulo do
+  split passado como argumento. E tarefa explicita do plano, nao ajuste incidental — o YAML e
+  artefato citavel do artigo (CLAIM 2024, item 25).
+- **D-48:** **Nenhuma contagem de imagens vira constante de codigo.** Os numeros das D-35/D-36/
+  D-38 (750 positivas de treino, 162 `Bleeding` e 664 `Normal` na validacao) estao agora
+  **medidos** no CSV congelado, mas devem ser sempre lidos dele. Um numero embutido vira mentira
+  silenciosa se o CSV mudar, e o CSV e o artefato que o artigo cita.
 
 ### Claude's Discretion
 
@@ -139,7 +154,7 @@ Nenhuma decisão foi delegada — a usuária escolheu explicitamente em todas as
 Ficam a critério do planner/researcher, por serem implementação e não escolha de protocolo:
 agendamento da taxa de aprendizado, inicialização de pesos, upsampling por transposed conv
 vs. interpolação+conv, granularidade do `n_workers` no Windows, e a grade exata de limiares
-varrida na calibração da D-43.
+varrida na calibração da D-44.
 
 </decisions>
 
@@ -152,7 +167,7 @@ varrida na calibração da D-43.
 - `.planning/phases/02-pr-processamento-e-splits-congelados/02-CONTEXT.md` — D-19 a D-29.
   Críticas para esta fase: **D-22** (o carregador de treino recusa o teste por construção),
   **D-27** (geometria: escala isotrópica + pad, máscara por vizinho mais próximo),
-  **D-28** (as duas janelas como canais — origem da D-31).
+  **D-28** (as duas janelas como canais — origem da D-32).
 - `.planning/phases/01-funda-o-e-reprodutibilidade/01-CONTEXT.md` — D-11 a D-18. Críticas:
   **D-12** (raiz de saída fora de pasta sincronizada), **D-13** (os quatro artefatos de
   proveniência por execução), **D-15** (semente do protocolo), **D-18** (falha fechada).
@@ -168,22 +183,22 @@ varrida na calibração da D-43.
   apenas `treino`/`validacao`; `RegistroSplit` traz `classe`, `caminho_hu`,
   `caminho_mascara`, `alvo_trilha_b`, `spacing_efetivo_*`.
 - `04-experimentos/treinamento/imagem.py` — `montar_canais(hu, janelas)` é o que produz os
-  2 canais da D-31. `HU_MINIMO`/`HU_MAXIMO` são o clamp de 12 bits.
+  2 canais da D-32. `HU_MINIMO`/`HU_MAXIMO` são o clamp de 12 bits.
 - `04-experimentos/treinamento/geometria.py` — `redimensionar_par(...)` com `spacing_*`
-  obrigatórios por palavra-chave. O cache já está em 512×512; a augmentação da D-38 opera
+  obrigatórios por palavra-chave. O cache já está em 512×512; a augmentação da D-39 opera
   depois disso.
 - `04-experimentos/treinamento/registro.py` — `criar_execucao(config, ...)` e
   `registrar_metricas_da_epoca(...)`. `COLUNAS_METRICAS` é hoje
   `("epoca", "perda_treino", "perda_validacao", "dice_validacao")` e **precisa crescer**
-  para acomodar a taxa de falso positivo da D-37 e os termos separados de CE/Dice.
+  para acomodar a taxa de falso positivo da D-38 e os termos separados de CE/Dice.
 - `04-experimentos/treinamento/sementes.py` — `fixar_sementes(semente)`, `SEMENTE_PROTOCOLO`.
   **Pré-condição dura:** `criar_execucao` levanta `RuntimeError` se `fixar_sementes` não
   tiver sido chamada antes; o laço de treino tem de respeitar essa ordem.
 - `04-experimentos/treinamento/execucao.py` — CLI existente com `--set` tipado (D-11); é
   onde o ponto de entrada de treino se encaixa.
 - `04-experimentos/configuracoes/unet-base.yaml` — hiperparâmetros citáveis. `modelo`,
-  `treino` e `saida` são lidos pela primeira vez nesta fase. **A D-31 altera
-  `canais_entrada`; as D-35 e D-38 acrescentam chaves novas.**
+  `treino` e `saida` são lidos pela primeira vez nesta fase. **A D-32 altera
+  `canais_entrada`; as D-36 e D-39 acrescentam chaves novas.**
 
 ### Dados congelados (somente leitura)
 - `02-dados/splits/split_interno.csv` e `02-dados/splits/split_externo.csv` — partição
@@ -212,7 +227,7 @@ varrida na calibração da D-43.
   existe. O laço de treino só precisa chamá-las na ordem certa.
 - Cache materializado (`hu/<grupo>/<id>.npy` + `mascara/<grupo>/<id>.npy`): `np.load` é ~95×
   mais rápido que decodificar JPEG 2000. O `Dataset` desta fase lê o cache, nunca o DICOM.
-- Marcador `base` do pytest: modelo pronto para o marcador do smoke test da D-45.
+- Marcador `base` do pytest: modelo pronto para o marcador do smoke test da D-46.
 
 ### Established Patterns
 - **Falha fechada (D-18)**: nenhum `try/except` largo no código de pipeline; pré-condição
@@ -230,17 +245,17 @@ varrida na calibração da D-43.
 - `COLUNAS_METRICAS` em `registro.py` precisa de colunas novas (FP de validação, termos de
   CE/Dice) — é a única alteração prevista em código já entregue, além do YAML.
 - As máscaras preditas da SEG-04 são o contrato de entrada da Phase 5. O formato escolhido
-  aqui (e o limiar da D-43 gravado junto) define o que a avaliação vai conseguir ler.
+  aqui (e o limiar da D-44 gravado junto) define o que a avaliação vai conseguir ler.
 
 </code_context>
 
 <specifics>
 ## Specific Ideas
 
-- A proporção 1:1 de negativas (D-35) foi escolhida com a AVAL-02 explicitamente em mente —
+- A proporção 1:1 de negativas (D-36) foi escolhida com a AVAL-02 explicitamente em mente —
   a decisão é "treinar para o que vai ser medido", não um ajuste genérico de balanceamento.
-- A escolha de limiar calibrado (D-42) sobre `argmax` veio com a contrapartida aceita de
-  haver um hiperparâmetro a mais a declarar; a D-43 existe para tornar essa declaração
+- A escolha de limiar calibrado (D-43) sobre `argmax` veio com a contrapartida aceita de
+  haver um hiperparâmetro a mais a declarar; a D-44 existe para tornar essa declaração
   auditável (a curva inteira fica gravada, não só o valor escolhido).
 - A preferência por InstanceNorm teve como argumento decisivo a comparabilidade com o
   nnU-Net da Phase 4, não só a estabilidade com lote pequeno.
@@ -251,18 +266,18 @@ varrida na calibração da D-43.
 ## Deferred Ideas
 
 - **Encoder pré-treinado (ImageNet) como variante da U-Net** — recusado para a referência
-  (D-30). Se fizer sentido como experimento adicional, é comparação de arquitetura e cabe
+  (D-31). Se fizer sentido como experimento adicional, é comparação de arquitetura e cabe
   junto da Phase 4, nunca substituindo a referência.
-- **Saída multiclasse (fundo/isquemia/hemorragia)** — fora da SEG-01 (D-34). Se o protocolo
+- **Saída multiclasse (fundo/isquemia/hemorragia)** — fora da SEG-01 (D-35). Se o protocolo
   for revisto para pedir segmentação de isquemia, vira fase própria.
 - **Um experimento por janela em vez de duas janelas como canais** — já deferido na D-28
   para a Phase 7.
 - **Lacuna de 2 canais (Trilha B) vs. 3 canais (ResNet-50 da Trilha A)** — deliberadamente
   deferida para a Phase 6, quando a Trilha A for implementada.
-- **Pós-processamento morfológico das máscaras** — recusado como padrão (D-44). Se a AVAL-02
+- **Pós-processamento morfológico das máscaras** — recusado como padrão (D-45). Se a AVAL-02
   revelar falso positivo disperso em excesso, pode virar análise de sensibilidade na Phase 5,
   reportada à parte e nunca como o número principal.
-- **Determinismo bit-a-bit no treino** — recusado pelo custo (D-41). Se um revisor exigir
+- **Determinismo bit-a-bit no treino** — recusado pelo custo (D-42). Se um revisor exigir
   reprodutibilidade exata dos pesos, é mudança de escopo com custo de tempo de treino.
 
 </deferred>
