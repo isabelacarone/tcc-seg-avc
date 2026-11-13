@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 03 — plano 03-01 completo (infraestrutura de teste da Wave 0)
-last_updated: "2026-11-13T12:51:35.849Z"
+stopped_at: Phase 3 planned (7 plans, verificados)
+last_updated: "2026-11-13T13:26:02.996Z"
 last_activity: 2026-11-13
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 15
-  completed_plans: 9
+  completed_plans: 10
   percent: 29
 ---
 
@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 03 (trilha-b-u-net-de-refer-ncia) — EXECUTING
-Plan: 2 of 7
-Status: 03-01 completo — Wave 0 entregue: marcadores `smoke`/`gpu`/`cache`
+Plan: 3 of 7
+Status: Ready to execute
         declarados sob `--strict-markers` e fixture `cache_sintetico` (8 pares
         64×64 no layout real `<raiz_saida>/preproc/<versao>`, composto pelo
         próprio `raiz_do_cache`), mais `flags_torch_restaurados`. Suíte em 189
@@ -68,7 +68,7 @@ conferência da partição antes do congelamento (02-06).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [██████░░░░] 60%
+Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
@@ -97,6 +97,7 @@ Progress: [██████░░░░] 60%
 | Phase 02 P05 | 75min | 2 tasks | 5 files |
 | Phase 02 P06 | ~70min | 4 tasks | 12 files |
 | Phase 03 P01 | ~25min | 3 tasks | 3 files |
+| Phase 03 P02 | 20min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -115,6 +116,9 @@ Recent decisions affecting current work:
 - [02-06] O tercil da External_Test e descritivo e sai das fronteiras das duas classes com lesao juntas: ela nao tem subtipo, e usar as fronteiras de uma classe especifica afirmaria o que o labels.csv nao diz
 - [03-01] A fixture cache_sintetico compoe o caminho do cache chamando materializar.raiz_do_cache, nunca montando preproc/<versao> a mao — se o layout mudar, a fixture muda junto em vez de divergir em silencio da CLI
 - [03-01] O cache sintetico tem 3 Bleeding + 1 Ischemia com lesao e 4 Normal (nao 4/4): a linha Ischemia com alvo_trilha_b=true e o dado sem o qual o teste da armadilha da D-35 no 03-03 passaria vazio
+- [Phase 3]: 03-02: limiar_parada renomeado para limiar_validacao — o nome antigo exigia aviso em caixa alta dizendo o que ele nao era
+- [Phase 3]: 03-02: D-39 com p_rotacao e p_escala separadas; composicao segue numa unica matriz afim e uma unica interpolacao (D-27)
+- [Phase 3]: 03-02 (D-47): caminho do split com fonte unica em preprocessamento.caminho_split_interno; garantia contra o teste passa a ser a guarda de carregar_split, verificada por teste
 
 ### Pending Todos
 
@@ -157,6 +161,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-13T12:51:05.018Z
+Last session: 2026-11-13T13:25:43.468Z
 Stopped at: Phase 3 planned (7 plans, verificados)
 Resume file: None
