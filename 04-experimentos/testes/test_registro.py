@@ -261,3 +261,41 @@ def test_proveniencia_registra_o_instante_da_execucao(config_em, repositorio_git
     )
     instante = datetime.fromisoformat(git["inicio_execucao"])
     assert instante.tzinfo is not None
+
+
+def test_colunas_metricas_cobrem_fp_e_termos_separados():
+    """O cabeçalho do CSV é a tabela de curvas do artigo (CLAIM 2024, item 25).
+
+    A taxa de FP e os dois termos separados da `PerdaCombinada` participam da
+    leitura do treino e por isso vivem no CSV, não só no JSONL: uma curva de
+    perda total que cai pode esconder o termo de Dice estagnado.
+    """
+    esperadas = {
+        "epoca",
+        "perda_treino",
+        "perda_validacao",
+        "dice_validacao",
+        "taxa_fp_validacao",
+        "perda_ce_treino",
+        "perda_dice_treino",
+    }
+    assert esperadas <= set(registro.COLUNAS_METRICAS)
+    assert registro.COLUNAS_METRICAS[0] == "epoca"
+    assert len(set(registro.COLUNAS_METRICAS)) == len(registro.COLUNAS_METRICAS)
+
+
+def test_metrica_fora_do_cabecalho_segue_so_no_jsonl(config_em, repositorio_git, capsys):
+    """Comportamento preservado: as diagnósticas da Phase 3 não renegociam o CSV."""
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    registrar_metricas_da_epoca(
+        execucao, {"epoca": 1, "dice_validacao": 0.5, "passos_pulados": 3}
+    )
+
+    linhas = ler_metricas(execucao)
+    assert "passos_pulados" not in linhas[0]
+    jsonl = [
+        json.loads(linha)
+        for linha in execucao.metricas_jsonl.read_text(encoding="utf-8").splitlines()
+    ]
+    assert jsonl[0]["passos_pulados"] == 3
+    assert "passos_pulados" in capsys.readouterr().out
