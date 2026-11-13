@@ -28,6 +28,8 @@ from treinamento.configuracao import (
 from treinamento.geometria import LADO_ALVO
 from treinamento.imagem import HU_MAXIMO, HU_MINIMO
 from treinamento.mascaras import LIMIAR_DIFERENCA
+from treinamento.metricas import GRADE_LIMIARES_PADRAO
+from treinamento.modelo import CANAIS_POR_NIVEL, N_NIVEIS
 
 YAML_REFERENCIA = (
     Path(__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
@@ -184,6 +186,35 @@ def test_config_espelha_as_constantes_do_modulo():
     assert prep.hu_minimo == HU_MINIMO
     assert prep.hu_maximo == HU_MAXIMO
     assert prep.lado_alvo == LADO_ALVO
+
+
+def test_config_espelha_os_canais_por_nivel_do_modelo():
+    """Espelho validado de `modelo.CANAIS_POR_NIVEL` (D-34).
+
+    Dívida deixada com prazo pelo plano 03-02: a chave nasceu declarativa sem
+    espelho porque `modelo.py` ainda não existia. Enquanto ela ficou sem este
+    teste, o YAML citável podia declarar uma arquitetura diferente da que roda.
+    """
+    modelo_cfg = carregar_configuracao(YAML_REFERENCIA).modelo
+    assert tuple(modelo_cfg.canais_por_nivel) == CANAIS_POR_NIVEL
+    assert len(modelo_cfg.canais_por_nivel) == N_NIVEIS
+
+
+def test_config_espelha_a_grade_de_limiares_das_metricas():
+    """Espelho validado de `metricas.GRADE_LIMIARES_PADRAO` (D-44).
+
+    A segunda metade da dívida do 03-02. O YAML declara inicio/fim/passo e a
+    constante é a grade materializada: comparar as pontas e o passo é o que
+    impede que o artigo cite uma grade e a calibração varra outra.
+    """
+    grade_cfg = carregar_configuracao(YAML_REFERENCIA).treino.grade_limiares
+    assert grade_cfg.inicio == pytest.approx(GRADE_LIMIARES_PADRAO[0])
+    assert grade_cfg.fim == pytest.approx(GRADE_LIMIARES_PADRAO[-1])
+    assert grade_cfg.passo == pytest.approx(
+        GRADE_LIMIARES_PADRAO[1] - GRADE_LIMIARES_PADRAO[0]
+    )
+    n_esperado = round((grade_cfg.fim - grade_cfg.inicio) / grade_cfg.passo) + 1
+    assert len(GRADE_LIMIARES_PADRAO) == n_esperado
 
 
 def test_override_de_preprocessamento_tipa_pelo_caminho_generico():
