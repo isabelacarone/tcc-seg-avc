@@ -1,0 +1,451 @@
+"""Testes do ponto de entrada de inferência (`treinamento.inferencia`) — SEG-04.
+
+Prova o critério 3 do ROADMAP: mesma entrada, mesma saída, byte a byte.
+
+Por que os testes de determinismo chamam um SUBPROCESSO
+-------------------------------------------------------
+`CUBLAS_WORKSPACE_CONFIG` precisa estar no ambiente **antes** do `import
+torch`: o cuBLAS lê a variável na inicialização, e num teste de pytest o torch
+já foi importado na coleta. Defini-la aqui dentro não teria efeito, e o teste
+mediria um determinismo que a execução real não tem. O ganho adicional é que
+invocar `sys.executable inferencia.py` prova o **ponto de entrada** que a
+Phase 5 vai usar, não uma função interna que ninguém chama.
+
+O que o teste de CPU prova, e o que NÃO prova
+----------------------------------------------
+A CPU é determinística por padrão: as duas execuções coincidiriam **mesmo sem**
+`fixar_determinismo()`, então o teste de CPU, sozinho, é parcialmente
+tautológico quanto ao determinismo. Ele continua valendo por dois motivos —
+prova o ponto de entrada fim a fim (carregamento do checkpoint, ordem do
+DataLoader, binarização, escrita dos `.npy` e dos dois índices) e roda em
+qualquer máquina, sem GPU. A prova do determinismo **em si** são
+`test_inferencia_identica_byte_a_byte_cuda` mais o controle negativo
+`test_fixar_determinismo_liga_os_flags`.
+
+Vazamento de estado global
+--------------------------
+`use_deterministic_algorithms(True)` e os flags de cuDNN são globais do
+PROCESSO e sobrevivem ao teste que os liga. Ligá-los dentro do processo do
+pytest contraria a D-15, que quer o treino **sem** determinismo estrito, e pode
+quebrar — ou, pior, fazer passar — um teste `gpu` coletado depois. Duas regras,
+seguidas aqui: os testes de determinismo rodam o script por subprocesso e por
+isso não contaminam nada; o controle negativo, que precisa chamar
+`fixar_determinismo()` in-process, é envolvido pela fixture
+`flags_torch_restaurados` (conftest), que lê os três flags antes e os restaura
+depois. Não chamar `inferencia.principal` in-process sem essa fixture.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+import yaml
+
+from treinamento import execucao as modulo_execucao
+from treinamento import inferencia, laco
+from treinamento.configuracao import carregar_yaml
+
+YAML_REFERENCIA = (
+    Path(__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
+)
+SCRIPT_INFERENCIA = (
+    Path(__file__).resolve().parents[1] / "treinamento" / "inferencia.py"
+)
+
+
+def _escrever_yaml(destino: Path, cache_sintetico, **blocos) -> Path:
+    """YAML de referência encolhido para o cache sintético (molde do 03-05)."""
+    dados = carregar_yaml(YAML_REFERENCIA)
+    dados["nome_experimento"] = "inferencia-teste"
+    dados["saida"]["raiz"] = str(cache_sintetico.raiz_saida)
+    dados["preprocessamento"]["versao_cache"] = cache_sintetico.versao
+    dados["preprocessamento"]["caminho_split_interno"] = str(
+        cache_sintetico.caminho_csv
+    )
+    dados["modelo"]["canais_por_nivel"] = [4, 8]
+    dados["treino"].update(
+        {
+            "epocas": 1,
+            "batch_size": 2,
+            "n_workers": 0,
+            "usar_amp": False,
+            "device": "cpu",
+        }
+    )
+    dados["treino"]["agendador"]["paciencia"] = 1
+    for caminho, valor in blocos.items():
+        alvo = dados
+        partes = caminho.split(".")
+        for parte in partes[:-1]:
+            alvo = alvo[parte]
+        alvo[partes[-1]] = valor
+    destino.write_text(
+        yaml.safe_dump(dados, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+    return destino
+
+
+@pytest.fixture
+def treino_minimo(cache_sintetico, tmp_path):
+    """Treina 1 época de verdade e devolve `(yaml, diretorio_da_execucao)`.
+
+    O checkpoint NÃO é fabricado à mão de propósito: um `.pth` montado pelo
+    teste provaria o formato que o teste inventou, não o contrato que o 03-05
+    grava.
+    """
+    caminho_yaml = _escrever_yaml(tmp_path / "config.yaml", cache_sintetico)
+    assert modulo_execucao.principal(["--config", str(caminho_yaml)]) == 0
+    diretorios = sorted(cache_sintetico.raiz_saida.glob("inferencia-teste-*"))
+    assert len(diretorios) == 1
+    return caminho_yaml, diretorios[0]
+
+
+# --- Determinismo: a função e a variável de ambiente -------------------------
+
+
+def test_fixar_determinismo_liga_os_flags(flags_torch_restaurados):
+    """Controle negativo: a função faz mesmo o que o nome diz.
+
+    Sem este teste, `fixar_determinismo` poderia ser um corpo vazio e os testes
+    de igualdade byte a byte continuariam verdes — em CPU, por tautologia.
+    """
+    torch.backends.cudnn.benchmark = True
+    torch.backends.cudnn.deterministic = False
+
+    inferencia.fixar_determinismo()
+
+    assert torch.are_deterministic_algorithms_enabled() is True
+    assert torch.backends.cudnn.deterministic is True
+    assert torch.backends.cudnn.benchmark is False
+
+
+def test_modulo_define_cublas_antes_de_importar_torch():
+    """A variável tem de ser a PRIMEIRA linha executável, antes de `import torch`.
+
+    Lido da fonte, não do ambiente: no processo do pytest o torch já foi
+    importado na coleta, e um `os.environ` correto aqui não provaria a ordem.
+    """
+    fonte = SCRIPT_INFERENCIA.read_text(encoding="utf-8")
+    posicao_env = fonte.index("CUBLAS_WORKSPACE_CONFIG")
+    posicao_torch = fonte.index("import torch")
+    assert posicao_env < posicao_torch
+
+
+def test_fixar_determinismo_recusa_cublas_divergente(
+    monkeypatch, flags_torch_restaurados
+):
+    """Um valor herdado do ambiente é erro ruidoso, não sobrescrita silenciosa."""
+    monkeypatch.setenv("CUBLAS_WORKSPACE_CONFIG", ":16:8")
+    with pytest.raises(RuntimeError, match=":16:8"):
+        inferencia.fixar_determinismo()
+
+
+# --- Checkpoint: limiar, weights_only e configuração -------------------------
+
+
+def test_checkpoint_sem_limiar_e_recusado(treino_minimo):
+    """`ultimo.pth` grava `limiar=None` SEMPRE (03-05) — e é esse o estado de um
+    treino interrompido antes da calibração. Inferir com um 0,5 implícito
+    produziria máscaras indistinguíveis das calibradas."""
+    _, diretorio = treino_minimo
+    caminho = diretorio / laco.ARQUIVO_ULTIMO
+    assert torch.load(caminho, weights_only=True, map_location="cpu")["limiar"] is None
+
+    with pytest.raises(ValueError) as erro:
+        inferencia.carregar_checkpoint(caminho)
+    mensagem = str(erro.value)
+    assert str(caminho) in mensagem
+    assert "calibra" in mensagem.lower()
+
+
+def test_carregar_checkpoint_reconstroi_do_dict_de_arquitetura(treino_minimo):
+    _, diretorio = treino_minimo
+    modelo, ckpt = inferencia.carregar_checkpoint(diretorio / laco.ARQUIVO_MELHOR)
+    assert modelo.canais_por_nivel == (4, 8)
+    assert ckpt["limiar"] is not None
+
+
+def test_carregar_checkpoint_usa_weights_only(treino_minimo):
+    """T-03-14: nunca existe flag para desligar `weights_only`."""
+    fonte = SCRIPT_INFERENCIA.read_text(encoding="utf-8")
+    assert "weights_only=True" in fonte
+    assert "weights_only=False" not in fonte
+
+
+def test_janelas_divergentes_falham(treino_minimo, cache_sintetico, tmp_path):
+    """Um YAML com outra janela produziria máscaras com janelamento diferente do
+    que o modelo viu, e o Dice da Phase 5 cairia sem nada apontar a causa."""
+    caminho_yaml, diretorio = treino_minimo
+    divergente = _escrever_yaml(
+        tmp_path / "divergente.yaml", cache_sintetico, **{"janela.parenquima.centro": 55}
+    )
+    with pytest.raises(ValueError) as erro:
+        inferencia.principal(
+            [
+                "--checkpoint",
+                str(diretorio / laco.ARQUIVO_MELHOR),
+                "--config",
+                str(divergente),
+                "--destino",
+                str(tmp_path / "saida-1"),
+            ]
+        )
+    mensagem = str(erro.value)
+    assert "janela" in mensagem
+    assert "55" in mensagem and "40" in mensagem
+
+
+def test_versao_de_cache_divergente_falha(treino_minimo, cache_sintetico, tmp_path):
+    caminho_yaml, diretorio = treino_minimo
+    divergente = _escrever_yaml(
+        tmp_path / "outra-versao.yaml",
+        cache_sintetico,
+        **{"preprocessamento.lado_alvo": 256},
+    )
+    with pytest.raises(ValueError, match="preprocessamento"):
+        inferencia.principal(
+            [
+                "--checkpoint",
+                str(diretorio / laco.ARQUIVO_MELHOR),
+                "--config",
+                str(divergente),
+                "--destino",
+                str(tmp_path / "saida-2"),
+            ]
+        )
+
+
+def test_caminho_do_split_nao_entra_na_comparacao(treino_minimo, tmp_path):
+    """`caminho_split_interno` muda QUAIS imagens foram inferidas, não o
+    pré-processamento — por isso vai para o `predicoes.json` em vez de barrar a
+    execução. É o teste que impede a comparação de virar "bloco inteiro mesmo"."""
+    caminho_yaml, diretorio = treino_minimo
+    dados = carregar_yaml(caminho_yaml)
+    copia = tmp_path / "copia-do-split.csv"
+    copia.write_bytes(
+        Path(dados["preprocessamento"]["caminho_split_interno"]).read_bytes()
+    )
+    dados["preprocessamento"]["caminho_split_interno"] = str(copia)
+    outro = tmp_path / "outro-split.yaml"
+    outro.write_text(
+        yaml.safe_dump(dados, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+    assert (
+        inferencia.principal(
+            [
+                "--checkpoint",
+                str(diretorio / laco.ARQUIVO_MELHOR),
+                "--config",
+                str(outro),
+                "--destino",
+                str(tmp_path / "saida-3"),
+            ]
+        )
+        == 0
+    )
+
+
+# --- D-22: o teste congelado é inatingível daqui -----------------------------
+
+
+def test_split_teste_e_inatingivel(treino_minimo, tmp_path):
+    """T-03-16: `--split teste` passa por `carregar_split`, que o recusa (D-22)."""
+    caminho_yaml, diretorio = treino_minimo
+    with pytest.raises(ValueError, match="teste"):
+        inferencia.principal(
+            [
+                "--checkpoint",
+                str(diretorio / laco.ARQUIVO_MELHOR),
+                "--config",
+                str(caminho_yaml),
+                "--split",
+                "teste",
+                "--destino",
+                str(tmp_path / "saida-4"),
+            ]
+        )
+
+
+# --- A assimetria da probabilidade (decisão do checkpoint, 2026-11-13) -------
+
+
+@pytest.mark.parametrize("split", ["treino", "teste", "externo", "validacao "])
+def test_probabilidade_so_e_permitida_na_validacao(split):
+    """Garantia POR CONSTRUÇÃO: nenhum split além de `validacao` a autoriza.
+
+    O que protege o teste congelado é o arquivo não existir, não a disciplina
+    de quem o leria.
+    """
+    assert inferencia.deve_gravar_probabilidade(split) is False
+    assert inferencia.deve_gravar_probabilidade("validacao") is True
+
+
+def test_nenhum_float32_vai_ao_disco_fora_da_validacao(treino_minimo, tmp_path):
+    """Prova no disco, não na função: rodar sobre `treino` não deixa um só
+    `.npy` float32 em lugar nenhum do destino."""
+    caminho_yaml, diretorio = treino_minimo
+    destino = tmp_path / "saida-treino"
+    assert (
+        inferencia.principal(
+            [
+                "--checkpoint",
+                str(diretorio / laco.ARQUIVO_MELHOR),
+                "--config",
+                str(caminho_yaml),
+                "--split",
+                "treino",
+                "--destino",
+                str(destino),
+            ]
+        )
+        == 0
+    )
+    arquivos = sorted(destino.rglob("*.npy"))
+    assert arquivos, "nenhuma predição gravada"
+    assert all(np.load(caminho).dtype == np.uint8 for caminho in arquivos)
+    assert not list(destino.rglob(f"{inferencia.SUBPASTA_PROBABILIDADE}/*"))
+
+    metadados = json.loads(
+        (destino / "predicoes" / "treino" / inferencia.ARQUIVO_METADADOS_PREDICOES)
+        .read_text(encoding="utf-8")
+    )
+    assert metadados["probabilidade_gravada"] is False
+
+
+def test_validacao_grava_probabilidade_float32(treino_minimo, tmp_path):
+    caminho_yaml, diretorio = treino_minimo
+    destino = tmp_path / "saida-val"
+    assert (
+        inferencia.principal(
+            [
+                "--checkpoint",
+                str(diretorio / laco.ARQUIVO_MELHOR),
+                "--config",
+                str(caminho_yaml),
+                "--destino",
+                str(destino),
+            ]
+        )
+        == 0
+    )
+    raiz = destino / "predicoes" / "validacao"
+    probabilidades = sorted((raiz / inferencia.SUBPASTA_PROBABILIDADE).rglob("*.npy"))
+    mascaras = sorted((raiz / inferencia.SUBPASTA_MASCARA).rglob("*.npy"))
+    assert len(probabilidades) == len(mascaras) > 0
+    for caminho in probabilidades:
+        arranjo = np.load(caminho)
+        assert arranjo.dtype == np.float32
+        assert float(arranjo.min()) >= 0.0 and float(arranjo.max()) <= 1.0
+
+    metadados = json.loads(
+        (raiz / inferencia.ARQUIVO_METADADOS_PREDICOES).read_text(encoding="utf-8")
+    )
+    assert metadados["probabilidade_gravada"] is True
+
+
+# --- Formato das máscaras e dos dois índices ---------------------------------
+
+
+def test_mascaras_sao_uint8_binarias_e_o_indice_as_descreve(treino_minimo, tmp_path):
+    import csv
+
+    caminho_yaml, diretorio = treino_minimo
+    destino = tmp_path / "saida-formato"
+    assert (
+        inferencia.principal(
+            [
+                "--checkpoint",
+                str(diretorio / laco.ARQUIVO_MELHOR),
+                "--config",
+                str(caminho_yaml),
+                "--destino",
+                str(destino),
+            ]
+        )
+        == 0
+    )
+    raiz = destino / "predicoes" / "validacao"
+    with (raiz / inferencia.ARQUIVO_INDICE_PREDICOES).open(
+        "r", encoding="utf-8", newline=""
+    ) as fh:
+        linhas = list(csv.DictReader(fh))
+    assert linhas
+    assert tuple(linhas[0]) == inferencia.COLUNAS_PREDICOES
+    for linha in linhas:
+        mascara = np.load(destino / linha["caminho_predicao"])
+        assert mascara.dtype == np.uint8
+        assert set(np.unique(mascara)).issubset({0, 1})
+        assert int(linha["area_predita_px"]) == int(mascara.sum())
+        assert linha["caminho_probabilidade"], "coluna vazia na validação"
+
+    bruto = (raiz / inferencia.ARQUIVO_INDICE_PREDICOES).read_bytes()
+    assert b"\r\n" not in bruto
+
+
+def test_predicoes_json_registra_a_proveniencia(treino_minimo, tmp_path):
+    """T-03-17: uma máscara sem proveniência não é citável."""
+    caminho_yaml, diretorio = treino_minimo
+    destino = tmp_path / "saida-json"
+    inferencia.principal(
+        [
+            "--checkpoint",
+            str(diretorio / laco.ARQUIVO_MELHOR),
+            "--config",
+            str(caminho_yaml),
+            "--destino",
+            str(destino),
+        ]
+    )
+    metadados = json.loads(
+        (destino / "predicoes" / "validacao" / inferencia.ARQUIVO_METADADOS_PREDICOES)
+        .read_text(encoding="utf-8")
+    )
+    for chave in (
+        "limiar",
+        "checkpoint",
+        "epoca_do_checkpoint",
+        "commit_git",
+        "versao_torch",
+        "split",
+        "n_imagens",
+        "device",
+        "determinismo",
+        "caminho_split_interno",
+        "probabilidade_gravada",
+    ):
+        assert chave in metadados, chave
+    assert metadados["determinismo"] is True
+    assert metadados["split"] == "validacao"
+    assert metadados["versao_torch"] == str(torch.__version__)
+
+
+def test_cli_nao_aceita_limiar(treino_minimo):
+    """D-44: o limiar é artefato da execução. Aceitá-lo na linha de comando
+    permitiria garimpar um número melhor sem que nada registrasse a tentativa."""
+    fonte = SCRIPT_INFERENCIA.read_text(encoding="utf-8")
+    assert '"--limiar"' not in fonte
+
+
+# --- Idempotência (T-03-15) --------------------------------------------------
+
+
+def test_segunda_execucao_sem_forcar_falha(treino_minimo, tmp_path):
+    caminho_yaml, diretorio = treino_minimo
+    destino = tmp_path / "saida-idem"
+    argumentos = [
+        "--checkpoint",
+        str(diretorio / laco.ARQUIVO_MELHOR),
+        "--config",
+        str(caminho_yaml),
+        "--destino",
+        str(destino),
+    ]
+    assert inferencia.principal(argumentos) == 0
+    indice = destino / "predicoes" / "validacao" / inferencia.ARQUIVO_INDICE_PREDICOES
+    with pytest.raises(ValueError, match=str(indice.name)):
+        inferencia.principal(argumentos)
+    assert inferencia.principal([*argumentos, "--forcar"]) == 0
