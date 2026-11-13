@@ -475,9 +475,18 @@ def treinar(
             # vira dado do artigo — o pico contra os 6 GiB da placa é o que
             # justifica o batch pequeno declarado no YAML.
             pico_validacao_alocado = int(torch.cuda.max_memory_allocated())
+            pico_validacao_reservado = int(torch.cuda.max_memory_reserved())
+            # `mem_get_info` vem do DRIVER, não do allocator: é o único número
+            # que já inclui o contexto CUDA (algumas centenas de MiB que o
+            # torch nunca contabiliza). É ele que responde "sobra quanto na
+            # placa", e sem ele a margem seria estimada em vez de medida.
+            livre, total = torch.cuda.mem_get_info()
             linha["pico_vram_treino_bytes"] = pico_treino_alocado
             linha["pico_vram_treino_reservado_bytes"] = pico_treino_reservado
             linha["pico_vram_validacao_bytes"] = pico_validacao_alocado
+            linha["pico_vram_validacao_reservado_bytes"] = pico_validacao_reservado
+            linha["vram_livre_bytes"] = int(livre)
+            linha["vram_total_bytes"] = int(total)
             # Mantido para continuidade com as execuções anteriores: é o pico
             # da época inteira, agora como MÁXIMO das duas fases medidas.
             linha["pico_vram_bytes"] = max(
