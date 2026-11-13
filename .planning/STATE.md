@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Phase 3 planned (7 plans, verificados)
-last_updated: "2026-11-13T13:39:27.794Z"
+last_updated: "2026-11-13T13:50:28.105Z"
 last_activity: 2026-11-13
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 15
-  completed_plans: 11
+  completed_plans: 12
   percent: 29
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 03 (trilha-b-u-net-de-refer-ncia) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
         declarados sob `--strict-markers` e fixture `cache_sintetico` (8 pares
         64×64 no layout real `<raiz_saida>/preproc/<versao>`, composto pelo
@@ -68,7 +68,7 @@ conferência da partição antes do congelamento (02-06).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [███████░░░] 73%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -99,6 +99,7 @@ Progress: [███████░░░] 73%
 | Phase 03 P01 | ~25min | 3 tasks | 3 files |
 | Phase 03 P02 | 20min | 2 tasks | 3 files |
 | Phase 3 P3 | ~35min | 3 tasks | 2 files |
+| Phase 03 P04 | ~30min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -121,6 +122,8 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-02: D-39 com p_rotacao e p_escala separadas; composicao segue numa unica matriz afim e uma unica interpolacao (D-27)
 - [Phase 3]: 03-02 (D-47): caminho do split com fonte unica em preprocessamento.caminho_split_interno; garantia contra o teste passa a ser a guarda de carregar_split, verificada por teste
 - [Phase 3]: 03-03: multiplo_de_lado injetado no ConjuntoSegmentacao em vez de importado de modelo — planos paralelos da onda 2; quem amarra os dois lados e o laco (03-05)
+- [Phase 3]: A ConvTranspose2d do decoder leva aos canais do atalho, nao aos da entrada: e o que reproduz os 20,61 M parametros medidos
+- [Phase 3]: Na calibracao de limiar as negativas entram como diagnostico, nunca no criterio: se pesassem, o otimo migraria para o extremo da grade
 
 ### Pending Todos
 
@@ -163,6 +166,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-13T13:39:27.776Z
+Last session: 2026-11-13T13:50:28.093Z
 Stopped at: Phase 3 planned (7 plans, verificados)
 Resume file: None
