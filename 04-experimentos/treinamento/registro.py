@@ -77,8 +77,31 @@ ARTEFATOS_D13 = (
     ARQUIVO_METRICAS_CSV,
 )
 
-# Colunas mínimas do CSV de métricas; a Phase 3 acrescenta as suas.
-COLUNAS_METRICAS = ("epoca", "perda_treino", "perda_validacao", "dice_validacao")
+# Cabeçalho do CSV de métricas: é a tabela de curvas citável do artigo
+# (CLAIM 2024, item 25). A Phase 3 acrescentou as três últimas colunas AQUI, e
+# não no ponto de chamada de `criar_execucao` (que aceita `colunas_metricas`),
+# de propósito: com a tupla no módulo há uma fonte de verdade só, testável por
+# nome; passada no call site, dois chamadores divergiriam em silêncio e dois
+# experimentos teriam cabeçalhos diferentes.
+#
+# `taxa_fp_validacao` acompanha o Dice mas NÃO participa do critério de parada
+# (D-38). `perda_ce_treino` e `perda_dice_treino` vêm de
+# `PerdaCombinada(..., detalhar=True)`: uma perda total que cai pode esconder o
+# termo de Dice estagnado, e só os termos separados mostram isso.
+#
+# As métricas diagnósticas do laço (passos pulados pelo GradScaler, pico de
+# VRAM, segundos por época, taxa de aprendizado atual, contagem de positivas e
+# negativas da época) vão apenas para o JSONL, conforme a docstring de
+# `registrar_metricas_da_epoca` — não renegociam este cabeçalho.
+COLUNAS_METRICAS = (
+    "epoca",
+    "perda_treino",
+    "perda_validacao",
+    "dice_validacao",
+    "taxa_fp_validacao",
+    "perda_ce_treino",
+    "perda_dice_treino",
+)
 
 # Formato do sufixo do diretório: ordenável lexicograficamente e sem caractere
 # proibido em nome de arquivo no Windows (nada de ':').
