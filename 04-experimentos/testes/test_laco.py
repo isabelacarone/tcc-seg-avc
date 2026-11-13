@@ -268,6 +268,28 @@ def test_diagnosticas_da_epoca_vao_para_o_jsonl(treinar_sintetico):
         assert chave in primeira
 
 
+def test_perda_nao_finita_interrompe_o_treino(monkeypatch, treinar_sintetico):
+    """CR-01: um treino divergido não pode produzir artefato publicável (D-18).
+
+    Sem esta guarda o `nan` entra nos pesos, `softmax(nan)` zera toda predição,
+    o Dice vira 0,0 em vez de `nan` e a rodada inteira termina com
+    `melhor.pth`, limiar calibrado e máscaras vazias perfeitamente válidas.
+    """
+    from treinamento.perdas import PerdaCombinada
+
+    class PerdaDivergente(PerdaCombinada):
+        def forward(self, logits, alvo, detalhar=False):
+            resultado = super().forward(logits, alvo, detalhar=detalhar)
+            if detalhar:
+                total, termos = resultado
+                return total * float("nan"), termos
+            return resultado
+
+    monkeypatch.setattr(laco, "PerdaCombinada", PerdaDivergente)
+    with pytest.raises(RuntimeError, match="não-finita"):
+        treinar_sintetico()
+
+
 def test_treino_nao_captura_excecao_larga():
     """Falha fechada (D-18): nada de `except Exception` engolindo OOM ou nan."""
     fonte = Path(laco.__file__).read_text(encoding="utf-8")

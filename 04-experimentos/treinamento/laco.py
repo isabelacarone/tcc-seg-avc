@@ -48,7 +48,12 @@ interrupção na época 80 seja recuperável por trabalho futuro.
 
 Falha fechada (D-18): não há `try/except` largo aqui. Um OOM ou um `nan`
 capturado e seguido em frente produziria número de artigo vindo de um treino
-que não aconteceu.
+que não aconteceu. A promessa é CUMPRIDA por duas verificações explícitas de
+finitude — a perda de cada lote, antes do backward, e as métricas da época,
+antes do registro — porque nenhuma delas é automática: sem AMP não existe nem a
+contagem de passos pulados do `GradScaler`, e `softmax(nan)` seguido de
+`prob >= limiar` devolve máscara vazia, o que faz o Dice valer 0,0 (não `nan`)
+e torna um treino divergido indistinguível de um treino ruim.
 """
 
 from __future__ import annotations
@@ -420,6 +425,19 @@ def treinar(
             with autocast(tipo_dispositivo, enabled=amp_ligada):
                 logits = modelo(entradas)
                 perda, termos = criterio(logits, alvos, detalhar=True)
+            # Falha fechada (D-18), ANTES do backward: um `nan` aqui entraria
+            # nos gradientes e, de lá, nos pesos. Sem AMP — o caminho do smoke
+            # e de qualquer rodada em CPU — nem o `GradScaler` existe para
+            # pular o passo, e o treino divergido atravessaria as 100 épocas
+            # gravando `melhor.pth`, calibrando um limiar e produzindo um
+            # pacote de inferência indistinguível de um treino que deu certo.
+            if not torch.isfinite(perda):
+                raise RuntimeError(
+                    f"perda não-finita na época {epoca}, lote {n_lotes + 1}: "
+                    f"{float(perda.detach())}. O treino divergiu; seguir em frente "
+                    "produziria número de artigo vindo de um treino que não "
+                    "aconteceu (D-18)."
+                )
             escalador.scale(perda).backward()
             escala_antes = escalador.get_scale()
             escalador.step(otimizador)
@@ -453,12 +471,28 @@ def treinar(
             limiar=config.treino.limiar_validacao,
         )
         dice = metricas_validacao["dice_validacao"]
+        perda_treino = soma_total / n_lotes
+        perda_validacao = metricas_validacao["perda_validacao"]
+        # Segunda guarda de finitude: a perda de cada lote já foi checada, mas
+        # a média da época e as métricas de validação passam por reduções
+        # próprias. Um `nan` que chegasse ao CSV seria a ÚNICA pista de que o
+        # treino divergiu, e nenhum código a lê.
+        if not (
+            np.isfinite(perda_treino)
+            and np.isfinite(perda_validacao)
+            and np.isfinite(dice)
+        ):
+            raise RuntimeError(
+                f"métricas não-finitas na época {epoca}: perda_treino="
+                f"{perda_treino}, perda_validacao={perda_validacao}, "
+                f"dice_validacao={dice}. Falha fechada (D-18)."
+            )
         historico.append(dice)
         epocas_executadas = epoca
 
         linha: dict[str, Any] = {
             "epoca": epoca,
-            "perda_treino": soma_total / n_lotes,
+            "perda_treino": perda_treino,
             "perda_ce_treino": soma_ce / n_lotes,
             "perda_dice_treino": soma_dice / n_lotes,
             **metricas_validacao,
