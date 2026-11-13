@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: verifying
-stopped_at: Phase 3 planned (7 plans, verificados)
-last_updated: "2026-11-13T12:38:07.258Z"
-last_activity: 2026-11-12
+status: executing
+stopped_at: Phase 03 — plano 03-01 completo (infraestrutura de teste da Wave 0)
+last_updated: "2026-11-13T12:51:35.849Z"
+last_activity: 2026-11-13
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 15
-  completed_plans: 8
+  completed_plans: 9
   percent: 29
 ---
 
@@ -21,13 +21,19 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-10)
 
 **Core value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
-**Current focus:** Phase 02 — pr-processamento-e-splits-congelados
+**Current focus:** Phase 03 — trilha-b-u-net-de-refer-ncia
 
 ## Current Position
 
-Phase: 02 (pr-processamento-e-splits-congelados) — EM EXECUÇÃO
-Plan: 6 of 6 executados (02-01 a 02-06 completos)
-Status: Fase 02 executada; pronta para verificação (`/gsd-verify-work 2`)
+Phase: 03 (trilha-b-u-net-de-refer-ncia) — EXECUTING
+Plan: 2 of 7
+Status: 03-01 completo — Wave 0 entregue: marcadores `smoke`/`gpu`/`cache`
+        declarados sob `--strict-markers` e fixture `cache_sintetico` (8 pares
+        64×64 no layout real `<raiz_saida>/preproc/<versao>`, composto pelo
+        próprio `raiz_do_cache`), mais `flags_torch_restaurados`. Suíte em 189
+        testes. Os planos 03-02 em diante já podem usar os três marcadores e o
+        cache sintético sem depender do cache real de 5 GiB nem da GPU.
+        Contexto anterior — Phase 02: o pré-processamento com reamostragem
         isotrópica (D-27) e derivação de máscara (D-25) implementados, com Dice
         1,0 contra as MASKS dos autores em 63 pares. O plano 02-04 fechou
         PREP-03: `02-dados/splits/exclusoes.csv` está commitado com 20
@@ -54,7 +60,7 @@ Status: Fase 02 executada; pronta para verificação (`/gsd-verify-work 2`)
         **A PARTIR DE `6c8aa4b` O TESTE ESTÁ CONGELADO** — regerar o split
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 2 e PR da feature branch.
-Last activity: 2026-11-12
+Last activity: 2026-11-13
 
 **Atenção na execução:** a fase tem 3 checkpoints humanos, todos antes de fato irreversível —
 confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão por HU (02-05) e
@@ -62,7 +68,7 @@ conferência da partição antes do congelamento (02-06).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [██████████] 100%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
@@ -90,6 +96,7 @@ Progress: [██████████] 100%
 | Phase 02 P02 | ~35 min | 3 tasks | 5 files |
 | Phase 02 P05 | 75min | 2 tasks | 5 files |
 | Phase 02 P06 | ~70min | 4 tasks | 12 files |
+| Phase 03 P01 | ~25min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -106,6 +113,8 @@ Recent decisions affecting current work:
 - [02-05] Nenhuma das 12 candidatas a hu_implausivel e excluida — ancora de AR correto nas 12, sem concentracao em combinacao de (Intercept, BitsStored, PixelRepresentation), e o corte em 10 HU corta uma cauda continua; registrado como aprovada=nao
 - [02-06] Particao congelada em 2026-11-12 (commit 6c8aa4b): 6.630 internas (treino 4.639 / validacao 997 / teste 994, 330 com lesao no teste) + 200 externas, 7 estratos, semente 42 em default_rng isolado. Regerar o split invalida comparacoes com qualquer resultado ja produzido
 - [02-06] O tercil da External_Test e descritivo e sai das fronteiras das duas classes com lesao juntas: ela nao tem subtipo, e usar as fronteiras de uma classe especifica afirmaria o que o labels.csv nao diz
+- [03-01] A fixture cache_sintetico compoe o caminho do cache chamando materializar.raiz_do_cache, nunca montando preproc/<versao> a mao — se o layout mudar, a fixture muda junto em vez de divergir em silencio da CLI
+- [03-01] O cache sintetico tem 3 Bleeding + 1 Ischemia com lesao e 4 Normal (nao 4/4): a linha Ischemia com alvo_trilha_b=true e o dado sem o qual o teste da armadilha da D-35 no 03-03 passaria vazio
 
 ### Pending Todos
 
@@ -148,6 +157,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-13T12:38:07.236Z
+Last session: 2026-11-13T12:51:05.018Z
 Stopped at: Phase 3 planned (7 plans, verificados)
-Resume file: .planning/phases/03-trilha-b-u-net-de-refer-ncia/03-01-PLAN.md
+Resume file: None

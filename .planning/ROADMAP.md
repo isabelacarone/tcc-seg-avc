@@ -72,7 +72,7 @@ Plans:
 **Plans**: 7 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — Wave 0 de teste: marcadores smoke/gpu/cache e fixture `cache_sintetico`
+- [x] 03-01-PLAN.md — Wave 0 de teste: marcadores smoke/gpu/cache e fixture `cache_sintetico`
 - [ ] 03-02-PLAN.md — Correção do YAML citável (D-32, D-47) e schema tipado dos blocos novos
 - [ ] 03-03-PLAN.md — Dataset sobre o cache, amostrador 1:1 por época e augmentação do par
 - [ ] 03-04-PLAN.md — U-Net de referência e módulo de métricas compartilhado com a Phase 5
@@ -147,7 +147,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 |-------|----------------|--------|-----------|
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
 | 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
-| 3. Trilha B — U-Net de Referência | 0/3 | Not started | - |
+| 3. Trilha B — U-Net de Referência | 1/7 | In Progress|  |
 | 4. Trilha B — nnU-Net 2D | 0/2 | Not started | - |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |
 | 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
