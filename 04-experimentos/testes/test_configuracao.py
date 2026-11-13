@@ -13,6 +13,8 @@ import pytest
 
 from treinamento.configuracao import (
     VAR_AMBIENTE_RAIZ_SAIDA,
+    ConfiguracaoAgendador,
+    ConfiguracaoAugmentacao,
     ConfiguracaoDados,
     ConfiguracaoExperimento,
     ConfiguracaoPreprocessamento,
@@ -30,6 +32,7 @@ from treinamento.mascaras import LIMIAR_DIFERENCA
 YAML_REFERENCIA = (
     Path(__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
 )
+RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -208,20 +211,116 @@ def test_precondicoes_do_preprocessamento_citam_o_valor(override, trecho):
     assert trecho in str(erro.value)
 
 
-def test_configuracao_dados_nao_aceita_split_teste():
+def test_config_rejeita_chave_de_split_teste():
     """Metade declarativa da guarda de D-22/PREP-06.
 
-    A outra metade — a recusa no carregador de dados — vem no plano 02-06.
+    A outra metade — a recusa em `carregar_split` — é o que passou a carregar
+    a garantia estrutural desde a D-47 (ver docstring de `ConfiguracaoDados`).
     """
     assert "split_teste" not in ConfiguracaoDados.__dataclass_fields__
     with pytest.raises(TypeError):
-        ConfiguracaoDados(
-            raiz_dataset="02-dados/dataset",
-            split_treino="t.csv",
-            split_validacao="v.csv",
-            split_teste="teste.csv",
-        )
+        ConfiguracaoDados(raiz_dataset="02-dados/dataset", split_teste="teste.csv")
     with pytest.raises(ValueError, match="split_teste"):
         carregar_configuracao(
             YAML_REFERENCIA, overrides=["dados.split_teste=02-dados/splits/teste.csv"]
         )
+
+
+def test_config_split_tem_fonte_unica():
+    """D-47: o caminho do split mora em UM lugar só, e esse lugar existe.
+
+    `ConfiguracaoDados` não pode ter campo algum de split: duplicar o caminho
+    criaria uma segunda fonte de verdade, e foi exatamente assim que o YAML
+    passou a apontar para `treino.csv`/`validacao.csv`, que nunca existiram.
+    """
+    campos = set(ConfiguracaoDados.__dataclass_fields__)
+    assert not [nome for nome in campos if "split" in nome]
+    assert campos == {"raiz_dataset"}
+
+    prep = carregar_configuracao(YAML_REFERENCIA).preprocessamento
+    assert (RAIZ_REPOSITORIO / prep.caminho_split_interno).is_file()
+
+
+def test_yaml_nao_declara_caminho_inexistente():
+    """Nenhum caminho do artefato citável pode apontar para o vazio.
+
+    Guarda de regressão do defeito que a D-47 corrigiu: a chave ficou dois
+    planos no YAML sem que código nenhum a lesse, logo sem que nada acusasse.
+    """
+    dados = carregar_yaml(YAML_REFERENCIA)
+    faltando = []
+    for bloco in dados.values():
+        if not isinstance(bloco, dict):
+            continue
+        for chave, valor in bloco.items():
+            if not (isinstance(valor, str) and chave.startswith("caminho")):
+                continue
+            if not (RAIZ_REPOSITORIO / valor).exists():
+                faltando.append(f"{chave}={valor}")
+    assert not faltando, f"caminhos declarados e inexistentes: {faltando}"
+    assert (RAIZ_REPOSITORIO / dados["dados"]["raiz_dataset"]).parent.is_dir()
+
+
+def test_config_modelo_canais_entrada_igual_2():
+    """D-32/D-28: uma janela por canal — parênquima e ampla, nesta ordem."""
+    modelo = carregar_configuracao(YAML_REFERENCIA).modelo
+    assert modelo.canais_entrada == 2
+    assert modelo.canais_por_nivel == (32, 64, 128, 256, 512)
+    # Lista no YAML, tupla no schema: a configuração é imutável por contrato.
+    assert isinstance(modelo.canais_por_nivel, tuple)
+
+
+def test_bloco_treino_novo_do_yaml_real():
+    """Os hiperparâmetros da D-36/D-38/D-39 e do agendador são citáveis."""
+    treino = carregar_configuracao(YAML_REFERENCIA).treino
+    assert treino.device == "cuda"
+    assert treino.proporcao_negativas == 1.0
+    assert treino.limiar_validacao == 0.5
+    assert isinstance(treino.augmentacao, ConfiguracaoAugmentacao)
+    assert (treino.augmentacao.p_flip, treino.augmentacao.p_rotacao) == (0.5, 0.5)
+    assert (treino.augmentacao.graus_max, treino.augmentacao.escala_max) == (10.0, 0.1)
+    assert treino.augmentacao.p_escala == 0.5
+    assert isinstance(treino.agendador, ConfiguracaoAgendador)
+    assert treino.agendador.tipo == "reduce_lr_on_plateau"
+    assert (treino.agendador.fator, treino.agendador.paciencia) == (0.5, 7)
+    assert treino.grade_limiares.inicio == 0.05
+    assert treino.grade_limiares.fim == 0.95
+    assert treino.grade_limiares.passo == 0.01
+
+
+def test_agendador_mais_paciente_que_a_parada_e_recusado():
+    """Um agendador que só reage depois da parada nunca reage (discrição).
+
+    A mensagem cita os DOIS valores porque o erro é da relação entre eles, não
+    de nenhum isoladamente.
+    """
+    with pytest.raises(ValueError) as erro:
+        carregar_configuracao(
+            YAML_REFERENCIA, overrides=["treino.agendador.paciencia=15"]
+        )
+    mensagem = str(erro.value)
+    assert "paciencia=15" in mensagem and "paciencia_parada=15" in mensagem
+
+
+@pytest.mark.parametrize(
+    ("override", "trecho"),
+    [
+        ("treino.proporcao_negativas=0", "recebido 0.0"),
+        ("treino.proporcao_negativas=-1", "recebido -1.0"),
+        ("treino.limiar_validacao=0", "recebido 0.0"),
+        ("treino.limiar_validacao=1", "recebido 1.0"),
+        ("treino.augmentacao.p_flip=1.5", "recebido 1.5"),
+        ("treino.augmentacao.p_rotacao=-0.1", "recebido -0.1"),
+        ("treino.augmentacao.p_escala=2", "recebido 2.0"),
+        ("treino.augmentacao.graus_max=-1", "recebido -1.0"),
+        ("treino.augmentacao.escala_max=-0.5", "recebido -0.5"),
+        ("treino.agendador.fator=0", "recebido 0.0"),
+        ("treino.agendador.paciencia=0", "recebido 0"),
+        ("treino.grade_limiares.passo=0", "recebido 0.0"),
+        ("modelo.canais_entrada=0", "recebido 0"),
+    ],
+)
+def test_precondicoes_dos_blocos_novos_citam_o_valor(override, trecho):
+    with pytest.raises(ValueError) as erro:
+        carregar_configuracao(YAML_REFERENCIA, overrides=[override])
+    assert trecho in str(erro.value)
