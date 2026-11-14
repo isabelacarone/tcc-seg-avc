@@ -19,7 +19,16 @@
 - [x] **SEG-01**: U-Net de referência treina na tarefa de segmentação de hemorragia usando a PerdaCombinada (CE ponderada + Dice suavizado) já implementada
 - [x] **SEG-02**: Loop de treino registra curvas de perda/métricas, salva checkpoints em pasta fora do sync do OneDrive e aplica critério de parada definido no plano
 - [ ] **SEG-03**: nnU-Net 2D treina via framework oficial (nnunetv2) com a base convertida para o formato nnU-Net, respeitando exatamente os mesmos splits versionados
-- [x] **SEG-04**: Inferência determinística gera máscaras preditas para os conjuntos de validação e teste, prontas para o módulo de avaliação — **atendido quanto à VALIDAÇÃO (e ao treino); as máscaras do teste congelado são da Phase 5**, pelo ponto de entrada separado `avaliacao/`, por D-22. A Phase 3 não poderia produzi-las sem furar o congelamento da partição
+- [x] **SEG-04a**: Inferência determinística gera máscaras preditas para o conjunto de **validação** (e para o de treino), prontas para o módulo de avaliação
+- [ ] **SEG-04b**: A mesma inferência gera as máscaras preditas do **teste congelado**, pelo ponto de entrada separado `avaliacao/` (D-22) — a Phase 3 não poderia produzi-las sem furar o congelamento da partição de `6c8aa4b`
+
+> **Sobre a divisão de SEG-04.** O requisito original pedia máscaras "para os conjuntos de
+> validação e teste" numa linha só. A Phase 3 entregou a metade da validação e, por D-22,
+> não podia entregar a outra. Marcar a linha inteira como completa com uma nota explicativa
+> — como esteve até 2026-11-14 — fazia a metade não construída desaparecer da
+> rastreabilidade: a Phase 5 lista apenas AVAL-01..AVAL-05, então ninguém era dono das
+> máscaras do teste. A divisão dá dono a cada metade. O frontmatter dos planos `03-01` a
+> `03-07` cita `SEG-04`, que corresponde a **SEG-04a**.
 
 ### Trilha A — Classificação (CLS)
 
@@ -78,7 +87,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PREP-06 | Phase 2 | Complete (02-04: guarda declarativa; 02-06: carregador recusa o teste + teste AST) |
 | SEG-01 | Phase 3 | Complete (03-03: dataset + amostrador balanceado; 03-04: U-Net de 5 níveis com 20,61 M parâmetros; 03-05: o laço treina com a `PerdaCombinada` — CE ponderada + Dice suavizado) |
 | SEG-02 | Phase 3 | Complete (03-05: `metricas.csv` + `metricas.jsonl` por época, `melhor.pth`/`ultimo.pth` gravados em `<raiz_saida>` fora do sync do OneDrive por D-12, parada antecipada por paciência sobre o Dice de validação por D-38) |
-| SEG-04 | Phase 3 | Complete (03-06: máscaras preditas de VALIDAÇÃO — e de treino; o texto do requisito diz "validação e teste", e o teste congelado fica para a Phase 5, pelo ponto de entrada separado `avaliacao/`, por D-22) |
+| SEG-04a | Phase 3 | Complete (03-06: 997 máscaras `uint8` de validação + mapas de probabilidade `float32` só na validação; limiar vindo do checkpoint, sem `--limiar` na CLI) |
+| SEG-04b | Phase 5 | Pending (máscaras do teste congelado, por `avaliacao/`, D-22) |
 | SEG-03 | Phase 4 | Pending |
 | AVAL-01 | Phase 5 | Pending |
 | AVAL-02 | Phase 5 | Pending |
@@ -93,10 +103,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXP-02 | Phase 7 | Pending |
 
 **Coverage:**
-- v1 requirements: 24 total
-- Mapped to phases: 24
+- v1 requirements: 25 total (SEG-04 dividido em SEG-04a/SEG-04b em 2026-11-14)
+- Mapped to phases: 25
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-11-10*
-*Last updated: 2026-11-10 after initial definition*
+*Last updated: 2026-11-14 — Phase 3 verificada; SEG-04 dividido para dar dono às máscaras do teste*
