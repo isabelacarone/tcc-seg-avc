@@ -541,7 +541,17 @@ def principal(argumentos: list[str] | None = None) -> int:
         "split": opcoes.split,
         "n_imagens": len(linhas),
         "device": device,
-        "determinismo": True,
+        # Estado OBSERVADO, nunca a intenção: `fixar_determinismo` liga os
+        # flags, mas `CUBLAS_WORKSPACE_CONFIG` só tem efeito se tiver sido
+        # definida ANTES de o torch inicializar o cuBLAS. Chamada in-process
+        # (o smoke test faz isso), o `setdefault` do topo do módulo roda depois
+        # de outro módulo já ter importado o torch, e a variável não vale.
+        # Gravar `true` literal aqui faria o artefato de proveniência afirmar
+        # um determinismo que o processo pode não ter.
+        "determinismo": bool(torch.are_deterministic_algorithms_enabled()),
+        "cudnn_deterministic": bool(torch.backends.cudnn.deterministic),
+        "cudnn_benchmark": bool(torch.backends.cudnn.benchmark),
+        "cublas_workspace_config": os.environ.get(VAR_CUBLAS),
         # Não entra na comparação com o checkpoint (não muda o
         # pré-processamento), mas muda QUAIS imagens foram inferidas — e isso a
         # Phase 5 precisa saber sem adivinhar.

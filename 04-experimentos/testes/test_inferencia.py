@@ -482,11 +482,21 @@ def test_predicoes_json_registra_a_proveniencia(treino_minimo, tmp_path):
         "n_imagens",
         "device",
         "determinismo",
+        "cudnn_deterministic",
+        "cudnn_benchmark",
+        "cublas_workspace_config",
         "caminho_split_interno",
         "probabilidade_gravada",
     ):
         assert chave in metadados, chave
+    # Estado MEDIDO, não literal: o valor tem de bater com o que o processo
+    # realmente tem depois de `fixar_determinismo`. Um `True` constante no
+    # artefato passaria mesmo num processo sem determinismo algum.
+    assert metadados["determinismo"] is torch.are_deterministic_algorithms_enabled()
     assert metadados["determinismo"] is True
+    assert metadados["cudnn_deterministic"] is True
+    assert metadados["cudnn_benchmark"] is False
+    assert metadados["cublas_workspace_config"] == inferencia.VALOR_CUBLAS
     assert metadados["split"] == "validacao"
     assert metadados["versao_torch"] == str(torch.__version__)
 
