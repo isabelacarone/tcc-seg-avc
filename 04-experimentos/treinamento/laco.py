@@ -102,9 +102,15 @@ ARQUIVO_MELHOR = "melhor.pth"
 ARQUIVO_ULTIMO = "ultimo.pth"
 ARQUIVO_CALIBRACAO = "calibracao_limiar.json"
 
-# Otimizador e agendador implementados. São declarativos pelo mesmo motivo de
-# `descrever_arquitetura`: um YAML que peça outra coisa acusa a divergência em
-# vez de treinar com algo diferente do que o artigo declara.
+# Arquitetura, otimizador e agendador implementados. São declarativos pelo
+# mesmo motivo de `descrever_arquitetura`: um YAML que peça outra coisa acusa a
+# divergência em vez de treinar com algo diferente do que o artigo declara.
+# `arquitetura` ficou de fora até o 03-05 e era o caso mais caro dos três:
+# `treinar` instancia `UNet` incondicionalmente, então
+# `--set modelo.arquitetura=vnet` passava a validação, ia para
+# `configuracao_efetiva.yaml` e para dentro do checkpoint, e uma U-Net treinava
+# do mesmo jeito — proveniência falsa a custo zero.
+ARQUITETURA_IMPLEMENTADA = "unet"
 OTIMIZADOR_IMPLEMENTADO = "adam"
 AGENDADOR_IMPLEMENTADO = "reduce_lr_on_plateau"
 
@@ -353,6 +359,11 @@ def treinar(
     raiz do cache e o `torch.Generator` devolvido por `fixar_sementes`. Quem
     resolve caminho é `execucao.principal`.
     """
+    if config.modelo.arquitetura != ARQUITETURA_IMPLEMENTADA:
+        raise ValueError(
+            f"arquitetura {config.modelo.arquitetura!r} não implementada; este "
+            f"módulo só implementa {ARQUITETURA_IMPLEMENTADA!r}"
+        )
     if config.treino.otimizador != OTIMIZADOR_IMPLEMENTADO:
         raise ValueError(
             f"otimizador {config.treino.otimizador!r} não implementado; este "

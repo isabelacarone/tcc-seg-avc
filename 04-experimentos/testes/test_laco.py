@@ -17,7 +17,11 @@ import pytest
 import torch
 
 from treinamento import laco
-from treinamento.configuracao import carregar_yaml, construir_configuracao
+from treinamento.configuracao import (
+    aplicar_overrides,
+    carregar_yaml,
+    construir_configuracao,
+)
 from treinamento.conjunto_dados import AmostradorBalanceado
 from treinamento.dados import carregar_split
 from treinamento.modelo import construir_modelo
@@ -37,8 +41,11 @@ def construir_config(cache_sintetico):
     sem AMP e sem workers, porque o teste roda na máquina de quem clonou.
     """
 
-    def construir(**overrides):
-        dados = carregar_yaml(YAML_REFERENCIA)
+    def construir(_set=(), **overrides):
+        # `_set` recebe as MESMAS strings que a CLI passaria em `--set`, para
+        # que os testes das chaves declarativas exercitem o caminho do
+        # override, e não só o YAML de referência.
+        dados = aplicar_overrides(carregar_yaml(YAML_REFERENCIA), list(_set))
         dados["saida"]["raiz"] = str(cache_sintetico.raiz_saida)
         dados["preprocessamento"]["versao_cache"] = cache_sintetico.versao
         dados["preprocessamento"]["caminho_split_interno"] = str(
@@ -196,6 +203,34 @@ def test_avaliar_recusa_contagem_de_positivas_divergente():
 def test_parada_com_paciencia_invalida_e_erro():
     with pytest.raises(ValueError, match="paciencia"):
         laco.deve_parar([0.1, 0.2], 0)
+
+
+# --------------------------------------------------------------------------
+# Chaves declarativas: um YAML que peça outra coisa acusa a divergência em vez
+# de treinar algo diferente do que o artigo declara.
+# --------------------------------------------------------------------------
+
+
+def test_arquitetura_nao_implementada_e_recusada(treinar_sintetico):
+    """WR-04: `treinar` instancia `UNet` incondicionalmente.
+
+    Sem esta guarda, `--set modelo.arquitetura=vnet` passava a validação, ia
+    para `configuracao_efetiva.yaml` e para dentro do checkpoint, e uma U-Net
+    treinava do mesmo jeito — proveniência falsa a custo zero. O override é o
+    caminho exercitado de propósito: é por ele que a divergência entra.
+    """
+    with pytest.raises(ValueError) as erro:
+        treinar_sintetico(_set=["modelo.arquitetura=vnet"])
+    mensagem = str(erro.value)
+    assert "vnet" in mensagem
+    assert laco.ARQUITETURA_IMPLEMENTADA in mensagem
+
+
+def test_arquitetura_do_yaml_de_referencia_e_a_implementada():
+    """Espelho do lado do YAML: se a referência mudar, o treino para de rodar
+    por esta guarda, e não por uma rede silenciosamente diferente."""
+    config = construir_configuracao(carregar_yaml(YAML_REFERENCIA))
+    assert config.modelo.arquitetura == laco.ARQUITETURA_IMPLEMENTADA
 
 
 # --------------------------------------------------------------------------
