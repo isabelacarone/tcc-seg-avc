@@ -114,6 +114,41 @@ def test_metricas_csv_ida_e_volta(config_em, repositorio_git):
     assert execucao.metricas_jsonl.read_text(encoding="utf-8").count("\n") == 2
 
 
+def test_aviso_de_colunas_desconhecidas_sai_uma_vez_so(
+    config_em, repositorio_git, capsys
+):
+    """IN-01: o laço manda as diagnósticas em TODA época.
+
+    O aviso saía idêntico 100 vezes por rodada e afogava as linhas de
+    progresso. Um aviso que aparece sempre deixa de ser aviso — mas sumir de
+    vez esconderia uma métrica nova que nunca chegaria à tabela do artigo, por
+    isso ele reaparece quando o conjunto de desconhecidas MUDA.
+    """
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    base = {"epoca": 1, "perda_treino": 0.5, "dice_validacao": 0.7}
+
+    for epoca in (1, 2, 3):
+        registrar_metricas_da_epoca(execucao, {**base, "epoca": epoca, "segundos": 1.0})
+    saida = capsys.readouterr().out
+    assert saida.count("fora do cabeçalho do CSV") == 1
+    assert "segundos" in saida
+
+    # Conjunto novo -> o aviso volta, citando as duas.
+    registrar_metricas_da_epoca(
+        execucao, {**base, "epoca": 4, "segundos": 1.0, "passos_pulados": 0}
+    )
+    saida = capsys.readouterr().out
+    assert saida.count("fora do cabeçalho do CSV") == 1
+    assert "passos_pulados" in saida
+
+    # O JSONL continua guardando TUDO: o aviso é ruído, o dado não.
+    ultima = json.loads(
+        execucao.metricas_jsonl.read_text(encoding="utf-8").splitlines()[-1]
+    )
+    assert ultima["passos_pulados"] == 0
+    assert ultima["segundos"] == 1.0
+
+
 def test_arvore_suja_apenas_avisa_por_padrao(config_em, repositorio_git, capsys):
     (repositorio_git / "pendente.py").write_text("# nao commitado\n", encoding="utf-8")
 

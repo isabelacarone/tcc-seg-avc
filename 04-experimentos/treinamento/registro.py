@@ -280,6 +280,12 @@ def criar_execucao(
     )
 
 
+# Último conjunto de colunas desconhecidas já avisado, por CSV de execução.
+# Chaveado pelo CAMINHO, e não por um contador global, para que duas execuções
+# no mesmo processo (o smoke test faz isso) não calem o aviso uma da outra.
+_DESCONHECIDAS_AVISADAS: dict[Path, list[str]] = {}
+
+
 def registrar_metricas_da_epoca(
     execucao: Execucao, metricas: Mapping[str, Any]
 ) -> None:
@@ -316,9 +322,15 @@ def registrar_metricas_da_epoca(
     with execucao.metricas_jsonl.open("a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(dict(metricas), ensure_ascii=False) + "\n")
 
-    if desconhecidas:
+    if desconhecidas and _DESCONHECIDAS_AVISADAS.get(destino_csv) != desconhecidas:
         # Não é erro: o JSONL guardou tudo. Mas avisar evita a surpresa de uma
         # métrica que existe no JSONL e não aparece na tabela do artigo.
+        #
+        # Só quando o conjunto MUDA em relação à chamada anterior desta mesma
+        # execução: o laço envia as diagnósticas em toda época, e o aviso saía
+        # idêntico 100 vezes por rodada, afogando as linhas de progresso. Um
+        # aviso que aparece sempre deixa de ser aviso.
+        _DESCONHECIDAS_AVISADAS[destino_csv] = desconhecidas
         print(
             "registro: métricas fora do cabeçalho do CSV foram gravadas apenas "
             f"no JSONL; recebido {desconhecidas}"
