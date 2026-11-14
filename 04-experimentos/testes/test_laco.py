@@ -226,6 +226,36 @@ def test_arquitetura_nao_implementada_e_recusada(treinar_sintetico):
     assert laco.ARQUITETURA_IMPLEMENTADA in mensagem
 
 
+@pytest.mark.parametrize(
+    "override",
+    [
+        "treino.grade_limiares.passo=0.05",
+        "treino.grade_limiares.inicio=0.1",
+        "treino.grade_limiares.fim=0.9",
+    ],
+)
+def test_override_da_grade_de_limiares_e_recusado(treinar_sintetico, override):
+    """WR-05: `calibrar_limiar` é chamada sem `grade=`, logo varre sempre
+    `GRADE_LIMIARES_PADRAO`.
+
+    O espelho existia, mas só no teste e só sobre o YAML de REFERÊNCIA: a
+    configuração efetiva da execução nunca era conferida. Assim,
+    `--set treino.grade_limiares.passo=0.05` era aceito, gravado em
+    `configuracao_efetiva.yaml` e dentro do checkpoint, e a calibração varria
+    outra grade — o descasamento que o teste de espelho dizia impedir.
+    """
+    with pytest.raises(ValueError) as erro:
+        treinar_sintetico(_set=[override])
+    assert "grade_limiares" in str(erro.value)
+
+
+def test_grade_do_yaml_de_referencia_passa_a_guarda():
+    """A guarda não pode barrar a própria referência: se barrasse, o treino
+    real não rodaria e o espelho estaria quebrado do outro lado."""
+    config = construir_configuracao(carregar_yaml(YAML_REFERENCIA))
+    laco.exigir_grade_declarada(config.treino.grade_limiares)
+
+
 def test_arquitetura_do_yaml_de_referencia_e_a_implementada():
     """Espelho do lado do YAML: se a referência mudar, o treino para de rodar
     por esta guarda, e não por uma rede silenciosamente diferente."""

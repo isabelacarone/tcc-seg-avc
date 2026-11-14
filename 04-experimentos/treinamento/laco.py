@@ -72,6 +72,7 @@ from torch.utils.data import DataLoader, Subset
 
 from treinamento.configuracao import (
     ConfiguracaoExperimento,
+    ConfiguracaoGradeLimiares,
     configuracao_como_dicionario,
 )
 from treinamento.conjunto_dados import (
@@ -81,6 +82,7 @@ from treinamento.conjunto_dados import (
 )
 from treinamento.dados import RegistroSplit
 from treinamento.metricas import (
+    GRADE_LIMIARES_PADRAO,
     ResultadoCalibracao,
     area_media_predita_px,
     calibrar_limiar,
@@ -125,6 +127,42 @@ class ResultadoTreino:
     caminho_melhor: Path
     caminho_ultimo: Path
     calibracao: ResultadoCalibracao | None = None
+
+
+def exigir_grade_declarada(grade: ConfiguracaoGradeLimiares) -> None:
+    """Recusa um `treino.grade_limiares` que divirja de `GRADE_LIMIARES_PADRAO`.
+
+    A chave é DECLARATIVA (ver a docstring de `ConfiguracaoGradeLimiares`): a
+    fonte de verdade operacional é a constante de `metricas`, e o YAML a repete
+    só para ficar citável (CLAIM 2024, item 25). O espelho existia, mas só no
+    teste e só sobre o YAML de REFERÊNCIA — a configuração efetiva da execução
+    nunca era conferida.
+
+    Sem esta guarda, `--set treino.grade_limiares.passo=0.05` era aceito,
+    gravado em `configuracao_efetiva.yaml` e dentro do checkpoint, e a
+    calibração varria a grade da constante assim mesmo: exatamente o
+    descasamento "o artigo cita uma grade e a calibração varre outra" que o
+    teste de espelho dizia impedir. Uma chave declarativa pode não ter efeito;
+    o que ela não pode é mentir na proveniência.
+    """
+    esperado = (
+        GRADE_LIMIARES_PADRAO[0],
+        GRADE_LIMIARES_PADRAO[-1],
+        round(GRADE_LIMIARES_PADRAO[1] - GRADE_LIMIARES_PADRAO[0], 10),
+    )
+    recebido = (
+        float(grade.inicio),
+        float(grade.fim),
+        round(float(grade.passo), 10),
+    )
+    if recebido != esperado:
+        raise ValueError(
+            "treino.grade_limiares é declarativa (D-44): a grade varrida é "
+            f"metricas.GRADE_LIMIARES_PADRAO, que vale (inicio, fim, passo) = "
+            f"{esperado}. Recebido {recebido}. Um override aqui não mudaria a "
+            "calibração, só a proveniência — o artigo citaria uma grade e a "
+            "calibração varreria outra."
+        )
 
 
 def deve_parar(historico_dice: Sequence[float], paciencia: int) -> bool:
@@ -364,6 +402,7 @@ def treinar(
             f"arquitetura {config.modelo.arquitetura!r} não implementada; este "
             f"módulo só implementa {ARQUITETURA_IMPLEMENTADA!r}"
         )
+    exigir_grade_declarada(config.treino.grade_limiares)
     if config.treino.otimizador != OTIMIZADOR_IMPLEMENTADO:
         raise ValueError(
             f"otimizador {config.treino.otimizador!r} não implementado; este "
