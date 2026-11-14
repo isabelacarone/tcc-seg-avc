@@ -663,8 +663,6 @@ def test_inferencia_identica_byte_a_byte_cpu(treino_minimo, tmp_path):
 
 @pytest.mark.gpu
 def test_inferencia_identica_byte_a_byte_cuda(treino_minimo, tmp_path):
-    if not torch.cuda.is_available():
-        pytest.skip("CUDA ausente")
     caminho_yaml, diretorio = treino_minimo
     checkpoint = diretorio / laco.ARQUIVO_MELHOR
     primeiro, segundo = tmp_path / "cuda-a", tmp_path / "cuda-b"

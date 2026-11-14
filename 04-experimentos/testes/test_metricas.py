@@ -260,9 +260,6 @@ def test_dice_amp_igual_a_fp32_para_lesao_minima():
 
     from treinamento.perdas import PerdaCombinada
 
-    if not torch.cuda.is_available():
-        pytest.skip("sem CUDA disponível")
-
     torch.manual_seed(42)
     # Menor lesão da base: 56 px. É o caso em que uma degradação numérica
     # apareceria primeiro, porque o termo Dice é dominado por poucos pixels.

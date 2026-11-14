@@ -414,3 +414,26 @@ def flags_torch_restaurados():
         torch.use_deterministic_algorithms(deterministico)
         torch.backends.cudnn.deterministic = cudnn_deterministico
         torch.backends.cudnn.benchmark = cudnn_benchmark
+
+
+def pytest_collection_modifyitems(config, items):
+    """Aplica o pulo do marcador `gpu` quando CUDA está ausente (IN-03).
+
+    A descrição do marcador no `pyproject.toml` promete "pulados quando
+    `torch.cuda.is_available()` é falso", mas o pulo estava escrito à mão
+    dentro de cada teste. O próximo teste marcado `gpu` que esquecesse as duas
+    linhas falharia numa máquina sem CUDA, por um motivo que o marcador dizia
+    cobrir — e a promessa do marcador é o contrato que quem clona o repositório
+    lê primeiro.
+
+    O `import torch` é local de propósito: no nível do módulo ele custaria
+    segundos em toda coleta, inclusive na de testes que não tocam o torch.
+    """
+    import torch
+
+    if torch.cuda.is_available():
+        return
+    pular = pytest.mark.skip(reason="CUDA ausente (marcador `gpu`)")
+    for item in items:
+        if "gpu" in item.keywords:
+            item.add_marker(pular)
