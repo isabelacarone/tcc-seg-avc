@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy import ndimage
 
 import torch
 
@@ -286,6 +287,34 @@ def test_conjunto_dados_sem_augmentacao_e_deterministico(cache_sintetico):
 
 
 def test_conjunto_dados_com_augmentacao_mantem_o_par_alinhado(cache_sintetico):
+    """O `Dataset` entrega o par à MESMA chamada de `aumentar_par` (D-39).
+
+    SEMENTE FIXADA DE PROPÓSITO. O RNG da augmentação do `Dataset` é derivado
+    de `torch.initial_seed()` (ver `ConjuntoSegmentacao._gerador`): dentro de um
+    worker do DataLoader isso é uma semente derivada do `generator` do laço,
+    mas aqui, no processo principal, é a semente global do torch — que nenhum
+    teste fixava. O sorteio mudava a cada sessão do pytest e com a ordem de
+    coleta, e este teste era intermitente por isso. `aumentar_par` é
+    determinística: o não-determinismo era do teste, não da augmentação.
+
+    A ASSERÇÃO ANTERIOR ERA FALSA POR CONSTRUÇÃO. Ela exigia o canal de
+    parênquima saturado em TODO pixel de máscara. A imagem é reamostrada com
+    `order=1` e a máscara com `order=0` — assimetria deliberada da D-27 —, e a
+    janela de parênquima satura em 80 HU. Um pixel de BORDA pode ter a máscara
+    em 1 (o vizinho mais próximo é lesão) enquanto a interpolação bilinear
+    mistura os 200 HU da lesão com os 30 HU do parênquima: basta o peso do
+    vizinho mais próximo ficar abaixo de (80-30)/(200-30) = 0,294, e o mínimo
+    garantido desse peso em 2D é 0,25. Medido: 11 de 400 sorteios violavam a
+    asserção, sempre em exatamente 1 pixel de borda, com o canal entre 0,94 e
+    0,999. Afrouxar a comparação esconderia o defeito; o que se faz aqui é
+    afirmar o que é exato.
+
+    O MIOLO da máscara (erosão) é exato: ali os quatro vizinhos da bilinear são
+    lesão, e o canal vale 1,0 sempre. O centroide usa o mesmo critério já
+    aceito em `test_augmentacao_aplica_a_mesma_transformacao_ao_par`, que é
+    onde o alinhamento de 1 px é provado — esta função só transporta o par até
+    lá, e é esse transporte que o teste cobre.
+    """
     registros, conjunto = _conjunto_de(
         cache_sintetico,
         augmentacao=ConfiguracaoAugmentacao(
@@ -293,13 +322,31 @@ def test_conjunto_dados_com_augmentacao_mantem_o_par_alinhado(cache_sintetico):
         ),
     )
     com_lesao = next(indice for indice, reg in enumerate(registros) if reg.area_px > 0)
-    imagem, alvo = conjunto[com_lesao]
-    assert set(torch.unique(alvo).tolist()).issubset({0, 1})
-    assert int(alvo.sum()) > 0
-    # O canal de parênquima satura (1,0) sobre a lesão de ~200 HU: onde a
-    # máscara é 1, o canal 0 tem de estar saturado — é a checagem de que a
-    # imagem e a máscara sofreram a MESMA transformação.
-    assert torch.all(imagem[0][alvo.bool()] == 1.0)
+
+    for semente in range(12):
+        torch.manual_seed(semente)
+        imagem, alvo = conjunto[com_lesao]
+
+        assert set(torch.unique(alvo).tolist()).issubset({0, 1})
+        assert int(alvo.sum()) > 0
+
+        mascara = alvo.numpy().astype(bool)
+        saturado = (imagem[0] == 1.0).numpy()
+        miolo = ndimage.binary_erosion(mascara)
+        assert miolo.any(), f"lesão sem miolo na semente {semente}: teste vazio"
+        assert saturado[miolo].all(), semente
+
+        linha_mascara, coluna_mascara = _centroide(mascara)
+        linha_imagem, coluna_imagem = _centroide(saturado)
+        assert abs(linha_mascara - linha_imagem) <= 1.0, semente
+        assert abs(coluna_mascara - coluna_imagem) <= 1.0, semente
+
+        # Fixada a semente do torch, o par é reprodutível — a propriedade que
+        # a intermitência deste teste estava escondendo.
+        torch.manual_seed(semente)
+        de_novo_imagem, de_novo_alvo = conjunto[com_lesao]
+        assert torch.equal(imagem, de_novo_imagem), semente
+        assert torch.equal(alvo, de_novo_alvo), semente
 
 
 @pytest.mark.parametrize("lado", [60, 48 + 1])
