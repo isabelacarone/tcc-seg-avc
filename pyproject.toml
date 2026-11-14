@@ -73,5 +73,4 @@ markers = [
     "base: testes que leem a base real (gitignored); pulados quando ela está ausente",
     "smoke: smoke test de CPU do pipeline treino→inferência (D-46); auto-contido em cache sintético, nunca pula",
     "gpu: testes que exigem CUDA; pulados quando `torch.cuda.is_available()` é falso",
-    "cache: testes que exigem o cache materializado real em `<raiz_saida>/preproc/<versao>` (D-12); pulados quando ele está ausente",
 ]
