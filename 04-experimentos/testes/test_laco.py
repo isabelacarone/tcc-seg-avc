@@ -480,6 +480,55 @@ def test_json_de_calibracao_traz_a_grade_inteira(treinar_sintetico):
     assert b"\r" not in caminho.read_bytes()
 
 
+def _calibracao_com(dice_medio):
+    """`ResultadoCalibracao` montado à mão, para provar o critério sem treinar."""
+    from treinamento.metricas import (
+        CRITERIO_CALIBRACAO,
+        GRADE_LIMIARES_PADRAO,
+        REGRA_DESEMPATE,
+        ResultadoCalibracao,
+    )
+
+    grade = GRADE_LIMIARES_PADRAO[: len(dice_medio)]
+    return ResultadoCalibracao(
+        limiar=grade[-1],
+        criterio=CRITERIO_CALIBRACAO,
+        regra_desempate=REGRA_DESEMPATE,
+        n_imagens_positivas=10,
+        n_imagens_negativas=10,
+        grade=grade,
+        dice_medio=tuple(dice_medio),
+        dice_agregado=tuple(dice_medio),
+        taxa_fp_negativas=(0.0,) * len(dice_medio),
+        area_media_predita_px_negativas=(0.0,) * len(dice_medio),
+    )
+
+
+def test_calibracao_com_curva_plana_e_recusada():
+    """WR-03: curva constante -> o limiar é só a regra de desempate.
+
+    O caso típico é o modelo que não prediz nada: o Dice fica `0.0` nos 91
+    pontos, o desempate pelo maior limiar devolve `0.95` e o resultado fica
+    indistinguível de uma calibração legítima — que iria para dentro de
+    `melhor.pth` e para o artigo.
+    """
+    with pytest.raises(RuntimeError) as erro:
+        laco.exigir_calibracao_nao_degenerada(_calibracao_com([0.0] * 91))
+    # Constante em 0,0 é o caso do modelo que não prediz nada, e a mensagem
+    # tem de dizer isso: é o diagnóstico que o CR-01 descreve passo a passo.
+    assert "degenerada" in str(erro.value)
+    assert "não prediz lesão" in str(erro.value)
+
+    # Plana em valor alto também é plana: não há nada a calibrar.
+    with pytest.raises(RuntimeError, match="degenerada"):
+        laco.exigir_calibracao_nao_degenerada(_calibracao_com([0.7] * 91))
+
+
+def test_calibracao_com_pico_passa():
+    """A guarda não pode barrar uma curva legítima."""
+    laco.exigir_calibracao_nao_degenerada(_calibracao_com([0.1, 0.4, 0.7, 0.3]))
+
+
 def test_limiar_calibrado_vive_dentro_do_melhor_checkpoint(treinar_sintetico):
     """A Phase 5 não depende de dois arquivos casados."""
     resultado, execucao = treinar_sintetico()

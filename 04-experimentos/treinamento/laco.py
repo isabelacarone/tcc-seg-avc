@@ -165,6 +165,50 @@ def exigir_grade_declarada(grade: ConfiguracaoGradeLimiares) -> None:
         )
 
 
+def exigir_calibracao_nao_degenerada(calibracao: ResultadoCalibracao) -> None:
+    """Recusa uma curva de calibração plana — o limiar seria só o desempate.
+
+    Símbolo separado pelo mesmo motivo de `deve_parar`: dá para provar o
+    critério sem treinar rede nenhuma.
+
+    Quando todos os pontos da grade têm o mesmo Dice — tipicamente `0.0`, o
+    caso de um modelo que não prediz nada —, `max` mais o desempate pelo maior
+    limiar devolvem `0.95`, e o `ResultadoCalibracao` fica indistinguível de
+    uma calibração legítima. Esse limiar é gravado dentro de `melhor.pth`,
+    aceito pela inferência e levado à Phase 5: o artigo citaria um "limiar
+    calibrado de 0,95" que é artefato da regra de desempate sobre uma curva
+    plana, e não medida nenhuma.
+
+    Como o Dice é não-negativo por construção, "curva constante em 0,0" já é o
+    caso do modelo que não prediz nada; não há uma segunda checagem de
+    `melhor <= 0`, que seria inalcançável.
+
+    Falha fechada, no mesmo espírito da D-18: a curva inteira já foi gravada
+    em `calibracao_limiar.json`, então o diagnóstico está em disco.
+    """
+    distintos = set(calibracao.dice_medio)
+    if len(distintos) > 1:
+        return
+    constante = distintos.pop()
+    # O Dice é não-negativo por construção, então "constante em 0,0" e "o
+    # melhor da grade é 0,0" são o MESMO caso: o modelo que não prediz lesão
+    # alguma. Uma checagem só, com a causa escrita quando ela é conhecida.
+    causa = (
+        " Nenhum pixel predito em limiar nenhum: o modelo não prediz lesão."
+        if constante == 0.0
+        else ""
+    )
+    raise RuntimeError(
+        f"curva de calibração degenerada: Dice médio por imagem constante em "
+        f"{constante} nos {len(calibracao.grade)} limiares da grade "
+        f"[{calibracao.grade[0]}, {calibracao.grade[-1]}], sobre "
+        f"{calibracao.n_imagens_positivas} positivas de validação. O limiar "
+        f"{calibracao.limiar} seria apenas a regra de desempate "
+        f"({calibracao.regra_desempate}), não uma calibração.{causa} A curva "
+        f"inteira está em {ARQUIVO_CALIBRACAO} na execução."
+    )
+
+
 def deve_parar(historico_dice: Sequence[float], paciencia: int) -> bool:
     """`True` quando `paciencia` épocas se passaram sem superar o melhor Dice.
 
@@ -769,6 +813,10 @@ def calibrar_e_gravar(
         execucao.diretorio / ARQUIVO_CALIBRACAO,
         json.dumps(calibracao.como_dicionario(), ensure_ascii=False, indent=2) + "\n",
     )
+
+    # Depois de gravar a curva e ANTES de carimbar o limiar no checkpoint: a
+    # evidência do diagnóstico sobrevive em disco, o artefato envenenado não.
+    exigir_calibracao_nao_degenerada(calibracao)
 
     salvar_checkpoint(
         caminho_melhor,
