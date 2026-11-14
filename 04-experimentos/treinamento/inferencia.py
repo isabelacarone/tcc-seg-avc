@@ -86,6 +86,7 @@ os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
 import argparse  # noqa: E402
 import json  # noqa: E402
+import shutil  # noqa: E402
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
@@ -292,18 +293,34 @@ def exigir_configuracao_compativel(
             )
 
 
-def exigir_predicoes_ausentes(destino_indice: Path, forcar: bool) -> None:
+def exigir_predicoes_ausentes(raiz_split: Path, forcar: bool) -> None:
     """Idempotência no molde de `materializar.exigir_cache_ausente` (T-03-15).
 
     Duas execuções no mesmo destino produziriam um conjunto meio de uma versão
     e meio de outra, com o índice descrevendo apenas a última — e nada no disco
     denunciando a mistura.
+
+    POR QUE `--forcar` APAGA O DIRETÓRIO INTEIRO, E NÃO SÓ O ÍNDICE: olhar
+    apenas para `predicoes.csv` deixava os `.npy` da execução anterior que não
+    fossem reescritos. Inferir `validacao` com um split de 200 imagens e depois
+    reinferir com `--forcar` sobre um split menor — ou outro checkpoint —
+    deixava o diretório com máscaras de duas rodadas misturadas, e só o CSV
+    sabia quais eram da atual. Qualquer consumidor da Phase 5 que varra o
+    diretório (como o `rglob("*.npy")` dos testes de identidade byte a byte)
+    lia a mistura: exatamente o defeito que esta função existe para evitar.
+
+    Sem `ignore_errors=True`: um diretório que não se consegue apagar (handle
+    aberto, antivírus do Windows) tem de parar a execução, não virar a mesma
+    mistura silenciosa por outro caminho.
     """
+    destino_indice = raiz_split / ARQUIVO_INDICE_PREDICOES
     if destino_indice.is_file() and not forcar:
         raise ValueError(
             f"já existem predições neste destino: {destino_indice}. Use --forcar "
             "para regerar, ou aponte --destino para outro diretório."
         )
+    if forcar and raiz_split.is_dir():
+        shutil.rmtree(raiz_split)
 
 
 def _inferir_lote(
@@ -525,9 +542,7 @@ def principal(argumentos: list[str] | None = None) -> int:
         else caminho_checkpoint.parent
     )
     raiz_split = destino / SUBPASTA_PREDICOES / opcoes.split
-    exigir_predicoes_ausentes(
-        raiz_split / ARQUIVO_INDICE_PREDICOES, opcoes.forcar
-    )
+    exigir_predicoes_ausentes(raiz_split, opcoes.forcar)
 
     raiz_cache = raiz_do_cache(
         resolver_raiz_saida(config.saida.raiz), config.preprocessamento.versao_cache

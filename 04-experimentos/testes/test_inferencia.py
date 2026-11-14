@@ -38,6 +38,7 @@ depois. Não chamar `inferencia.principal` in-process sem essa fixture.
 from __future__ import annotations
 
 import ast
+import csv
 import json
 import subprocess
 import sys
@@ -567,6 +568,53 @@ def test_segunda_execucao_sem_forcar_falha(treino_minimo, tmp_path):
     with pytest.raises(ValueError, match=str(indice.name)):
         inferencia.principal(argumentos)
     assert inferencia.principal([*argumentos, "--forcar"]) == 0
+
+
+def test_forcar_remove_as_predicoes_antigas(treino_minimo, tmp_path):
+    """WR-07: `--forcar` regravava o índice e deixava os `.npy` da rodada
+    anterior que não fossem reescritos.
+
+    O cenário real é reinferir sobre um split menor (ou outro checkpoint): o
+    diretório ficava com máscaras de duas rodadas misturadas, e só o CSV sabia
+    quais eram da atual. Qualquer consumidor da Phase 5 que varra o diretório
+    — como o `_exigir_identicos` deste módulo, com `rglob("*.npy")` — lia a
+    mistura.
+    """
+    caminho_yaml, diretorio = treino_minimo
+    destino = tmp_path / "saida-forcar"
+    argumentos = [
+        "--checkpoint",
+        str(diretorio / laco.ARQUIVO_MELHOR),
+        "--config",
+        str(caminho_yaml),
+        "--destino",
+        str(destino),
+    ]
+    assert inferencia.principal(argumentos) == 0
+    raiz_split = destino / "predicoes" / "validacao"
+
+    # Uma máscara de uma "rodada anterior", num id que a atual não reescreve.
+    intrusa = raiz_split / "mascara" / "Bleeding" / "99999.npy"
+    intrusa.parent.mkdir(parents=True, exist_ok=True)
+    np.save(intrusa, np.zeros((4, 4), dtype=np.uint8))
+    assert intrusa.is_file()
+
+    assert inferencia.principal([*argumentos, "--forcar"]) == 0
+    assert not intrusa.exists()
+
+    # E o que sobrou no disco é exatamente o que o índice descreve.
+    indice = raiz_split / inferencia.ARQUIVO_INDICE_PREDICOES
+    com_indice = {
+        caminho
+        for linha in csv.DictReader(indice.read_text(encoding="utf-8").splitlines())
+        for caminho in (linha["caminho_predicao"], linha["caminho_probabilidade"])
+        if caminho
+    }
+    no_disco = {
+        caminho.relative_to(destino).as_posix()
+        for caminho in raiz_split.rglob("*.npy")
+    }
+    assert no_disco == com_indice
 
 
 # --- Determinismo byte a byte, pelo ponto de entrada real --------------------
