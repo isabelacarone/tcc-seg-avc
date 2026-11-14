@@ -263,6 +263,30 @@ def test_versao_de_cache_divergente_falha(treino_minimo, cache_sintetico, tmp_pa
         )
 
 
+def test_checkpoint_sem_o_bloco_comparado_falha_citando_o_bloco(treino_minimo):
+    """Um checkpoint de outra versão do laço não pode sair como `KeyError` nu.
+
+    `_bloco_comparavel` acessava `configuracao[bloco]` direto: um checkpoint
+    gravado antes de o bloco `preprocessamento` existir levantava
+    `KeyError: 'preprocessamento'`, que diz o nome da chave e nada sobre a
+    causa — justamente a mensagem obscura que `carregar_checkpoint` foi escrita
+    para evitar.
+    """
+    caminho_yaml, _ = treino_minimo
+    config = inferencia.carregar_configuracao(caminho_yaml)
+    do_checkpoint = inferencia.configuracao_como_dicionario(config)
+    for bloco in inferencia.BLOCOS_COMPARADOS:
+        incompleta = {
+            chave: valor
+            for chave, valor in do_checkpoint.items()
+            if chave != bloco
+        }
+        with pytest.raises(ValueError) as erro:
+            inferencia.exigir_configuracao_compativel(config, incompleta)
+        assert bloco in str(erro.value)
+        assert "versão" in str(erro.value)
+
+
 def test_caminho_do_split_nao_entra_na_comparacao(treino_minimo, tmp_path):
     """`caminho_split_interno` muda QUAIS imagens foram inferidas, não o
     pré-processamento — por isso vai para o `predicoes.json` em vez de barrar a

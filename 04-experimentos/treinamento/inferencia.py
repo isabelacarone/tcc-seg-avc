@@ -236,7 +236,19 @@ def _bloco_comparavel(configuracao: dict[str, Any], bloco: str) -> Any:
     O round-trip existe porque o checkpoint guarda a configuração já passada
     por `json.dumps` (tuplas viram listas, 03-05): comparar a config viva, com
     tuplas, contra ela acusaria divergência onde não há.
+
+    A ausência do bloco é recusada com mensagem própria, e não com o `KeyError`
+    nu que o acesso direto produziria. Num módulo cujo contrato é "um erro
+    ruidoso ensina, um parâmetro ignorado não", `KeyError: 'preprocessamento'`
+    diria o nome da chave e nada sobre a causa — um checkpoint gravado por uma
+    versão do laço anterior ao bloco, ou por uma que o renomeou.
     """
+    if bloco not in configuracao:
+        raise ValueError(
+            f"o checkpoint não grava o bloco {bloco!r} da configuração e não "
+            "pode ser comparado com o --config; foi produzido por outra versão "
+            "do laço. Reinfira a partir de um checkpoint desta versão."
+        )
     conteudo = json.loads(json.dumps(configuracao[bloco]))
     if bloco == "preprocessamento":
         return {
