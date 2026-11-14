@@ -61,6 +61,24 @@ def test_dice_de_duas_vazias_devolve_o_valor_declarado():
     assert dice_binario(lesao, vazia) == pytest.approx(0.0)
 
 
+def test_dice_agregado_declara_o_caso_vazio_vazio_como_o_por_imagem():
+    """WR-09: o agregado embutia `1.0` enquanto o por-imagem o declarava.
+
+    Duas métricas publicadas lado a lado não podem usar convenções opostas
+    para o mesmo caso degenerado. O default é o mesmo dos dois lados — esta
+    mudança não move número nenhum já medido.
+    """
+    vazias = [np.zeros((4, 4), dtype=np.uint8)] * 3
+    assert dice_agregado(vazias, vazias) == pytest.approx(1.0)
+    assert dice_agregado(vazias, vazias) == pytest.approx(
+        dice_medio_por_imagem(vazias, vazias)
+    )
+    assert dice_agregado(vazias, vazias, vazio_vazio=0.0) == pytest.approx(0.0)
+    assert dice_agregado(vazias, vazias, vazio_vazio=0.0) == pytest.approx(
+        dice_medio_por_imagem(vazias, vazias, vazio_vazio=0.0)
+    )
+
+
 def test_dice_nao_usa_o_epsilon_da_perda():
     """`EPSILON_DICE` é de `perdas.py`, da perda diferenciável.
 

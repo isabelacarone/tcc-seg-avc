@@ -119,12 +119,23 @@ def dice_medio_por_imagem(
 
 
 def dice_agregado(
-    preditas: Sequence[np.ndarray], referencias: Sequence[np.ndarray]
+    preditas: Sequence[np.ndarray],
+    referencias: Sequence[np.ndarray],
+    *,
+    vazio_vazio: float = 1.0,
 ) -> float:
     """Dice de um volume só: somas acumuladas antes da razão.
 
     Registrado ao lado do médio por imagem, nunca no lugar dele: é dominado
     pelas lesões grandes, que é exatamente o viés que a AVAL-01 evita.
+
+    `vazio_vazio` existe aqui pelo mesmo motivo de `dice_binario`, e com o
+    MESMO default: o cabeçalho deste módulo declara que o caso 0/0 é resolvido
+    por um valor **declarado**, nunca por aritmética — e esta função o embutia.
+    Se a Phase 5 reportasse o Dice por imagem com `vazio_vazio=0.0` (escolha
+    legítima), as duas métricas publicadas lado a lado passariam a usar
+    convenções opostas para o mesmo caso degenerado, sem nada no artefato
+    denunciando. O default não muda: nenhum número já medido se move.
     """
     _validar_pares(preditas, referencias)
     intersecao = 0
@@ -135,7 +146,7 @@ def dice_agregado(
         intersecao += int(np.logical_and(p, r).sum())
         soma += int(p.sum()) + int(r.sum())
     if soma == 0:
-        return 1.0
+        return float(vazio_vazio)
     return float(2.0 * intersecao / soma)
 
 
