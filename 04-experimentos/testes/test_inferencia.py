@@ -642,12 +642,29 @@ def _rodar_script(caminho_yaml, caminho_checkpoint, destino, device) -> None:
 
 
 def _exigir_identicos(primeiro: Path, segundo: Path) -> int:
+    """Identidade BYTE A BYTE, como o nome dos testes e o critério 3 do ROADMAP
+    afirmam.
+
+    `np.array_equal` compara valores e ignora dtype e ordem de memória — duas
+    coisas que vivem no cabeçalho do `.npy`. Para `uint8` e `float32` o
+    resultado costuma ser o mesmo na prática, mas a asserção seria mais fraca
+    do que a alegação, e é justamente a alegação que a Phase 5 herda.
+
+    A comparação numérica fica como DIAGNÓSTICO: saber se os bytes diferem por
+    valor ou só por cabeçalho é a primeira pergunta de quem for investigar.
+    """
     a = sorted(primeiro.rglob("*.npy"))
     b = sorted(segundo.rglob("*.npy"))
     assert a and len(a) == len(b)
     for esquerda, direita in zip(a, b, strict=True):
         assert esquerda.relative_to(primeiro) == direita.relative_to(segundo)
-        assert np.array_equal(np.load(esquerda), np.load(direita)), esquerda.name
+        if esquerda.read_bytes() != direita.read_bytes():
+            iguais_por_valor = np.array_equal(np.load(esquerda), np.load(direita))
+            raise AssertionError(
+                f"{esquerda.name} difere byte a byte entre as duas rodadas; "
+                f"iguais por valor: {iguais_por_valor} (se True, a divergência "
+                "está no cabeçalho do .npy — dtype ou ordem de memória)"
+            )
     return len(a)
 
 
