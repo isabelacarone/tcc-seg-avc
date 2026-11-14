@@ -106,6 +106,7 @@ from treinamento.configuracao import (  # noqa: E402
     ConfiguracaoExperimento,
     carregar_configuracao,
     configuracao_como_dicionario,
+    resolver_contido,
     resolver_raiz_saida,
 )
 from treinamento.conjunto_dados import ConjuntoSegmentacao  # noqa: E402
@@ -379,7 +380,18 @@ def inferir(
                     f"{SUBPASTA_PREDICOES}/{split}/{SUBPASTA_MASCARA}/"
                     f"{registro.grupo}/{registro.id}.npy"
                 )
-                _gravar_npy(destino / relativo_mascara, mascara)
+                # `grupo` e `id` vêm do CSV, e `_gravar_npy` cria os diretórios
+                # no caminho: sem a contenção, um `id` como `../../melhor`
+                # escreveria fora do destino (mesma guarda de `versao_cache` e
+                # de `resolver_diretorio_execucao`).
+                _gravar_npy(
+                    resolver_contido(
+                        destino,
+                        relativo_mascara,
+                        descricao=f"a máscara predita do registro {registro.id!r}",
+                    ),
+                    mascara,
+                )
 
                 relativo_probabilidade = ""
                 if grava_probabilidade:
@@ -388,7 +400,14 @@ def inferir(
                         f"{registro.grupo}/{registro.id}.npy"
                     )
                     _gravar_npy(
-                        destino / relativo_probabilidade, probabilidade
+                        resolver_contido(
+                            destino,
+                            relativo_probabilidade,
+                            descricao=(
+                                f"a probabilidade do registro {registro.id!r}"
+                            ),
+                        ),
+                        probabilidade,
                     )
 
                 linhas.append(

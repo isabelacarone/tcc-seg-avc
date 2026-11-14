@@ -647,6 +647,32 @@ def resolver_raiz_saida(valor_config: str | None) -> Path:
     return raiz
 
 
+def resolver_contido(raiz: Path, relativo: str, *, descricao: str) -> Path:
+    """`raiz / relativo` resolvido e validado como CONTIDO em `raiz`.
+
+    Mesma guarda de `resolver_diretorio_execucao` e de
+    `preprocessamento.versao_cache`, aplicada ao terceiro lugar em que um
+    caminho é montado a partir de dado externo: os campos do `split_interno.csv`
+    (`id`, `grupo`, `caminho_hu`, `caminho_mascara`). O CSV real é versionado,
+    mas o caminho dele é parâmetro de linha de comando
+    (`--set preprocessamento.caminho_split_interno=...`), então o conteúdo não é
+    confiável por construção — um `id` como `../../melhor` ou um `caminho_hu`
+    absoluto leria ou escreveria fora da raiz pretendida, e quem grava cria os
+    diretórios no caminho.
+
+    `descricao` entra na mensagem para que o erro diga QUAL campo escapou, e
+    não só que algum caminho escapou.
+    """
+    raiz_resolvida = Path(raiz).resolve()
+    destino = (raiz_resolvida / relativo).resolve()
+    if destino == raiz_resolvida or raiz_resolvida not in destino.parents:
+        raise ValueError(
+            f"{descricao} escaparia da raiz; recebido {relativo!r}, que resolve "
+            f"para {destino} fora de {raiz_resolvida}"
+        )
+    return destino
+
+
 def resolver_diretorio_execucao(raiz: Path, nome: str) -> Path:
     """Caminho da execução, validado como contido na raiz configurada.
 

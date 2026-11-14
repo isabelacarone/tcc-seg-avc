@@ -56,7 +56,11 @@ import torch
 from scipy.ndimage import affine_transform
 from torch.utils.data import Dataset, Sampler
 
-from treinamento.configuracao import ConfiguracaoAugmentacao, ConfiguracaoJanelas
+from treinamento.configuracao import (
+    ConfiguracaoAugmentacao,
+    ConfiguracaoJanelas,
+    resolver_contido,
+)
 from treinamento.dados import RegistroSplit
 from treinamento.imagem import HU_MINIMO, montar_canais
 
@@ -274,8 +278,19 @@ class ConjuntoSegmentacao(Dataset):
     def __getitem__(self, indice: int) -> tuple[torch.Tensor, torch.Tensor]:
         """Devolve `(2, H, W) float32` e `(H, W) int64`."""
         registro = self._registros[indice]
-        caminho_hu = self._raiz_cache / registro.caminho_hu
-        caminho_mascara = self._raiz_cache / registro.caminho_mascara
+        # `caminho_hu`/`caminho_mascara` vêm do CSV, cujo caminho é parâmetro
+        # de linha de comando: um valor absoluto ou com `..` leria fora do
+        # cache. Mesma guarda de `preprocessamento.versao_cache`.
+        caminho_hu = resolver_contido(
+            self._raiz_cache,
+            registro.caminho_hu,
+            descricao=f"caminho_hu do registro {registro.id!r}",
+        )
+        caminho_mascara = resolver_contido(
+            self._raiz_cache,
+            registro.caminho_mascara,
+            descricao=f"caminho_mascara do registro {registro.id!r}",
+        )
         hu = np.load(caminho_hu).astype(np.float32)
         mascara = np.load(caminho_mascara).astype(np.uint8)
         self._validar_forma(hu, caminho_hu)

@@ -20,6 +20,7 @@ Puros e determinísticos: só `tmp_path`, sem GPU e sem a base real.
 from __future__ import annotations
 
 import ast
+import dataclasses
 from pathlib import Path
 
 import numpy as np
@@ -318,6 +319,33 @@ def test_conjunto_dados_recusa_shape_nao_quadrado_citando_o_shape(cache_sintetic
     np.save(caminho, np.zeros((64, 32), dtype=np.int16))
     with pytest.raises(ValueError, match=r"\(64, 32\)"):
         conjunto[0]
+
+
+@pytest.mark.parametrize(
+    "escapatoria", ["../../fora/0001.npy", "C:/Windows/temp/0001.npy"]
+)
+def test_conjunto_dados_recusa_caminho_que_escapa_do_cache(
+    cache_sintetico, escapatoria
+):
+    """WR-06: `raiz_cache / registro.caminho_hu` confiava no conteúdo do CSV.
+
+    O CSV real é versionado, mas o caminho dele é parâmetro de linha de comando
+    (`--set preprocessamento.caminho_split_interno=...`) e o smoke test já o
+    usa assim — o conteúdo não é confiável por construção. O repositório já
+    aplica esta guarda em `versao_cache` e em `resolver_diretorio_execucao`.
+    """
+    registros = carregar_split(cache_sintetico.caminho_csv, "treino")
+    adulterado = dataclasses.replace(registros[0], caminho_hu=escapatoria)
+    conjunto = ConjuntoSegmentacao(
+        [adulterado],
+        cache_sintetico.raiz_cache,
+        JANELAS_DO_PROTOCOLO,
+        multiplo_de_lado=MULTIPLO_DE_LADO,
+    )
+    with pytest.raises(ValueError) as erro:
+        conjunto[0]
+    assert "escaparia" in str(erro.value)
+    assert adulterado.id in str(erro.value)
 
 
 @pytest.mark.parametrize("valor", [0, -32, 48])

@@ -263,6 +263,46 @@ def test_versao_de_cache_divergente_falha(treino_minimo, cache_sintetico, tmp_pa
         )
 
 
+@pytest.mark.parametrize(
+    "escapatoria",
+    # O caminho relativo precisa subir os QUATRO níveis de
+    # `predicoes/<split>/mascara/<grupo>/` antes de escapar; `../..` sozinho
+    # ainda cairia dentro do destino, e o teste passaria sem provar nada.
+    ["../../../../../melhor", "C:/Windows/temp/intruso"],
+)
+def test_predicao_nao_escapa_do_destino(
+    treino_minimo, cache_sintetico, tmp_path, escapatoria
+):
+    """WR-06: `destino / f"predicoes/{split}/mascara/{grupo}/{id}.npy"` confiava
+    no conteúdo do CSV, e `_gravar_npy` cria os diretórios no caminho.
+
+    O CSV real é versionado, mas o caminho dele é parâmetro de linha de comando
+    e o smoke test já o usa assim.
+    """
+    import dataclasses
+
+    from treinamento.dados import carregar_split
+
+    caminho_yaml, diretorio = treino_minimo
+    registros = carregar_split(cache_sintetico.caminho_csv, "validacao")
+    adulterados = [dataclasses.replace(registros[0], id=escapatoria)]
+    modelo, ckpt = inferencia.carregar_checkpoint(diretorio / laco.ARQUIVO_MELHOR)
+    config = inferencia.carregar_configuracao(caminho_yaml)
+
+    with pytest.raises(ValueError) as erro:
+        inferencia.inferir(
+            modelo,
+            adulterados,
+            config=config,
+            raiz_cache=cache_sintetico.raiz_cache,
+            destino=tmp_path / "saida-escape",
+            split="validacao",
+            limiar=float(ckpt["limiar"]),
+            device="cpu",
+        )
+    assert "escaparia" in str(erro.value)
+
+
 def test_checkpoint_sem_o_bloco_comparado_falha_citando_o_bloco(treino_minimo):
     """Um checkpoint de outra versão do laço não pode sair como `KeyError` nu.
 
