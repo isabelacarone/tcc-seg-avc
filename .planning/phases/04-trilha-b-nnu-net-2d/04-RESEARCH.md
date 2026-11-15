@@ -862,19 +862,43 @@ Fase de pesquisa local, sem rede, sem autenticação, sem entrada de terceiros. 
 
 ## Open Questions
 
-1. **Spacing uniforme (1,0) ou spacing real no NIfTI?** (§3.4)
+1. **Spacing uniforme (1,0) ou spacing real no NIfTI?** (§3.4) — **(RESOLVED)**
+   - Fechada pela **D-54** (`04-CONTEXT.md`, adendo pós-pesquisa): spacing artificial (1,0; 1,0)
+     uniforme, para que a reamostragem do nnU-Net seja no-op e a grade continue compartilhada com
+     a U-Net. A ser declarado no artigo, porque um leitor que abra os NIfTI verá spacing fictício.
+   - Implementada em `04-01-PLAN.md`, Tarefa 2 (`test_nifti_tem_spacing_uniforme`) e conferida
+     sobre a base real em `04-02-PLAN.md`, Tarefa 1, Passo 3
+     (`original_median_shape_after_transp == [1, 512, 512]`).
    - Sabe-se: com spacing real e heterogêneo, o nnU-Net reamostra para a mediana e treina noutra grade; as predições voltam a 512×512 de qualquer modo.
    - Não se sabe: se a usuária lê a D-49 ("a geometria é compartilhada") como obrigação sobre a grade de **treino** ou apenas sobre a grade das **predições**.
    - Recomendação: spacing uniforme, e **checkpoint humano** — afeta um parágrafo de métodos do artigo.
 
-2. **Manter o TTA por espelhamento?** (§7.3)
+2. **Manter o TTA por espelhamento?** (§7.3) — **(RESOLVED)**
+   - Fechada pela **D-55**: o TTA por espelhamento fica **ligado**, como quarta assimetria
+     deliberada, pela mesma lógica da D-49 — desligá-lo seria avaliar um nnU-Net mutilado.
+   - Implementada em `04-03-PLAN.md`, Tarefa 1 (`tta_espelhamento: true` no `predicoes.json`,
+     travado por teste) e declarada na lista de assimetrias da Tarefa 3.
    - Sabe-se: `perform_actual_validation` o liga sem flag; desligá-lo exige a variante `_NoMirroring`, que também muda a augmentação de treino.
    - Recomendação: manter (é o método) e declarar como quarta assimetria. **Checkpoint humano.**
 
-3. **Qual o conjunto exato de validação da Phase 3?** (A7)
-   - Resolver por leitura de `tcc-runs/unet-base-20261114-193853/predicoes/validacao/predicoes.csv` — 10 segundos, e é pré-requisito de todo o resto. Deve ser a **primeira** tarefa de leitura do plano.
+3. **Qual o conjunto exato de validação da Phase 3?** (A7) — **(RESOLVED — respondido empiricamente em 2026-11-15)**
+   - Lido em `tcc-runs/unet-base-20261114-193853/predicoes/validacao/predicoes.csv`: a U-Net
+     inferiu as **997** imagens do split `validacao`, **sem filtro de classe** — 664 `Normal`,
+     171 `Ischemia` e 162 `Bleeding` —, batendo exatamente com o `split_interno.csv` congelado.
+   - Consequência para o plano: o dataset nnU-Net leva os 997 inteiros para `imagesTr`
+     (§1.4), e o pareamento das duas arquiteturas vira teste em `04-03-PLAN.md`, Tarefa 3
+     (`test_pareamento_exato_com_as_predicoes_da_unet`), que compara o conjunto de `(grupo, id)`
+     dos **dois** `predicoes.csv`. Comparar só contra o CSV congelado provaria menos: provaria
+     que cada arquitetura é consistente consigo mesma, não que as duas listas são a mesma lista
+     — e é a mesma lista que a avaliação pareada da Phase 5 exige.
 
-4. **O que fazer se a rodada de 1 época mostrar que 250 épocas levam 20h, não 10?**
+4. **O que fazer se a rodada de 1 época mostrar que 250 épocas levam 20h, não 10?** — **(RESOLVED — encaminhada, não decidida pelo planejador)**
+   - A recomendação foi adotada: `04-02-PLAN.md` termina num `checkpoint:decision` **bloqueante**,
+     com o tempo por época medido e a extrapolação na mão, e três opções explícitas
+     (`manter-250`, `reduzir`, `replanejar-vram`). A opção `reduzir` traz escrito o custo que a
+     torna cara: 100 épocas dão 25.000 atualizações contra as 24.375 da U-Net, razão de 1,03× —
+     o argumento "2,6×" da D-53 deixa de existir. A decisão é da usuária; o planejador só a
+     coloca antes do fato irreversível.
    - Sabe-se: a D-53 recusou 500 épocas por custo; 250 era a escolha de ~10h.
    - Não se sabe: se 20h é aceitável, ou se a decisão volta a 100 épocas (variante que existe, 25.000 atualizações — ainda acima das 24.375 da U-Net, mas por uma margem que destrói o argumento "2,6×").
    - Recomendação: **checkpoint humano com o número medido na mão**, antes de lançar a rodada longa. É exatamente o padrão dos 3 checkpoints da Phase 2 e dos 2 da Phase 3: parar antes do fato irreversível.
