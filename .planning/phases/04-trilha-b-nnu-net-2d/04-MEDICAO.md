@@ -134,3 +134,25 @@ O pico de treino (4.587 MiB) e o de validação (1.683 MiB) estão **ambos abaix
 `LIMITE_VRAM_MIB = 5632`. A condição de parada do plano não disparou: a opção
 `replanejar-vram` **não é necessária**. O que resta é a escolha de orçamento de épocas, que é
 da usuária — ver o checkpoint do plano 04-02.
+
+## Autorização da usuária (checkpoint do 04-02, 2026-11-15)
+
+Opção escolhida: **`manter-250`** — lançar a rodada longa com `nnUNetTrainer_250epochs`, como a
+D-53 decidiu. Os números medidos sustentaram a escolha: pico de treino de 4.587 MiB contra o teto
+de 5.632 MiB (18,6% de margem), pico de validação de apenas 1.683 MiB e 162,8 s/época →
+≈ 11 h 21 min. A opção `replanejar-vram` foi explicitamente dispensada, e o orçamento de épocas
+não foi reduzido: o argumento de 2,6× atualizações contra a U-Net de referência fica intacto.
+
+**O nome do plano não mudou: `nnUNetPlans_6GB`.** É daqui que o plano 04-03 o lê, para o `-p` e
+para os caminhos de `$nnUNet_results` (`<trainer>__nnUNetPlans_6GB__2d`).
+
+Os três operacionais, confirmados pela usuária antes da noite de máquina:
+
+1. `C:\dev\uvv\tcc-runs` **excluído do Microsoft Defender** — feito pela usuária e confirmado. É a
+   mitigação do modo de queda conhecido (antivírus segurando handle num `.b2nd` durante o export
+   de segmentação).
+2. A máquina **não será usada** durante as ~11h20 da rodada — a recomendação operacional herdada
+   da Phase 3.
+3. Disco: **252 GiB livres** em `C:`, folga ampla para `nnUNet_results` mais os `.npz` dos 997.
+
+A rodada longa **não foi lançada neste plano**: ela e seus artefatos pertencem ao plano 04-03.
