@@ -437,3 +437,53 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "gpu" in item.keywords:
             item.add_marker(pular)
+
+
+# --- Phase 4: mini-dataset no formato nnU-Net ---------------------------------
+
+
+@dataclass(frozen=True)
+class DatasetNnunetSintetico:
+    """Dataset nnU-Net convertido a partir do `cache_sintetico`.
+
+    `registros` sao os RegistroSplit EFETIVAMENTE convertidos, devolvidos
+    separados para que um teste possa confrontar o NIfTI gravado com o `.npy`
+    de origem sem reparsear nome de arquivo.
+    """
+
+    cache: CacheSintetico
+    pasta_dataset: Path
+    registros: list
+    convertidos: int
+
+
+@pytest.fixture
+def dataset_nnunet_sintetico(cache_sintetico, tmp_path):
+    """Mini-dataset nnU-Net, sem GPU e sem a base real.
+
+    Mesma regra da `cache_sintetico`: a fixture **compoe** as funcoes reais de
+    caminho e de selecao (`caminhos.pasta_dataset`, `conversao.selecionar_casos`,
+    `conversao.converter`) em vez de escrever o layout a mao. Uma fixture que
+    montasse `imagesTr/` por conta propria poderia discordar do codigo, e o
+    teste passaria descrevendo um layout que a CLI nao produz.
+    """
+    from nnunet_trilha_b import caminhos
+    from nnunet_trilha_b.conversao import converter, selecionar_casos
+    from treinamento.dados import carregar_split
+
+    pasta_dataset = caminhos.pasta_dataset(tmp_path / "nnunet" / "raw")
+    convertidos = converter(
+        caminho_csv=cache_sintetico.caminho_csv,
+        raiz_cache=cache_sintetico.raiz_cache,
+        pasta_dataset=pasta_dataset,
+    )
+    registros = selecionar_casos(
+        carregar_split(cache_sintetico.caminho_csv, "treino"),
+        carregar_split(cache_sintetico.caminho_csv, "validacao"),
+    )
+    return DatasetNnunetSintetico(
+        cache=cache_sintetico,
+        pasta_dataset=pasta_dataset,
+        registros=registros,
+        convertidos=convertidos,
+    )
