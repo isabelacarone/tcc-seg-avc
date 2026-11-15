@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: Phase 4 planejada (3 planos, verificados em 2 iteracoes)
-last_updated: "2026-11-15T19:34:42.366Z"
-last_activity: 2026-11-14
+status: executing
+stopped_at: Phase 04 plano 01 concluido (conversor nnU-Net e splits_final.json)
+last_updated: "2026-11-15T21:30:59.888Z"
+last_activity: 2026-11-15
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 18
-  completed_plans: 15
+  completed_plans: 16
   percent: 43
 ---
 
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-10)
 
 **Core value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
-**Current focus:** Phase 4 — trilha b — nnu net 2d
+**Current focus:** Phase 04 — trilha-b-nnu-net-2d
 
 ## Current Position
 
-Phase: 4
-Plan: Not started
-Status: Ready to plan
+Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
+Plan: 2 of 3
+Status: Executing Phase 04 — plano 01 concluído, próximo é o 04-02 (usa GPU e a base real)
         **Phase 3 fechada em 2026-11-13.** Os 4 critérios do ROADMAP provados:
         treino fim a fim na RTX 2060 conferido pela pesquisadora (2 épocas,
         Dice de validação 0,5846, 750 positivas por época batendo com as 750
@@ -74,7 +74,7 @@ Status: Ready to plan
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-11-14
+Last activity: 2026-11-15
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -86,7 +86,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [██████████] 100%
+Progress: [█████████░] 89%
 
 ## Performance Metrics
 
@@ -121,6 +121,7 @@ Progress: [██████████] 100%
 | Phase 03 P05 | ~50min | 3 tasks | 5 files |
 | Phase 3 P6 | ~65min | 3 tasks | 2 files |
 | Phase 3 P7 | ~175min | 3 tasks | 3 files |
+| Phase 04 P01 | ~55min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -151,6 +152,9 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-07: o pico de VRAM da RTX 2060 vem da VALIDACAO em fp32 (avaliar roda fora do autocast), nao do passo de treino — a dobra de precisao mais que anula a economia do no_grad. Treino 3,76 GiB alocados / 4,12 reservados; validacao 4,57 / 4,96 contra os 6,00 GiB da placa. Envolver a validacao em autocast dobraria a margem MAS mudaria o Dice por epoca, que escolhe o melhor.pth: e protocolo, nao otimizacao, e por isso nao foi feito
 - [Phase 3]: 03-07: a divergencia 3,76 vs 1,92 GiB previstos e falha da ESTIMATIVA (nao modelava as ativacoes guardadas para o backward), nao do codigo — parametros travados por teste em 20,61 M e pico reproduzivel ao MiB. Nenhuma acao depende da resposta, entao nao virou investigacao
 - [Phase 3]: 03-07: limiar calibrado pousou na borda da grade (0,95) com taxa de FP 1,0 apos 2 epocas. Grade da D-44 NAO foi mexida. Criterio de quando vira problema: se apos o treino completo o limiar continuar na borda E a FP perto de 1,0, a grade esta estreita demais — discussao de protocolo, nao ajuste silencioso
+- [04-01] O splits_final.json e a conversao compartilham UMA selecionar_casos: duas copias da regra produziriam um split que discorda do conteudo de imagesTr
+- [04-01] Com uv 0.12.23 as duas formas resolvem os console scripts do nnU-Net; a canonica e uv run --group nnunet, que nao depende do uv nao podar grupos nao-default
+- [04-01] O pacote chama-se nnunet_trilha_b: com pythonpath=04-experimentos, um pacote nosso chamado nnunet sombrearia o do nnU-Net v1 na sessao inteira
 
 ### Pending Todos
 
@@ -193,6 +197,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-15T19:34:42.351Z
-Stopped at: Phase 4 planejada (3 planos, verificados em 2 iteracoes)
-Resume file: .planning/phases/04-trilha-b-nnu-net-2d/04-01-PLAN.md
+Last session: 2026-11-15T21:30:48.282Z
+Stopped at: Phase 04 plano 01 concluido (conversor nnU-Net e splits_final.json)
+Resume file: .planning/phases/04-trilha-b-nnu-net-2d/04-02-PLAN.md

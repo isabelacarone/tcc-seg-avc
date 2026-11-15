@@ -89,7 +89,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEG-02 | Phase 3 | Complete (03-05: `metricas.csv` + `metricas.jsonl` por época, `melhor.pth`/`ultimo.pth` gravados em `<raiz_saida>` fora do sync do OneDrive por D-12, parada antecipada por paciência sobre o Dice de validação por D-38) |
 | SEG-04a | Phase 3 | Complete (03-06: 997 máscaras `uint8` de validação + mapas de probabilidade `float32` só na validação; limiar vindo do checkpoint, sem `--limiar` na CLI) |
 | SEG-04b | Phase 5 | Pending (máscaras do teste congelado, por `avaliacao/`, D-22) |
-| SEG-03 | Phase 4 | Pending |
+| SEG-03 | Phase 4 | Partial (04-01: base convertida para o formato nnU-Net e splits_final.json imposto; o treino pelo framework é 04-02/04-03) |
 | AVAL-01 | Phase 5 | Pending |
 | AVAL-02 | Phase 5 | Pending |
 | AVAL-03 | Phase 5 | Pending |
