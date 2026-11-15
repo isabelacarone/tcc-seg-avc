@@ -88,11 +88,12 @@ Plans:
   1. Base convertida para o formato nnU-Net com script versionado e auditável
   2. Splits do nnU-Net correspondem 1:1 aos CSVs versionados (sem re-split interno)
   3. Treino nnunetv2 completa em GPU local e as predições de validação são exportadas no mesmo formato usado pela avaliação
-**Plans**: 2 plans
+**Plans**: 3 plans
 
 Plans:
-- [ ] 04-01: Conversão da base para o formato nnU-Net com imposição dos splits versionados
-- [ ] 04-02: Treino nnunetv2 2D e exportação de predições
+- [ ] 04-01-PLAN.md — Ambiente nnU-Net, conversor idempotente para NIfTI 2D e imposição dos splits congelados (wave 1)
+- [ ] 04-02-PLAN.md — Conversão da base real, planejamento sob 5,5 GB, artefatos citáveis e medição de 1 época (wave 2)
+- [ ] 04-03-PLAN.md — Exportador para o contrato da Phase 5, rodada de 250 épocas e prova por artefato (wave 3)
 
 ### Phase 5: Avaliação de Segmentação
 **Goal**: Métricas do protocolo calculadas sobre o teste congelado para U-Net e nnU-Net, com ICs por bootstrap e relatório que declara as limitações
