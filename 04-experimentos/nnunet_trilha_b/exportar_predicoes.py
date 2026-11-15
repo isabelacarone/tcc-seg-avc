@@ -1,0 +1,520 @@
+"""Predições do nnU-Net no contrato de leitura da Phase 5 (SEG-03, critério 3).
+
+Converte o `validation/` que o `nnUNetv2_train` escreve de graça ao fim do
+treino para **exatamente** a árvore que `treinamento/inferencia.py` produz para
+a U-Net:
+
+    <destino>/predicoes/validacao/mascara/<grupo>/<id>.npy        uint8 {0,1}
+    <destino>/predicoes/validacao/probabilidade/<grupo>/<id>.npy  float32
+    <destino>/predicoes/validacao/predicoes.csv
+    <destino>/predicoes/validacao/predicoes.json
+
+Uso
+---
+    source 01-ambiente/guarda_nnunet.sh && uv run python \\
+        04-experimentos/nnunet_trilha_b/exportar_predicoes.py \\
+        --raiz-validacao "$nnUNet_results/Dataset501_AVCTC2D/<trainer>__<plano>__2d/fold_0/validation" \\
+        --conversao-csv "$nnUNet_raw/Dataset501_AVCTC2D/conversao.csv" \\
+        --destino "$TCC_EXECUCAO_NNUNET"
+
+AS CONSTANTES SÃO IMPORTADAS, NUNCA REDIGITADAS
+------------------------------------------------
+`COLUNAS_PREDICOES`, os nomes de subpasta e os de arquivo vêm de
+`treinamento.inferencia`. A Phase 5 não pode saber de qual arquitetura veio uma
+máscara — ela só lê o índice —, e duas listas de colunas que precisam ser
+iguais, morando em arquivos diferentes, divergem.
+
+O `predicoes.json` É SUPERCONJUNTO DO DA U-NET, E O CONTRATO É DE AUSÊNCIA
+---------------------------------------------------------------------------
+As 14 chaves de `inferencia.CHAVES_PREDICOES_JSON` são gravadas, na mesma
+ordem, e **onze** chaves novas vêm por cima. Duas delas são instrução para a
+Phase 5, e só o nnU-Net as grava:
+
+    metodo = meta.get("metodo_de_decisao", "limiar")   # ausente => U-Net (legado)
+    calibrado = meta.get("limiar_calibrado", True)     # ausente => limiar calibrado
+
+`limiar` é `None` aqui, e **nunca 0,5**: o nnU-Net decide por `argmax`, não
+houve calibração e a D-44 não se aplica. Gravar `0.5` afirmaria uma calibração
+que não existiu. Um `float(meta["limiar"])` ingênuo do lado da Phase 5 levanta
+`TypeError`, e um `meta["metodo_de_decisao"]` direto levanta `KeyError` sobre o
+artefato da U-Net que já está em disco — daí o contrato ser por ausência: a
+U-Net **não ganha** chave nova, porque isso criaria um segundo formato de
+`predicoes.json` da U-Net, indistinguível do primeiro.
+
+OS FLAGS DE DETERMINISMO DESCREVEM O TREINO, NÃO ESTE PROCESSO
+---------------------------------------------------------------
+`determinismo`, `cudnn_benchmark` e `cudnn_deterministic` são gravados a partir
+de `FLAGS_TREINO_NNUNET`, que é o estado que `nnunetv2/run/run_training.py`
+(linhas 195-197 da 2.8.1) impõe ao processo de treino — não o estado deste
+processo de exportação, que não treinou nada. Ler os flags aqui descreveria o
+exportador e não a rodada, e é a rodada que a Phase 5 precisa saber como foi
+produzida. Pela mesma razão `epoca_do_checkpoint`, `patch_size`, `batch_size` e
+`device` são **lidos** dos artefatos do treino, nunca digitados.
+
+Falha fechada (D-18): nenhum `try/except` largo. `.npz` ausente, `case_id` fora
+do `conversao.csv`, dtype ou forma inesperados **param** a exportação, com o
+valor recebido na mensagem.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+from importlib import metadata
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import SimpleITK as sitk
+import torch
+
+# Rodado como script, o Python põe `04-experimentos/nnunet_trilha_b/` em
+# sys.path[0] e `from treinamento...` não resolve. Mesma consequência da D-16
+# já tratada nos outros scripts: `04-experimentos` começa com dígito e nunca
+# pode ser um pacote.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from nnunet_trilha_b import caminhos  # noqa: E402
+from nnunet_trilha_b.conversao import par_do_case_id  # noqa: E402
+from preprocessamento.materializar import escrever_csv  # noqa: E402
+from treinamento import inferencia  # noqa: E402
+from treinamento.configuracao import (  # noqa: E402
+    carregar_configuracao,
+    resolver_contido,
+)
+from treinamento.proveniencia import commit_git  # noqa: E402
+
+RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
+
+CONFIGURACAO_PADRAO = "04-experimentos/configuracoes/unet-base.yaml"
+
+# Chave do `.npz` do nnU-Net 2.8.1 e o canal da classe de hemorragia dentro
+# dele. O array tem forma (n_classes, 1, H, W) — a dimensão 1 é o eixo z de um
+# caso 2D promovido a 3D pelo framework.
+CHAVE_PROBABILIDADES = "probabilities"
+CANAL_HEMORRAGIA = 1
+
+ARQUIVO_PLANS = "plans.json"
+ARQUIVO_DEBUG = "debug.json"
+PADRAO_LOG_TREINO = "training_log_*.txt"
+NOME_CHECKPOINT = "checkpoint_final.pth"
+
+# Estado que `nnunetv2/run/run_training.py:195-197` impõe ao processo de
+# TREINO. Ver o bloco em caixa alta da docstring: estes três valores descrevem
+# a rodada, não este processo.
+FLAGS_TREINO_NNUNET = {
+    "determinismo": False,
+    "cudnn_deterministic": False,
+    "cudnn_benchmark": True,
+}
+
+
+def _ler_indice_conversao(caminho: Path) -> dict[str, dict[str, str]]:
+    """`conversao.csv` indexado por `case_id`.
+
+    A tradução `case_id` → (`grupo`, `id`) passa pelo ÍNDICE e não só por
+    `par_do_case_id`: o índice é a fonte auditável, já traz `classe` e `split`,
+    e é ele que prova que o caso exportado é um caso convertido por nós.
+    """
+    caminho = Path(caminho)
+    if not caminho.is_file():
+        raise FileNotFoundError(
+            f"índice de conversão ausente em {caminho}; ele é gerado por "
+            "nnunet_trilha_b/conversao.py junto do dataset"
+        )
+    with caminho.open(encoding="utf-8", newline="") as fh:
+        linhas = list(csv.DictReader(fh))
+    indice: dict[str, dict[str, str]] = {}
+    for linha in linhas:
+        indice[linha["case_id"]] = linha
+    if not indice:
+        raise ValueError(f"o índice de conversão {caminho} está vazio")
+    return indice
+
+
+def _pasta_execucao(raiz_validacao: Path) -> tuple[Path, Path]:
+    """`(fold, base)` a partir de `<base>/fold_<N>/validation`."""
+    fold = raiz_validacao.parent
+    return fold, fold.parent
+
+
+def _identificadores_da_execucao(raiz_validacao: Path) -> dict[str, Any]:
+    """`trainer`, `plans_identifier`, `configuration` e `fold` do caminho.
+
+    O nnU-Net codifica os três primeiros no nome do diretório de resultados
+    (`<trainer>__<plano>__<config>`) e o fold no subdiretório. Lê-los daqui é
+    o que impede o artefato de declarar um plano e ter sido treinado com outro.
+    """
+    fold, base = _pasta_execucao(raiz_validacao)
+    partes = base.name.split("__")
+    if len(partes) != 3:
+        raise ValueError(
+            f"o diretório de resultados {base.name!r} não tem a forma "
+            "<trainer>__<plano>__<configuracao> esperada do nnU-Net v2"
+        )
+    if not fold.name.startswith("fold_"):
+        raise ValueError(
+            f"o diretório {fold.name!r} não tem a forma fold_<N>; a raiz de "
+            "validação deve ser <...>/fold_<N>/validation"
+        )
+    trainer, plano, configuracao = partes
+    return {
+        "trainer": trainer,
+        "plans_identifier": plano,
+        "configuration": configuracao,
+        "fold": int(fold.name.removeprefix("fold_")),
+    }
+
+
+def _ler_plans(base: Path, configuracao: str) -> dict[str, Any]:
+    """`patch_size`/`batch_size` EFETIVOS, lidos do plano da própria execução."""
+    caminho = base / ARQUIVO_PLANS
+    if not caminho.is_file():
+        raise FileNotFoundError(
+            f"{ARQUIVO_PLANS} ausente em {caminho}; o nnUNetTrainer o grava na "
+            "raiz da execução ao iniciar o treino"
+        )
+    plans = json.loads(caminho.read_text(encoding="utf-8"))
+    if configuracao not in plans.get("configurations", {}):
+        raise ValueError(
+            f"a configuração {configuracao!r} não existe em {caminho}; "
+            f"presentes: {sorted(plans.get('configurations', {}))}"
+        )
+    bloco = plans["configurations"][configuracao]
+    return {
+        "patch_size": bloco["patch_size"],
+        "batch_size": bloco["batch_size"],
+    }
+
+
+def _epoca_do_checkpoint(fold: Path) -> int:
+    """Épocas efetivamente executadas, LIDAS — nunca a constante 250 digitada.
+
+    O log é a fonte preferida porque registra o que aconteceu; o `debug.json`
+    registra o que foi pedido (`num_epochs`) e entra só como segunda opção.
+    Nenhuma das duas presentes é erro: um número inventado aqui seria
+    proveniência falsa, que é pior que exportação recusada.
+    """
+    logs = sorted(fold.glob(PADRAO_LOG_TREINO))
+    if logs:
+        numeros = [
+            int(achado)
+            for achado in re.findall(
+                r"^Epoch (\d+)$", logs[-1].read_text(encoding="utf-8", errors="replace"),
+                flags=re.MULTILINE,
+            )
+        ]
+        if numeros:
+            # O nnU-Net numera a partir de zero: a última linha `Epoch 249` são
+            # 250 épocas executadas.
+            return max(numeros) + 1
+
+    caminho_debug = fold / ARQUIVO_DEBUG
+    if caminho_debug.is_file():
+        debug = json.loads(caminho_debug.read_text(encoding="utf-8"))
+        if "num_epochs" in debug:
+            return int(debug["num_epochs"])
+
+    raise ValueError(
+        f"não foi possível LER a época do checkpoint em {fold}: nem "
+        f"{PADRAO_LOG_TREINO} com linhas 'Epoch <n>' nem {ARQUIVO_DEBUG} com "
+        "'num_epochs'. Digitar o número aqui seria proveniência falsa."
+    )
+
+
+def _device_do_treino(fold: Path) -> str:
+    """Dispositivo da RODADA, do `debug.json` ou do log. Ausência é erro."""
+    caminho_debug = fold / ARQUIVO_DEBUG
+    if caminho_debug.is_file():
+        debug = json.loads(caminho_debug.read_text(encoding="utf-8"))
+        if debug.get("device"):
+            return str(debug["device"])
+
+    logs = sorted(fold.glob(PADRAO_LOG_TREINO))
+    for log in reversed(logs):
+        achado = re.search(
+            r"Using device:\s*(\S+)", log.read_text(encoding="utf-8", errors="replace")
+        )
+        if achado:
+            return achado.group(1)
+
+    raise ValueError(
+        f"não foi possível ler o device da rodada em {fold} (nem "
+        f"{ARQUIVO_DEBUG} com 'device', nem 'Using device:' no log)"
+    )
+
+
+def _ler_mascara(caminho: Path) -> np.ndarray:
+    """NIfTI do nnU-Net → `uint8` 2D em {0,1}, com validação fechada."""
+    arranjo = sitk.GetArrayFromImage(sitk.ReadImage(str(caminho)))
+    arranjo = np.squeeze(arranjo)
+    if arranjo.ndim != 2:
+        raise ValueError(
+            f"a predição {caminho} tem forma {arranjo.shape} após remover eixos "
+            "unitários; esperava-se uma imagem 2D"
+        )
+    valores = set(np.unique(arranjo).tolist())
+    if not valores.issubset({0, 1}):
+        raise ValueError(
+            f"a predição {caminho} tem valores {sorted(valores)}; a máscara "
+            "binária da Trilha B só pode conter 0 e 1"
+        )
+    return arranjo.astype(np.uint8)
+
+
+def _ler_probabilidade(caminho: Path, forma: tuple[int, int]) -> np.ndarray:
+    """`.npz` do nnU-Net → `float32` 2D da classe hemorragia."""
+    if not caminho.is_file():
+        raise FileNotFoundError(
+            f"mapa de probabilidade ausente em {caminho}; a rodada precisa ter "
+            "sido lançada com --npz, ou a Phase 5 fica sem curva ROC/PR"
+        )
+    with np.load(caminho) as arquivo:
+        if CHAVE_PROBABILIDADES not in arquivo:
+            raise ValueError(
+                f"{caminho} não tem a chave {CHAVE_PROBABILIDADES!r}; "
+                f"presentes: {sorted(arquivo.files)}"
+            )
+        bruto = arquivo[CHAVE_PROBABILIDADES]
+
+    if bruto.ndim < 3 or bruto.shape[0] <= CANAL_HEMORRAGIA:
+        raise ValueError(
+            f"{caminho} tem forma {bruto.shape}; esperava-se "
+            "(n_classes, 1, H, W) com ao menos duas classes"
+        )
+    probabilidade = np.squeeze(bruto[CANAL_HEMORRAGIA])
+    if probabilidade.shape != forma:
+        raise ValueError(
+            f"{caminho} tem probabilidade de forma {probabilidade.shape}, mas a "
+            f"máscara correspondente tem {forma}"
+        )
+    return probabilidade.astype(np.float32)
+
+
+def _gravar_npy(caminho: Path, arranjo: np.ndarray) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    np.save(caminho, arranjo, allow_pickle=False)
+
+
+def _metadados(
+    raiz_validacao: Path, *, n_imagens: int, caminho_split: Path
+) -> dict[str, Any]:
+    """As 14 chaves da U-Net, na ordem, mais as onze do nnU-Net."""
+    fold, base = _pasta_execucao(raiz_validacao)
+    identificadores = _identificadores_da_execucao(raiz_validacao)
+    plans = _ler_plans(base, identificadores["configuration"])
+
+    herdadas = {
+        # NUNCA 0,5: ver o bloco em caixa alta da docstring do módulo.
+        "limiar": None,
+        "checkpoint": NOME_CHECKPOINT,
+        "epoca_do_checkpoint": _epoca_do_checkpoint(fold),
+        "commit_git": commit_git(RAIZ_REPOSITORIO)["commit"],
+        "versao_torch": str(torch.__version__),
+        "split": inferencia.SPLIT_COM_PROBABILIDADE,
+        "n_imagens": n_imagens,
+        "device": _device_do_treino(fold),
+        **FLAGS_TREINO_NNUNET,
+        "cublas_workspace_config": os.environ.get(inferencia.VAR_CUBLAS),
+        "caminho_split_interno": str(caminho_split),
+        # `--npz` rodou: a Phase 5 não precisa adivinhar pelo disco.
+        "probabilidade_gravada": True,
+    }
+    # A ordem das 14 é contrato (ver `inferencia.CHAVES_PREDICOES_JSON`), e o
+    # `**FLAGS_TREINO_NNUNET` acima só casa com ela por coincidência de
+    # escrita. Reordenar explicitamente torna a coincidência desnecessária.
+    metadados = {chave: herdadas[chave] for chave in inferencia.CHAVES_PREDICOES_JSON}
+    metadados.update(identificadores)
+    metadados.update(plans)
+    metadados.update(
+        {
+            "nnunetv2_versao": metadata.version("nnunetv2"),
+            # D-45: "desligar o pós-processamento" significa literalmente não
+            # rodar `nnUNetv2_apply_postprocessing`.
+            "pos_processamento": False,
+            # D-55: o nnU-Net valida com espelhamento; a U-Net não.
+            "tta_espelhamento": True,
+            # A instrução que o `limiar: null` sozinho não daria.
+            "limiar_calibrado": False,
+            "metodo_de_decisao": "argmax",
+        }
+    )
+    return metadados
+
+
+def exportar(
+    raiz_validacao: Path,
+    destino: Path,
+    *,
+    conversao_csv: Path,
+    forcar: bool = False,
+) -> int:
+    """Converte `validation/` para a árvore de predições da Phase 5.
+
+    Devolve o número de casos exportados.
+    """
+    raiz_validacao = Path(raiz_validacao)
+    if not raiz_validacao.is_dir():
+        raise FileNotFoundError(
+            f"raiz de validação ausente em {raiz_validacao}; ela é criada pelo "
+            "próprio nnUNetv2_train ao fim do treino"
+        )
+    destino = Path(destino)
+    indice = _ler_indice_conversao(Path(conversao_csv))
+
+    split = inferencia.SPLIT_COM_PROBABILIDADE
+    raiz_split = destino / inferencia.SUBPASTA_PREDICOES / split
+    inferencia.exigir_predicoes_ausentes(raiz_split, forcar)
+
+    linhas: list[dict[str, str]] = []
+    for caminho_nifti in sorted(raiz_validacao.glob("*.nii.gz")):
+        case_id = caminho_nifti.name.removesuffix(".nii.gz")
+        registro = indice.get(case_id)
+        if registro is None:
+            raise ValueError(
+                f"o case_id {case_id!r}, predito em {caminho_nifti}, não existe "
+                f"no índice de conversão {conversao_csv}. A costura entre o nome "
+                "do arquivo e o par (grupo, id) do split congelado está rompida."
+            )
+        grupo, identificador = par_do_case_id(case_id)
+        if (grupo, identificador) != (registro["grupo"], registro["id"]):
+            raise ValueError(
+                f"o case_id {case_id!r} decompõe em {(grupo, identificador)}, mas "
+                f"o índice registra {(registro['grupo'], registro['id'])}"
+            )
+
+        mascara = _ler_mascara(caminho_nifti)
+        probabilidade = _ler_probabilidade(
+            caminho_nifti.with_name(f"{case_id}.npz"), mascara.shape
+        )
+
+        # Barra LITERAL, nunca `os.path.join`: no Windows ele gravaria `\` no
+        # índice e a Phase 5 não abriria o arquivo.
+        relativo_mascara = (
+            f"{inferencia.SUBPASTA_PREDICOES}/{split}/"
+            f"{inferencia.SUBPASTA_MASCARA}/{grupo}/{identificador}.npy"
+        )
+        relativo_probabilidade = (
+            f"{inferencia.SUBPASTA_PREDICOES}/{split}/"
+            f"{inferencia.SUBPASTA_PROBABILIDADE}/{grupo}/{identificador}.npy"
+        )
+        # `resolver_contido` e não concatenação: um `id` como `../../melhor`
+        # escreveria fora do destino (mesma guarda do `inferencia.py`).
+        _gravar_npy(
+            resolver_contido(
+                destino,
+                relativo_mascara,
+                descricao=f"a máscara predita do caso {case_id!r}",
+            ),
+            mascara,
+        )
+        _gravar_npy(
+            resolver_contido(
+                destino,
+                relativo_probabilidade,
+                descricao=f"a probabilidade do caso {case_id!r}",
+            ),
+            probabilidade,
+        )
+
+        linhas.append(
+            {
+                "id": registro["id"],
+                "grupo": registro["grupo"],
+                "classe": registro["classe"],
+                "split": split,
+                "caminho_predicao": relativo_mascara,
+                "caminho_probabilidade": relativo_probabilidade,
+                "area_predita_px": str(int(mascara.sum())),
+            }
+        )
+
+    if not linhas:
+        raise ValueError(
+            f"nenhum .nii.gz encontrado em {raiz_validacao}; não há o que exportar"
+        )
+
+    config = carregar_configuracao(str(RAIZ_REPOSITORIO / CONFIGURACAO_PADRAO), [])
+    caminho_split = Path(config.preprocessamento.caminho_split_interno)
+    if not caminho_split.is_absolute():
+        caminho_split = RAIZ_REPOSITORIO / caminho_split
+
+    raiz_split.mkdir(parents=True, exist_ok=True)
+    escrever_csv(
+        raiz_split / inferencia.ARQUIVO_INDICE_PREDICOES,
+        inferencia.COLUNAS_PREDICOES,
+        linhas,
+    )
+    metadados = _metadados(
+        raiz_validacao, n_imagens=len(linhas), caminho_split=caminho_split
+    )
+    # `newline="\n"` explícito: no Windows o padrão gravaria `\r\n` e o
+    # artefato de proveniência ficaria sujo para diff.
+    with (raiz_split / inferencia.ARQUIVO_METADADOS_PREDICOES).open(
+        "w", encoding="utf-8", newline="\n"
+    ) as fh:
+        fh.write(json.dumps(metadados, ensure_ascii=False, indent=2) + "\n")
+
+    return len(linhas)
+
+
+def construir_parser() -> argparse.ArgumentParser:
+    """Parser da CLI, exposto para que o teste o exercite sem subprocesso."""
+    parser = argparse.ArgumentParser(
+        description=(
+            "Exporta as predições de validação do nnU-Net para o mesmo formato "
+            "das da U-Net, que é o que a Phase 5 lê (SEG-03)."
+        )
+    )
+    parser.add_argument(
+        "--raiz-validacao",
+        required=True,
+        help="<nnUNet_results>/<dataset>/<trainer>__<plano>__2d/fold_0/validation",
+    )
+    parser.add_argument(
+        "--conversao-csv",
+        default=None,
+        help=(
+            "índice da conversão; por padrão, "
+            f"$nnUNet_raw/{caminhos.NOME_DATASET}/{caminhos.ARQUIVO_INDICE_CONVERSAO}"
+        ),
+    )
+    parser.add_argument(
+        "--destino",
+        required=True,
+        help="raiz das predições; na fase, $TCC_EXECUCAO_NNUNET (nome fixo)",
+    )
+    parser.add_argument(
+        "--forcar",
+        action="store_true",
+        default=False,
+        help="regerar predições já exportadas no destino",
+    )
+    return parser
+
+
+def principal(argumentos: list[str] | None = None) -> int:
+    opcoes = construir_parser().parse_args(argumentos)
+
+    conversao_csv = (
+        Path(opcoes.conversao_csv)
+        if opcoes.conversao_csv
+        else caminhos.pasta_dataset(caminhos.raiz_raw())
+        / caminhos.ARQUIVO_INDICE_CONVERSAO
+    )
+    quantidade = exportar(
+        Path(opcoes.raiz_validacao),
+        Path(opcoes.destino),
+        conversao_csv=conversao_csv,
+        forcar=opcoes.forcar,
+    )
+    print(f"exportar_predicoes: {quantidade} casos em {opcoes.destino}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(principal())

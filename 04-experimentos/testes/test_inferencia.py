@@ -530,6 +530,12 @@ def test_predicoes_json_registra_a_proveniencia(treino_minimo, tmp_path):
         "probabilidade_gravada",
     ):
         assert chave in metadados, chave
+    # A invariante da constante, provada DE FORA: `CHAVES_PREDICOES_JSON` só
+    # pode servir de contrato para o exportador do nnU-Net (04-03) se descrever
+    # exatamente o que este caminho de escrita grava. Igualdade de LISTA, na
+    # ordem — é a ordem que o diff do artefato preserva, e um `set` deixaria
+    # passar uma reordenação que sujaria todo diff futuro.
+    assert list(metadados) == list(inferencia.CHAVES_PREDICOES_JSON)
     # Estado MEDIDO, não literal: o valor tem de bater com o que o processo
     # realmente tem depois de `fixar_determinismo`. Um `True` constante no
     # artefato passaria mesmo num processo sem determinismo algum.
