@@ -487,3 +487,33 @@ def dataset_nnunet_sintetico(cache_sintetico, tmp_path):
         registros=registros,
         convertidos=convertidos,
     )
+
+
+# --- Phase 4: modo estrito dos testes de artefato ----------------------------
+
+
+def pytest_addoption(parser):
+    """`--exigir-execucao`: transforma o pulo dos testes de artefato em ERRO.
+
+    Por que a opção existe: os testes que conferem a execução real do nnU-Net
+    (plano 04-03) precisam pular numa máquina sem `tcc-runs`, senão a suíte
+    ficaria vermelha para quem clona o repositório. Só que um `verify` que não
+    distingue "passou" de "não rodou" **não é verificação** — e uma suíte de
+    100% de skips fica verde. Com esta flag ligada, na máquina da pesquisadora
+    e depois do treino, a ausência do artefato vira falha ruidosa citando a
+    variável de ambiente e o caminho procurado.
+    """
+    parser.addoption(
+        "--exigir-execucao",
+        action="store_true",
+        default=False,
+        help=(
+            "exige que a execução real do nnU-Net exista: o pulo dos testes de "
+            "artefato vira erro (plano 04-03)"
+        ),
+    )
+
+
+@pytest.fixture
+def exigir_execucao(request) -> bool:
+    return bool(request.config.getoption("--exigir-execucao"))
