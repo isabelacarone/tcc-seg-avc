@@ -1,0 +1,160 @@
+"""`splits_final.json` a partir do CSV congelado (Phase 4, critério 2, camada 1).
+
+O QUE ESTES TESTES **NÃO** PROVAM
+---------------------------------
+Que o treino de fato usou esta partição. Os três modos de falha da pesquisa
+(§2.4) — arquivo ausente no momento do treino, `fold >= len(splits)` e
+`fold == "all"` — produzem um `splits_final.json` perfeito no disco e um treino
+em outra partição. Esta é a **camada 1** de três: a camada 2 é o `assert`
+nativo do `ExperimentPlanner` ao copiar o arquivo para `nnUNet_preprocessed`, e
+a camada 3 é a conferência do log pós-treino, no plano 04-03.
+"""
+
+from __future__ import annotations
+
+import ast
+import csv
+import json
+from pathlib import Path
+
+import pytest
+
+from nnunet_trilha_b.conversao import case_id_de, selecionar_casos
+from nnunet_trilha_b.splits import escrever_splits, gerar_splits
+from treinamento.dados import carregar_split, ler_registros
+
+RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
+PASTA_FASE = RAIZ_REPOSITORIO / "04-experimentos" / "nnunet_trilha_b"
+CAMINHO_SPLIT_REAL = RAIZ_REPOSITORIO / "02-dados" / "splits" / "split_interno.csv"
+
+
+def _casos_reais():
+    treino = carregar_split(CAMINHO_SPLIT_REAL, "treino")
+    validacao = carregar_split(CAMINHO_SPLIT_REAL, "validacao")
+    selecionados = selecionar_casos(treino, validacao)
+    return selecionados, validacao
+
+
+def _casos_sinteticos(cache_sintetico):
+    treino = carregar_split(cache_sintetico.caminho_csv, "treino")
+    validacao = carregar_split(cache_sintetico.caminho_csv, "validacao")
+    selecionados = selecionar_casos(treino, validacao)
+    return (
+        [r for r in selecionados if r.split == "treino"],
+        [r for r in selecionados if r.split == "validacao"],
+    )
+
+
+def test_splits_tem_uma_unica_entrada(cache_sintetico):
+    """Uma entrada é o que torna `fold != 0` detectável.
+
+    `fold >= len(splits)` **não é erro** no nnU-Net: ele faz um 80:20
+    aleatório e segue. Com uma única entrada, `0` é o único fold correto.
+    """
+    treino, validacao = _casos_sinteticos(cache_sintetico)
+    splits = gerar_splits(treino, validacao)
+    assert isinstance(splits, list)
+    assert len(splits) == 1
+    assert set(splits[0]) == {"train", "val"}
+
+
+@pytest.mark.base
+def test_splits_batem_com_o_csv():
+    selecionados, validacao = _casos_reais()
+    de_treino = [r for r in selecionados if r.split == "treino"]
+    de_validacao = [r for r in selecionados if r.split == "validacao"]
+    splits = gerar_splits(de_treino, de_validacao)
+
+    assert set(splits[0]["train"]) == {case_id_de(r.grupo, r.id) for r in de_treino}
+    assert set(splits[0]["val"]) == {case_id_de(r.grupo, r.id) for r in validacao}
+    # D-51: o treino é 1:1 e a validação entra inteira.
+    assert len(splits[0]["val"]) == len(validacao)
+
+
+def test_splits_sem_intersecao(cache_sintetico):
+    """O trainer só AVISA quando train ∩ val ≠ ∅, e continua treinando."""
+    treino, validacao = _casos_sinteticos(cache_sintetico)
+    splits = gerar_splits(treino, validacao)
+    assert not set(splits[0]["train"]) & set(splits[0]["val"])
+
+
+@pytest.mark.base
+def test_nenhum_id_de_teste_nos_artefatos(cache_sintetico, dataset_nnunet_sintetico):
+    """D-22: o teste congelado não aparece em nenhum artefato desta fase."""
+    ids_de_teste = {
+        case_id_de(r.grupo, r.id)
+        for r in ler_registros(CAMINHO_SPLIT_REAL, "teste")
+    }
+    assert ids_de_teste, "o CSV real não tem split `teste`; o teste não prova nada"
+
+    selecionados, validacao = _casos_reais()
+    splits = gerar_splits(
+        [r for r in selecionados if r.split == "treino"], validacao
+    )
+    assert not ids_de_teste & set(splits[0]["train"])
+    assert not ids_de_teste & set(splits[0]["val"])
+
+    # Nos artefatos materializados: todo case_id gravado vem de treino ou
+    # validação, e `imagesTs` não existe.
+    pasta = dataset_nnunet_sintetico.pasta_dataset
+    with (pasta / "conversao.csv").open(encoding="utf-8", newline="") as fh:
+        linhas = list(csv.DictReader(fh))
+    assert linhas
+    assert {linha["split"] for linha in linhas} <= {"treino", "validacao"}
+    assert not (pasta / "imagesTs").exists()
+
+    gravados = {
+        caminho.name.split(".nii")[0]
+        for caminho in pasta.rglob("*.nii.gz")
+    }
+    permitidos = {linha["case_id"] for linha in linhas}
+    permitidos |= {f"{case_id}_0000" for case_id in permitidos}
+    assert gravados <= permitidos
+
+
+def test_modulos_da_fase_nao_importam_a_avaliacao():
+    """A guarda que não depende de ninguém ler a docstring (D-22)."""
+    modulos = sorted(PASTA_FASE.glob("*.py"))
+    assert modulos, f"nenhum modulo em {PASTA_FASE}"
+    for modulo in modulos:
+        texto = modulo.read_text(encoding="utf-8")
+        arvore = ast.parse(texto, filename=str(modulo))
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Import):
+                nomes = [alias.name for alias in no.names]
+            elif isinstance(no, ast.ImportFrom):
+                nomes = [no.module or ""]
+            else:
+                continue
+            for nome in nomes:
+                assert nome.split(".")[0] != "avaliacao", (
+                    f"{modulo.name} importa {nome!r}: o teste congelado ficaria a "
+                    "uma linha de distância do código desta fase (D-22)"
+                )
+        # O import indireto por `importlib` escapa da checagem acima.
+        assert "importlib" not in texto, (
+            f"{modulo.name} usa importlib: um import dinâmico contorna a guarda de AST"
+        )
+
+
+def test_splits_e_idempotente(cache_sintetico, tmp_path):
+    treino, validacao = _casos_sinteticos(cache_sintetico)
+    bytes_gravados = []
+    for nome in ("um", "dois"):
+        destino = tmp_path / nome / "splits_final.json"
+        escrever_splits(destino, gerar_splits(treino, validacao))
+        bytes_gravados.append(destino.read_bytes())
+    assert bytes_gravados[0] == bytes_gravados[1]
+
+    documento = json.loads(bytes_gravados[0].decode("utf-8"))
+    assert len(documento) == 1
+    assert documento[0]["train"] == sorted(documento[0]["train"])
+    assert documento[0]["val"] == sorted(documento[0]["val"])
+
+
+def test_splits_recusa_lista_vazia(cache_sintetico):
+    treino, validacao = _casos_sinteticos(cache_sintetico)
+    with pytest.raises(ValueError, match="train"):
+        gerar_splits([], validacao)
+    with pytest.raises(ValueError, match="val"):
+        gerar_splits(treino, [])
