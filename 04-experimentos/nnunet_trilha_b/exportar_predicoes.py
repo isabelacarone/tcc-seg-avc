@@ -61,7 +61,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import os
 import re
 import sys
 from importlib import metadata
@@ -201,10 +200,16 @@ def _epoca_do_checkpoint(fold: Path) -> int:
     """
     logs = sorted(fold.glob(PADRAO_LOG_TREINO))
     if logs:
+        # A linha real tem CARIMBO DE TEMPO e espaço à direita
+        # (`2026-11-15 20:11:16.573020: Epoch 0 `), e não `Epoch 0` sozinho —
+        # conferido sobre a saída real da rodada de 1 época, não suposto. Uma
+        # âncora `^Epoch` nunca casaria, e o módulo cairia sempre no
+        # `debug.json`, que registra o que foi PEDIDO e não o que correu.
         numeros = [
             int(achado)
             for achado in re.findall(
-                r"^Epoch (\d+)$", logs[-1].read_text(encoding="utf-8", errors="replace"),
+                r"Epoch (\d+)\s*$",
+                logs[-1].read_text(encoding="utf-8", errors="replace"),
                 flags=re.MULTILINE,
             )
         ]
@@ -319,7 +324,14 @@ def _metadados(
         "n_imagens": n_imagens,
         "device": _device_do_treino(fold),
         **FLAGS_TREINO_NNUNET,
-        "cublas_workspace_config": os.environ.get(inferencia.VAR_CUBLAS),
+        # `None`, e NÃO `os.environ.get(...)`: importar `treinamento.inferencia`
+        # define `CUBLAS_WORKSPACE_CONFIG` por `setdefault` neste processo, de
+        # modo que ler o ambiente aqui gravaria `":4096:8"` — um valor do
+        # exportador, atribuído a uma rodada de treino que nunca o teve. O
+        # `nnunetv2` não define a variável em ponto algum do caminho de treino
+        # (coerente com `determinismo: false`), então o valor honesto é a
+        # ausência. A CHAVE existe, que é o que a Phase 5 lê.
+        "cublas_workspace_config": None,
         "caminho_split_interno": str(caminho_split),
         # `--npz` rodou: a Phase 5 não precisa adivinhar pelo disco.
         "probabilidade_gravada": True,

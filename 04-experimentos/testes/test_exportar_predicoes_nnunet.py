@@ -116,7 +116,15 @@ def execucao_sintetica(dataset_nnunet_sintetico, tmp_path):
             [
                 "Using splits from existing split file",
                 "This split has 1500 training and 997 validation cases.",
-                *[f"Epoch {numero}" for numero in range(EPOCAS)],
+                # Formato REAL, com carimbo de tempo e espaço à direita,
+                # copiado da saída da rodada de 1 época do nnU-Net 2.8.1. Um
+                # `Epoch 0` nu faria o teste descrever um log que o framework
+                # não escreve.
+                *[
+                    f"2026-11-16 00:{numero // 60:02d}:{numero % 60:02d}.000000: "
+                    f"Epoch {numero} "
+                    for numero in range(EPOCAS)
+                ],
             ]
         )
         + "\n",
