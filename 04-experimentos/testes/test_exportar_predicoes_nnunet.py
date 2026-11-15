@@ -1,0 +1,363 @@
+"""Exportação das predições do nnU-Net para o contrato da Phase 5 (critério 3).
+
+POR QUE NÃO EXISTE TESTE DE DETERMINISMO BYTE A BYTE AQUI (D-57)
+-----------------------------------------------------------------
+Não é esquecimento, é constatação. O `nnunetv2` 2.8.1 **não chama**
+`manual_seed` nem `np.random.seed` em nenhum ponto do caminho de treino, e
+`run_training.py:195-197` liga deliberadamente `cudnn.benchmark = True` e
+`cudnn.deterministic = False`. A D-42, que a Phase 3 provou para a U-Net
+(inferência idêntica bit a bit em CPU e CUDA), **não tem equivalente possível**
+nesta fase: um teste de identidade byte a byte sobre a saída do nnU-Net seria
+intermitente, e um teste intermitente é pior que nenhum — ele ensina a ignorar
+falha vermelha. A proveniência da Trilha B é **documental** (`plans.json`,
+`dataset_fingerprint.json`, `training_log_*.txt`, `debug.json`), não
+reprodutiva, e essa diferença entre as duas trilhas é limitação declarada do
+artigo, não defeito a esconder.
+
+O `summary.json` DO nnU-Net É SANIDADE, NUNCA RESULTADO (P5)
+-------------------------------------------------------------
+O `validation/summary.json` que o framework escreve de graça é tentador e não
+serve: ele usa definição de Dice, agregação e tratamento de caso vazio
+próprios, não tem HD95 nem ASSD nem bootstrap, e a U-Net não tem equivalente
+algum. **Todos** os números do artigo saem do módulo de avaliação da Phase 5,
+lendo `predicoes/<split>/mascara/...` das duas arquiteturas pelo mesmo caminho.
+É por isso que o artefato é versionado com o nome longo
+`summary_validacao_nnunet.json`.
+
+Os cenários abaixo montam um `validation/` sintético — `.nii.gz` e `.npz`
+escritos à mão sobre os `case_id` reais da fixture `dataset_nnunet_sintetico` —
+e rodam sem GPU e sem a base real.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+import SimpleITK as sitk
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from nnunet_trilha_b import exportar_predicoes  # noqa: E402
+from nnunet_trilha_b.conversao import par_do_case_id  # noqa: E402
+from treinamento import inferencia  # noqa: E402
+
+LADO = 512
+NOME_EXECUCAO = "nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d"
+EPOCAS = 250
+
+
+def _escrever_caso(pasta: Path, case_id: str, semente: int) -> np.ndarray:
+    """Um par `.nii.gz` + `.npz` no formato que o nnU-Net 2.8.1 escreve."""
+    gerador = np.random.default_rng(semente)
+    mascara = (gerador.random((LADO, LADO)) > 0.98).astype(np.uint8)
+
+    imagem = sitk.GetImageFromArray(mascara)
+    imagem.SetSpacing((1.0, 1.0))
+    sitk.WriteImage(imagem, str(pasta / f"{case_id}.nii.gz"), True)
+
+    # Shape do nnU-Net 2.8.1: (n_classes, 1, H, W) — a dimensão 1 é o eixo z de
+    # um caso 2D promovido a 3D pelo framework.
+    probabilidades = np.zeros((2, 1, LADO, LADO), dtype=np.float32)
+    probabilidades[1, 0] = mascara.astype(np.float32) * 0.9 + 0.05
+    probabilidades[0, 0] = 1.0 - probabilidades[1, 0]
+    np.savez_compressed(pasta / f"{case_id}.npz", probabilities=probabilidades)
+    return mascara
+
+
+@pytest.fixture
+def execucao_sintetica(dataset_nnunet_sintetico, tmp_path):
+    """Árvore `<trainer>__<plano>__2d/fold_0/validation` com os artefatos reais.
+
+    Monta também `plans.json`, `debug.json` e `training_log_*.txt`, porque o
+    exportador **lê** deles `patch_size`, `batch_size` e a época do checkpoint
+    em vez de digitá-los — um valor digitado descreveria o plano, não a rodada.
+    """
+    conversao_csv = (
+        dataset_nnunet_sintetico.pasta_dataset
+        / "conversao.csv"
+    )
+    with conversao_csv.open(encoding="utf-8", newline="") as fh:
+        linhas = [
+            linha for linha in csv.DictReader(fh) if linha["split"] == "validacao"
+        ]
+    assert linhas, "a fixture precisa ter casos de validação"
+
+    base = tmp_path / "results" / "Dataset501_AVCTC2D" / NOME_EXECUCAO
+    fold = base / "fold_0"
+    validacao = fold / "validation"
+    validacao.mkdir(parents=True)
+
+    mascaras = {
+        linha["case_id"]: _escrever_caso(validacao, linha["case_id"], indice)
+        for indice, linha in enumerate(linhas)
+    }
+
+    (base / "plans.json").write_text(
+        json.dumps(
+            {
+                "plans_name": "nnUNetPlans_6GB",
+                "configurations": {
+                    "2d": {"patch_size": [512, 512], "batch_size": 8}
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (fold / "debug.json").write_text(
+        json.dumps({"num_epochs": EPOCAS, "device": "cuda:0"}), encoding="utf-8"
+    )
+    (fold / "training_log_2026_11_16_00_00_00.txt").write_text(
+        "\n".join(
+            [
+                "Using splits from existing split file",
+                "This split has 1500 training and 997 validation cases.",
+                *[f"Epoch {numero}" for numero in range(EPOCAS)],
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    return {
+        "validacao": validacao,
+        "conversao_csv": conversao_csv,
+        "mascaras": mascaras,
+        "linhas": linhas,
+    }
+
+
+@pytest.fixture
+def exportado(execucao_sintetica, tmp_path):
+    destino = tmp_path / "execucao-referencia"
+    quantidade = exportar_predicoes.exportar(
+        execucao_sintetica["validacao"],
+        destino,
+        conversao_csv=execucao_sintetica["conversao_csv"],
+    )
+    return destino, quantidade
+
+
+def _raiz_split(destino: Path) -> Path:
+    return (
+        destino
+        / inferencia.SUBPASTA_PREDICOES
+        / inferencia.SPLIT_COM_PROBABILIDADE
+    )
+
+
+def _indice(destino: Path) -> list[dict[str, str]]:
+    caminho = _raiz_split(destino) / inferencia.ARQUIVO_INDICE_PREDICOES
+    with caminho.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _metadados(destino: Path) -> dict:
+    caminho = _raiz_split(destino) / inferencia.ARQUIVO_METADADOS_PREDICOES
+    return json.loads(caminho.read_text(encoding="utf-8"))
+
+
+def test_arvore_de_saida_espelha_a_da_unet(exportado, execucao_sintetica):
+    """A Phase 5 lê as duas arquiteturas pelo MESMO caminho, ou não lê."""
+    destino, _ = exportado
+    raiz = _raiz_split(destino)
+    for case_id in execucao_sintetica["mascaras"]:
+        grupo, identificador = par_do_case_id(case_id)
+        assert (
+            raiz / inferencia.SUBPASTA_MASCARA / grupo / f"{identificador}.npy"
+        ).is_file()
+        assert (
+            raiz
+            / inferencia.SUBPASTA_PROBABILIDADE
+            / grupo
+            / f"{identificador}.npy"
+        ).is_file()
+
+
+def test_colunas_na_ordem_exata(exportado):
+    """Cabeçalho IMPORTADO de `inferencia`, e terminador `\\n`."""
+    destino, _ = exportado
+    caminho = _raiz_split(destino) / inferencia.ARQUIVO_INDICE_PREDICOES
+    bruto = caminho.read_bytes()
+    assert b"\r\n" not in bruto
+    cabecalho = bruto.decode("utf-8").splitlines()[0]
+    assert cabecalho.split(",") == list(inferencia.COLUNAS_PREDICOES)
+
+
+def test_caminhos_relativos_com_barra_literal(exportado):
+    """`os.path.join` gravaria `\\` no Windows e quebraria a Phase 5."""
+    destino, _ = exportado
+    for linha in _indice(destino):
+        esperado = (
+            f"{inferencia.SUBPASTA_PREDICOES}/"
+            f"{inferencia.SPLIT_COM_PROBABILIDADE}/"
+            f"{inferencia.SUBPASTA_MASCARA}/{linha['grupo']}/{linha['id']}.npy"
+        )
+        assert linha["caminho_predicao"] == esperado
+        assert "\\" not in linha["caminho_predicao"]
+        assert (destino / linha["caminho_predicao"]).is_file()
+
+
+def test_coluna_de_probabilidade_sempre_existe(exportado):
+    """Um CSV que mudasse de forma obrigaria a Phase 5 a farejar o cabeçalho."""
+    destino, _ = exportado
+    for linha in _indice(destino):
+        assert "caminho_probabilidade" in linha
+        assert linha["caminho_probabilidade"]
+        assert (destino / linha["caminho_probabilidade"]).is_file()
+
+
+def test_mascara_e_uint8_em_zero_um(exportado):
+    destino, _ = exportado
+    for linha in _indice(destino):
+        mascara = np.load(destino / linha["caminho_predicao"])
+        assert mascara.dtype == np.uint8
+        assert set(np.unique(mascara)).issubset({0, 1})
+
+
+def test_mascara_e_512x512(exportado):
+    destino, _ = exportado
+    for linha in _indice(destino):
+        assert np.load(destino / linha["caminho_predicao"]).shape == (LADO, LADO)
+
+
+def test_area_predita_bate_com_a_mascara(exportado):
+    destino, _ = exportado
+    for linha in _indice(destino):
+        mascara = np.load(destino / linha["caminho_predicao"])
+        assert linha["area_predita_px"] == str(int(mascara.sum()))
+
+
+def test_probabilidade_e_float32_da_classe_hemorragia(
+    exportado, execucao_sintetica
+):
+    """Simétrica à da U-Net, que grava o softmax da classe 1."""
+    destino, _ = exportado
+    for linha in _indice(destino):
+        probabilidade = np.load(destino / linha["caminho_probabilidade"])
+        assert probabilidade.dtype == np.float32
+        assert probabilidade.shape == (LADO, LADO)
+        case_id = f"{linha['grupo']}_{linha['id']}"
+        esperada = (
+            execucao_sintetica["mascaras"][case_id].astype(np.float32) * 0.9 + 0.05
+        )
+        assert np.allclose(probabilidade, esperada)
+
+
+def test_predicoes_json_e_superconjunto_do_da_unet(exportado):
+    """Asserção ESTRUTURAL. Uma lista literal divergiria em silêncio."""
+    destino, _ = exportado
+    assert set(inferencia.CHAVES_PREDICOES_JSON) <= set(_metadados(destino))
+
+
+def test_predicoes_json_grava_limiar_nulo(exportado):
+    """NUNCA 0,5: gravar um número afirmaria uma calibração que não houve."""
+    destino, _ = exportado
+    assert _metadados(destino)["limiar"] is None
+
+
+def test_predicoes_json_diz_a_phase_5_como_tratar_o_limiar_nulo(exportado):
+    """`limiar: null` sozinho é buraco; estas duas chaves são a instrução.
+
+    O contrato é de **ausência**: a U-Net não grava nenhuma das duas, logo
+    ausente significa "limiar calibrado, artefato legado da Phase 3", e a
+    Phase 5 lê com `.get("metodo_de_decisao", "limiar")` e
+    `.get("limiar_calibrado", True)`.
+    """
+    metadados = _metadados(exportado[0])
+    assert metadados["limiar_calibrado"] is False
+    assert metadados["metodo_de_decisao"] == "argmax"
+    # A outra metade do contrato, afirmada aqui para que quebrar o lado da
+    # U-Net quebre ESTE teste: as 14 chaves dela não incluem nenhuma das duas.
+    assert "metodo_de_decisao" not in inferencia.CHAVES_PREDICOES_JSON
+    assert "limiar_calibrado" not in inferencia.CHAVES_PREDICOES_JSON
+
+
+def test_predicoes_json_declara_as_assimetrias(exportado):
+    """As assimetrias ficam no artefato, não só no texto do artigo."""
+    metadados = _metadados(exportado[0])
+    assert metadados["pos_processamento"] is False
+    assert metadados["tta_espelhamento"] is True
+    assert metadados["checkpoint"] == "checkpoint_final.pth"
+    assert metadados["determinismo"] is False
+    assert metadados["cudnn_benchmark"] is True
+    assert metadados["cudnn_deterministic"] is False
+    assert metadados["trainer"] == "nnUNetTrainer_250epochs"
+    assert metadados["plans_identifier"] == "nnUNetPlans_6GB"
+    assert metadados["configuration"] == "2d"
+    assert metadados["fold"] == 0
+    assert metadados["patch_size"] == [512, 512]
+    assert metadados["batch_size"] == 8
+    assert metadados["nnunetv2_versao"]
+
+
+def test_predicoes_json_preenche_as_chaves_herdadas(exportado):
+    """As cinco que a Phase 5 lê sem saber de qual arquitetura veio o artefato."""
+    destino, _ = exportado
+    metadados = _metadados(destino)
+    # Existe para a Phase 5 NÃO adivinhar pelo disco se a probabilidade está lá.
+    assert metadados["probabilidade_gravada"] is True
+    # Lida do log/`debug.json`, nunca constante digitada.
+    assert metadados["epoca_do_checkpoint"] == EPOCAS
+    assert metadados["device"]
+    assert metadados["versao_torch"]
+    assert metadados["commit_git"]
+    assert metadados["caminho_split_interno"]
+    # `None` é valor legítimo; a CHAVE é que tem de existir.
+    assert "cublas_workspace_config" in metadados
+
+
+def test_numero_de_casos_exportados(exportado, execucao_sintetica):
+    destino, quantidade = exportado
+    esperado = len(execucao_sintetica["mascaras"])
+    assert quantidade == esperado
+    assert len(_indice(destino)) == esperado
+    assert _metadados(destino)["n_imagens"] == esperado
+    assert _metadados(destino)["split"] == inferencia.SPLIT_COM_PROBABILIDADE
+
+
+def test_case_id_desconhecido_falha(execucao_sintetica, tmp_path):
+    """A costura ID↔arquivo falha RUIDOSAMENTE, citando o `case_id`."""
+    intruso = "Bleeding_99999"
+    _escrever_caso(execucao_sintetica["validacao"], intruso, 999)
+    with pytest.raises(ValueError, match=intruso):
+        exportar_predicoes.exportar(
+            execucao_sintetica["validacao"],
+            tmp_path / "saida-intruso",
+            conversao_csv=execucao_sintetica["conversao_csv"],
+        )
+
+
+def test_exportacao_recusa_sobrescrever(exportado, execucao_sintetica):
+    destino, _ = exportado
+    with pytest.raises(ValueError):
+        exportar_predicoes.exportar(
+            execucao_sintetica["validacao"],
+            destino,
+            conversao_csv=execucao_sintetica["conversao_csv"],
+        )
+    exportar_predicoes.exportar(
+        execucao_sintetica["validacao"],
+        destino,
+        conversao_csv=execucao_sintetica["conversao_csv"],
+        forcar=True,
+    )
+
+
+def test_cli_responde(execucao_sintetica, tmp_path, capsys):
+    codigo = exportar_predicoes.principal(
+        [
+            "--raiz-validacao",
+            str(execucao_sintetica["validacao"]),
+            "--conversao-csv",
+            str(execucao_sintetica["conversao_csv"]),
+            "--destino",
+            str(tmp_path / "via-cli"),
+        ]
+    )
+    assert codigo == 0
+    assert (tmp_path / "via-cli").is_dir()
