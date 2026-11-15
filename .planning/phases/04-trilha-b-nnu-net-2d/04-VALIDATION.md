@@ -94,14 +94,14 @@ Duas regras, ambas em `conftest.py`:
 | Caminhos relativos com `/` literal; coluna de probabilidade sempre presente | 04-03 T1 | 3 | SEG-03 / crit. 3 | — | unit | `uv run pytest -k "test_caminhos_relativos_com_barra_literal or test_coluna_de_probabilidade_sempre_existe"` | ❌ W0 | ⬜ pending |
 | Máscara `uint8` ⊂ {0,1}, 512×512; probabilidade `float32` | 04-03 T1 | 3 | SEG-03 / crit. 3 | — | unit | `uv run pytest -k "test_mascara_e_uint8_em_zero_um or test_probabilidade_e_float32"` | ❌ W0 | ⬜ pending |
 | `predicoes.json` ⊇ as 14 chaves da U-Net (asserção estrutural) | 04-03 T1 | 3 | SEG-03 / crit. 3 | — | unit | `uv run pytest -k test_predicoes_json_e_superconjunto_do_da_unet` | ❌ W0 | ⬜ pending |
-| `limiar: null` + `limiar_calibrado: false` + `metodo_de_decisao: "argmax"` | 04-03 T1 | 3 | SEG-03 / crit. 3 | D-44 (não se aplica) | unit | `uv run pytest -k test_predicoes_json_diz_a_phase_5_como_tratar_o_limiar_nulo` | ❌ W0 | ⬜ pending |
+| `limiar: null` + `limiar_calibrado: false` + `metodo_de_decisao: "argmax"` (contrato por **ausência**: a U-Net segue com 14 chaves) | 04-03 T1 | 3 | SEG-03 / crit. 3 | D-44 (não se aplica) | unit | `uv run pytest -k test_predicoes_json_diz_a_phase_5_como_tratar_o_limiar_nulo` | ❌ W0 | ⬜ pending |
 | `pos_processamento: false`, `tta_espelhamento: true`, `checkpoint_final` | 04-03 T1 | 3 | SEG-03 | D-45, D-55, D-56 | unit | `uv run pytest -k test_predicoes_json_declara_as_assimetrias` | ❌ W0 | ⬜ pending |
 | Exportador exercitado sobre a saída REAL de 1 época (997 linhas) | 04-03 T1 | 3 | SEG-03 / crit. 3 | — | integração | 3º `<automated>` da Tarefa 1 | ❌ W0 | ⬜ pending |
 | Log pós-treino prova 1500/997 e ausência de split próprio | 04-03 T3 | 3 | SEG-03 / crit. 2 | D-52 | artefato (estrito) | `uv run pytest -k artefatos_treino_nnunet --exigir-execucao -rs` | ❌ W0 | ⬜ pending |
 | `validation/` com 997 `.nii.gz` e 997 `.npz` | 04-03 T2+T3 | 3 | SEG-03 / crit. 3 | — | artefato (estrito) | mesmo comando | ❌ W0 | ⬜ pending |
 | Nenhum artefato de pós-processamento sob `$nnUNet_results` | 04-03 T3 | 3 | SEG-03 | D-45 | artefato (estrito) | `uv run pytest -k test_sem_artefato_de_pos_processamento --exigir-execucao` | ❌ W0 | ⬜ pending |
 | Pareamento `(grupo, id)` idêntico ao da U-Net | 04-03 T3 | 3 | SEG-03 / crit. 3 | — | artefato (estrito) | `uv run pytest -k test_pareamento_exato_com_as_predicoes_da_unet --exigir-execucao` | ❌ W0 | ⬜ pending |
-| Controle negativo do modo estrito | 04-03 T3 | 3 | — | — | unit | `uv run pytest -k test_exigir_execucao_transforma_skip_em_erro` | ❌ W0 | ⬜ pending |
+| Controle negativo do modo estrito (por **subprocesso**: a flag é de sessão) | 04-03 T3 | 3 | — | — | unit | `uv run pytest -k test_exigir_execucao_transforma_skip_em_erro` | ❌ W0 | ⬜ pending |
 | Guarda do teste congelado (herdada) | — | — | PREP-06 | D-22 | unit | `uv run pytest -k "recusa_split_teste or importa_avaliacao"` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
@@ -138,7 +138,10 @@ ausência está escrita na docstring do módulo de teste e vira linha de limita�
 - [ ] Fixture `dataset_nnunet_sintetico` em `04-experimentos/testes/conftest.py`
 - [ ] `pytest_addoption("--exigir-execucao")` + fixture que converte skip em erro, em `conftest.py`
 - [ ] Constante `CHAVES_PREDICOES_JSON` extraída em `04-experimentos/treinamento/inferencia.py`
-      (hoje o dicionário é literal inline, ~569-594) — pré-requisito da asserção estrutural
+      (hoje o dicionário é literal inline, ~569-594) — pré-requisito da asserção estrutural.
+      **O literal fica intocado**; a invariante `list(metadados) == list(CHAVES_PREDICOES_JSON)`
+      é provada de fora, pelo smoke existente, e o `git diff` do arquivo deve mostrar **apenas**
+      a constante nova
 - [ ] `04-experimentos/testes/test_conversao_nnunet.py`
 - [ ] `04-experimentos/testes/test_splits_nnunet.py`
 - [ ] `04-experimentos/testes/test_exportar_predicoes_nnunet.py`
