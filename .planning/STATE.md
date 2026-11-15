@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
+status: Planos 04-01 e 04-02 concluídos; próximo é o 04-03 — a rodada longa.
 stopped_at: Phase 04 plano 02 concluido (plano de 5,5 GB, medicao de VRAM e autorizacao das 250 epocas)
-last_updated: "2026-11-15T22:44:42.909Z"
+last_updated: "2026-11-15T22:49:44.664Z"
 last_activity: 2026-11-15
 progress:
   total_phases: 7
@@ -196,6 +196,7 @@ None yet.
 - [Phase 1] **GPU de treino: RTX 2060, 6144 MiB (verificado por `nvidia-smi`, driver 610.88, Turing sm_75).** 6 GB de VRAM é restrição dura para as Phases 3 e 4: U-Net 2D em 512×512 exige batch pequeno + AMP, e o nnU-Net autoconfigura a partir da VRAM disponível. O schema YAML da Phase 1 já deve prever `batch_size` e `usar_amp` para a Phase 3 não precisar alterar artefato versionado e citável.
 - [Phase 1 — RESOLVIDO] O `.venv` nasceria dentro do repositório (~3,4 GB; a wheel do torch cu130 sozinha tem 1,99 GB). Resolvido por `UV_PROJECT_ENVIRONMENT` → `C:\tcc-venv\venv-tcc` mais a guarda `01-ambiente/guarda_ambiente.sh`, que falha fechado. **Regra permanente:** todo comando `uv` roda como `source 01-ambiente/guarda_ambiente.sh && uv ...` na MESMA invocação de shell — estado de shell não persiste entre chamadas.
 - [Phase 1] **Par torch/torchvision é frágil:** só `cu130` oferece par completo para cp312/win (`torch==2.14.1` + `torchvision==0.29.1`). Pinar com `==`, não `>=` — um `uv lock` posterior subiria para 2.15 e quebraria o par. Revalidar a tabela de índices se a fase não for executada em ~2 semanas.
+- BLOQUEIO 04-03: o conteudo de C:\dev\uvv\tcc-runs foi perdido (cache da Phase 2, dataset nnU-Net raw/preprocessed, rodada de 1 epoca do 04-02 e a execucao de referencia da U-Net unet-base-20261114-193853). Nenhuma tarefa do plano 04-03 pode rodar ate a base de execucao ser reconstruida. Decisao da usuaria necessaria.
 
 ## Quick Tasks Completed
 
