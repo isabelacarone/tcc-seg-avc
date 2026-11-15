@@ -141,6 +141,58 @@ quanto executada por `bash`, sem derrubar o shell de quem a chama.
 > arbitrário. Por isso a confirmação visual na configuração do OneDrive continua sendo um
 > passo manual do checklist desta fase.
 
+## A guarda `guarda_nnunet.sh` (Phase 4, D-05)
+
+O nnU-Net **não** recebe caminhos por argumento: ele lê `nnUNet_raw`,
+`nnUNet_preprocessed` e `nnUNet_results` do ambiente. Como estado de shell não
+persiste entre invocações — a mesma regra permanente que criou a
+`guarda_ambiente.sh` —, a forma canônica de qualquer comando do nnU-Net é:
+
+```bash
+source 01-ambiente/guarda_nnunet.sh && uv run --group nnunet nnUNetv2_<comando> ...
+```
+
+`guarda_nnunet.sh` faz `source` da `guarda_ambiente.sh` irmã (resolvida pelo
+caminho do próprio arquivo, nunca pelo diretório de trabalho) e **propaga a
+falha** dela: se `TCC_RAIZ_SAIDA` não resolver, nada é exportado. Ela exporta
+seis variáveis:
+
+| Variável | Valor | Por quê |
+|---|---|---|
+| `nnUNet_raw` | `$TCC_RAIZ_SAIDA/nnunet/raw` | D-12: dezenas de GiB fora do repositório e do sync |
+| `nnUNet_preprocessed` | `$TCC_RAIZ_SAIDA/nnunet/preprocessed` | idem |
+| `nnUNet_results` | `$TCC_RAIZ_SAIDA/nnunet/results` | idem |
+| `TCC_EXECUCAO_NNUNET` | `$TCC_RAIZ_SAIDA/nnunet/execucao-referencia` | **nome fixo**, sem carimbo de tempo: é por ela que os testes de artefato do plano 04-03 acham a execução real. Com nome imprevisível eles pulariam sempre e a suíte ficaria verde sem ter verificado nada. O diretório **não** é criado pela guarda |
+| `nnUNet_n_proc_DA` | `4` | guarda, não afinação (ver abaixo) |
+| `nnUNet_def_n_proc` | `4` | idem |
+
+`get_allowed_n_proc_DA()` do nnU-Net é uma tabela de hostnames do DKFZ:
+qualquer máquina fora daquele cluster cai no default de **12** workers `spawn`,
+cada um recarregando o torch inteiro. Numa RTX 2060 de 6 GiB em Windows (sem
+`fork`) isso sozinho inviabiliza a rodada. Não "otimizar" o valor de volta.
+
+### O idioma de `uv` que de fato funciona (verificado em 2026-11-15)
+
+Com **uv 0.12.23**, as duas formas resolvem os console scripts do nnU-Net:
+
+```bash
+source 01-ambiente/guarda_ambiente.sh && uv run --group nnunet nnUNetv2_train -h   # funciona
+source 01-ambiente/guarda_ambiente.sh && uv run nnUNetv2_train -h                  # também funciona
+```
+
+A segunda funciona porque esta versão do `uv` não poda do ambiente os grupos
+não-default já sincronizados. **A forma canônica dos planos 04-02 e 04-03 é a
+primeira**, com `--group nnunet` explícito: ela não depende desse
+comportamento, que já mudou entre versões do `uv`.
+
+### Antes da rodada longa: Microsoft Defender
+
+**Ação da usuária, não do agente** (cobrada no checkpoint do plano 04-02):
+excluir `C:\dev\uvv\tcc-runs` da verificação em tempo real do Microsoft
+Defender antes do pré-processamento e do treino do nnU-Net. O nnU-Net escreve
+milhares de arquivos `.b2nd`/`.npy` e lê cada um a cada época; com o Defender
+ativo sobre essa pasta, o custo de I/O domina o tempo de rodada.
+
 ## Como recriar o ambiente em outra máquina
 
 ```powershell
@@ -229,7 +281,7 @@ source 01-ambiente/guarda_ambiente.sh && uv sync --frozen
 # Suíte de testes.
 source 01-ambiente/guarda_ambiente.sh && uv run pytest -q
 
-# nnU-Net (D-05): declarado agora, instalado só na Phase 4.
+# nnU-Net (D-05): instalado na Phase 4, plano 04-01.
 source 01-ambiente/guarda_ambiente.sh && uv sync --group nnunet
 
 # Re-exportar requirements.txt (REPRO-01). A flag --no-header e obrigatoria:
