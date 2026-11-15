@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 04 plano 01 concluido (conversor nnU-Net e splits_final.json)
-last_updated: "2026-11-15T21:30:59.888Z"
+stopped_at: Phase 04 plano 02 concluido (plano de 5,5 GB, medicao de VRAM e autorizacao das 250 epocas)
+last_updated: "2026-11-15T22:44:42.909Z"
 last_activity: 2026-11-15
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 18
-  completed_plans: 16
+  completed_plans: 17
   percent: 43
 ---
 
@@ -26,8 +26,19 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
-Plan: 2 of 3
-Status: Executing Phase 04 — plano 01 concluído, próximo é o 04-02 (usa GPU e a base real)
+Plan: 3 of 3
+Status: Planos 04-01 e 04-02 concluídos; próximo é o 04-03 — a rodada longa.
+        **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
+        para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
+        e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
+        `patch_size [512, 512]`, `batch_size 8`; pico de VRAM do **treino**
+        4.587 MiB e da **validação** 1.683 MiB contra o teto de 5.632 MiB;
+        162,8 s/época → **≈ 11h21** para as 250 épocas. Operacionais já
+        confirmados: `tcc-runs` fora do Defender, máquina sem uso e sem sono
+        durante a rodada, 252 GiB livres em `C:`. **Ao fim do run, copiar os
+        artefatos para `D:\tcc-runs-arquivo\`** — arquivamento no SSD externo
+        é no fim, nunca ao vivo (D-12 intacta). Detalhes em `04-MEDICAO.md` e
+        `04-02-SUMMARY.md`.
         **Phase 3 fechada em 2026-11-13.** Os 4 critérios do ROADMAP provados:
         treino fim a fim na RTX 2060 conferido pela pesquisadora (2 épocas,
         Dice de validação 0,5846, 750 positivas por época batendo com as 750
@@ -86,7 +97,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [█████████░] 89%
+Progress: [█████████░] 94%
 
 ## Performance Metrics
 
@@ -122,6 +133,7 @@ Progress: [█████████░] 89%
 | Phase 3 P6 | ~65min | 3 tasks | 2 files |
 | Phase 3 P7 | ~175min | 3 tasks | 3 files |
 | Phase 04 P01 | ~55min | 3 tasks | 10 files |
+| Phase 04 P02 | ~95min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -155,6 +167,10 @@ Recent decisions affecting current work:
 - [04-01] O splits_final.json e a conversao compartilham UMA selecionar_casos: duas copias da regra produziriam um split que discorda do conteudo de imagesTr
 - [04-01] Com uv 0.12.23 as duas formas resolvem os console scripts do nnU-Net; a canonica e uv run --group nnunet, que nao depende do uv nao podar grupos nao-default
 - [04-01] O pacote chama-se nnunet_trilha_b: com pythonpath=04-experimentos, um pacote nosso chamado nnunet sombrearia o do nnU-Net v1 na sessao inteira
+- [04-02] Checkpoint respondido: manter-250. A rodada longa vai com nnUNetTrainer_250epochs (D-53) — pico de treino medido em 4.587 MiB contra o teto de 5.632 (18,6% de margem) e validacao em so 1.683 MiB; replanejar-vram dispensado. Reduzir o orcamento derrubaria a razao de 2,6x atualizacoes que o artigo usa
+- [04-02] O nome do plano e contrato: nnUNetPlans_6GB se propaga para o -p de todo comando do 04-03 e para os caminhos de nnUNet_results. Nao existe nnUNetPlans.json default de 8 GB no disco, de proposito
+- [04-02] Janela HU efetiva do nnU-Net: clipe em [9, 88] HU lido do dataset_fingerprint.json (D-58). Mais estreita que a de parenquima porque o extrator amostra SO pixels de hemorragia — as 750 Normal contribuem com zero. Citar sempre com essa ressalva
+- [04-02] Runs arquivados no SSD externo D: (D:\tcc-runs-arquivo) DEPOIS que cada run terminar, nunca espelhados ao vivo: o treino segue escrevendo no NVMe interno (D-12 intacta). Espelhar 11h ao vivo num disco externo arriscaria perder o run numa desconexao. Acao do 04-03
 
 ### Pending Todos
 
@@ -197,6 +213,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-15T21:30:48.282Z
-Stopped at: Phase 04 plano 01 concluido (conversor nnU-Net e splits_final.json)
-Resume file: .planning/phases/04-trilha-b-nnu-net-2d/04-02-PLAN.md
+Last session: 2026-11-15T22:44:42.898Z
+Stopped at: Phase 04 plano 02 concluido (plano de 5,5 GB, medicao de VRAM e autorizacao das 250 epocas)
+Resume file: .planning/phases/04-trilha-b-nnu-net-2d/04-03-PLAN.md

@@ -92,7 +92,7 @@ Plans:
 
 Plans:
 - [x] 04-01-PLAN.md — Ambiente nnU-Net, conversor idempotente para NIfTI 2D e imposição dos splits congelados (wave 1)
-- [ ] 04-02-PLAN.md — Conversão da base real, planejamento sob 5,5 GB, artefatos citáveis e medição de 1 época (wave 2)
+- [x] 04-02-PLAN.md — Conversão da base real, planejamento sob 5,5 GB, artefatos citáveis e medição de 1 época (wave 2)
 - [ ] 04-03-PLAN.md — Exportador para o contrato da Phase 5, rodada de 250 épocas e prova por artefato (wave 3)
 
 ### Phase 5: Avaliação de Segmentação
@@ -149,7 +149,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
 | 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
-| 4. Trilha B — nnU-Net 2D | 1/3 | In Progress | - |
+| 4. Trilha B — nnU-Net 2D | 2/3 | In Progress | - |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |
 | 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
 | 7. Análises Exploratórias | 0/2 | Not started | - |
