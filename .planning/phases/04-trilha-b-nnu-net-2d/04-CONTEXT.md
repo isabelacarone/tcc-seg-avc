@@ -126,6 +126,69 @@ traçada entre os dois erros, e cada uma precisa aparecer no artigo.
   os `id` do CSV precisam ser reversíveis e auditáveis — o "como" é do planejador).
 - Nome e número do Dataset nnU-Net (`DatasetXXX_...`).
 
+### Adendo pós-pesquisa (2026-11-15)
+
+> As cinco decisões acima foram tomadas **antes** de ler o fonte do `nnunetv2` 2.8.1. A
+> pesquisa (`04-RESEARCH.md`) não derrubou nenhuma, mas expôs quatro pontos que a discussão
+> não tinha como prever. Três foram decididos pela usuária; dois são registros de fato.
+
+- **D-54 — spacing uniforme (1,0; 1,0) nos NIfTI.** O cache da Phase 2 tem spacing efetivo
+  **diferente por imagem** (`geometria.spacing_efetivo = original / fator`). Com spacing real
+  no cabeçalho, o nnU-Net reamostraria tudo para a mediana e treinaria numa grade que **não é
+  a da U-Net** — exatamente o que a D-49 existe para impedir. Escrever spacing artificial
+  idêntico torna a reamostragem um no-op e preserva a grade compartilhada. As métricas em
+  milímetros da Phase 5 vêm das colunas `spacing_efetivo_*` do CSV congelado, que é a fonte
+  correta de qualquer forma — o cabeçalho do NIfTI aqui é veículo de array, não de física.
+  **A ser declarado no artigo**, porque um leitor que abra os NIfTI verá spacing fictício.
+
+- **D-55 — o TTA por espelhamento do nnU-Net fica LIGADO.** A validação do nnU-Net usa
+  `use_mirroring=True` por padrão; a U-Net não faz TTA nenhum. É a **quarta assimetria
+  deliberada**, pela mesma lógica da D-49: desligar seria avaliar um nnU-Net mutilado. Entra
+  no artigo ao lado dos canais de entrada (D-49), das negativas fixas (D-51) e do orçamento
+  de iterações (D-53).
+
+- **D-56 — o modelo do nnU-Net é o `checkpoint_final`, não o `checkpoint_best`.** O
+  `checkpoint_best` **não** é o equivalente da D-40: ele seleciona por média móvel do
+  pseudo-Dice sobre 50 lotes aleatórios, com deep supervision — não pelo Dice da validação
+  inteira, que é o que escolhe o `melhor.pth` da U-Net. Usá-lo pareceria simétrico no texto
+  sem ser simétrico no método, que é pior que a assimetria declarada. O `checkpoint_final` é
+  o default publicado e, com o agendador poly indo a zero em 250 épocas, está por construção
+  perto do melhor.
+
+- **D-57 — não há determinismo bit a bit no treino do nnU-Net, e isso é limitação declarada,
+  não tarefa.** O `nnunetv2` 2.8.1 **não fixa semente nenhuma** no caminho de treino (zero
+  `manual_seed`/`np.random.seed`) e liga `cudnn.benchmark=True` / `deterministic=False`
+  explicitamente em `run_training.py`. **A D-42 não tem equivalente possível nesta fase.** O
+  plano **não deve** tentar escrever o teste de identidade byte a byte da Phase 3 — ele
+  falharia por motivo que não é defeito nosso. A proveniência aqui é documental (`plans.json`,
+  `dataset_fingerprint.json`, log de treino), não reprodutiva.
+
+- **D-58 — a normalização do nnU-Net deriva SÓ de pixels de hemorragia, e o número tem de
+  ser lido e citado.** O extrator de fingerprint usa `foreground_mask = segmentation[0] > 0`:
+  as 750 `Normal` contribuem com **zero** pixels para a estatística de intensidade. A janela
+  HU resultante do clipe p0,5/p99,5 é mais estreita que a de parênquima do protocolo, com
+  osso e ar saturados. Isso é compatível com a D-49 (é o nnU-Net sendo nnU-Net), mas é a
+  resposta à pergunta "que janela o nnU-Net usou?" — tem de ser lida do
+  `dataset_fingerprint.json` e citada **em HU** no artigo, não deixada implícita.
+
+- **Correção de contagem na D-51.** O dataset nnU-Net terá **2.497** casos em `imagesTr`, não
+  1.500: no nnU-Net a validação vive dentro de `imagesTr` e é separada pelo
+  `splits_final.json`. Consequência inevitável do framework: o fingerprint de intensidade é
+  calculado sobre os 2.497, **incluindo a validação** — vazamento de estatística de
+  intensidade que é padrão do método e não removível sem deixar de usá-lo. Linha nas
+  limitações.
+
+- **O critério 2 do ROADMAP não é verificável por inspeção do arquivo.** Há três modos em que
+  o nnU-Net treina noutra partição com o `splits_final.json` intacto no disco: arquivo ausente
+  no momento do treino (gera 5 folds próprios), `fold >= len(splits)` (faz um 80:20 aleatório
+  e **não é erro**) e `fold="all"` (val = train). A verificação tem de ser em camadas,
+  incluindo conferência do log pós-treino.
+
+- **Pós-processamento: não há o que desligar.** Não é default de `train` nem de `predict` —
+  só existe se `nnUNetv2_find_best_configuration` e `nnUNetv2_apply_postprocessing` forem
+  rodados. "Desligado" significa "não rodar", e a garantia vira teste de **não-existência** de
+  artefato.
+
 ### Reviewed Todos
 
 Ver `<deferred>` — o todo da guarda declarativa foi revisto e **não** foi dobrado nesta fase.
