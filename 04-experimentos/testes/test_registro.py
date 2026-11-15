@@ -114,6 +114,41 @@ def test_metricas_csv_ida_e_volta(config_em, repositorio_git):
     assert execucao.metricas_jsonl.read_text(encoding="utf-8").count("\n") == 2
 
 
+def test_aviso_de_colunas_desconhecidas_sai_uma_vez_so(
+    config_em, repositorio_git, capsys
+):
+    """IN-01: o laço manda as diagnósticas em TODA época.
+
+    O aviso saía idêntico 100 vezes por rodada e afogava as linhas de
+    progresso. Um aviso que aparece sempre deixa de ser aviso — mas sumir de
+    vez esconderia uma métrica nova que nunca chegaria à tabela do artigo, por
+    isso ele reaparece quando o conjunto de desconhecidas MUDA.
+    """
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    base = {"epoca": 1, "perda_treino": 0.5, "dice_validacao": 0.7}
+
+    for epoca in (1, 2, 3):
+        registrar_metricas_da_epoca(execucao, {**base, "epoca": epoca, "segundos": 1.0})
+    saida = capsys.readouterr().out
+    assert saida.count("fora do cabeçalho do CSV") == 1
+    assert "segundos" in saida
+
+    # Conjunto novo -> o aviso volta, citando as duas.
+    registrar_metricas_da_epoca(
+        execucao, {**base, "epoca": 4, "segundos": 1.0, "passos_pulados": 0}
+    )
+    saida = capsys.readouterr().out
+    assert saida.count("fora do cabeçalho do CSV") == 1
+    assert "passos_pulados" in saida
+
+    # O JSONL continua guardando TUDO: o aviso é ruído, o dado não.
+    ultima = json.loads(
+        execucao.metricas_jsonl.read_text(encoding="utf-8").splitlines()[-1]
+    )
+    assert ultima["passos_pulados"] == 0
+    assert ultima["segundos"] == 1.0
+
+
 def test_arvore_suja_apenas_avisa_por_padrao(config_em, repositorio_git, capsys):
     (repositorio_git / "pendente.py").write_text("# nao commitado\n", encoding="utf-8")
 
@@ -177,15 +212,22 @@ def test_configuracao_de_referencia_segue_carregavel():
     assert carregar_configuracao(YAML_REFERENCIA).nome_experimento == "unet-base"
 
 
-def test_cli_coleta_proveniencia_do_repositorio_do_projeto(tmp_path, monkeypatch):
+def test_cli_coleta_proveniencia_do_repositorio_do_projeto(
+    tmp_path, monkeypatch, cache_sintetico
+):
     """CR-01: a proveniência vem do repositório do código, não do cwd.
 
     Rodado de um diretório que NÃO é repositório git, `principal` precisa
     continuar registrando o commit do projeto: com `cwd=None` o git falhava ou,
     pior, registrava o commit de outro repositório.
+
+    Desde o 03-05 a CLI treina de verdade, e por isso o teste aponta para o
+    cache sintético: sem isso ele dependeria do cache real de 5 GiB e falharia
+    na máquina de quem acabou de clonar, por um motivo que não é defeito do
+    código.
     """
     monkeypatch.chdir(tmp_path)
-    saida = tmp_path / "runs"
+    saida = cache_sintetico.raiz_saida
 
     codigo = principal(
         [
@@ -193,11 +235,27 @@ def test_cli_coleta_proveniencia_do_repositorio_do_projeto(tmp_path, monkeypatch
             str(YAML_REFERENCIA),
             "--set",
             f"saida.raiz={saida}",
+            "--set",
+            f"preprocessamento.versao_cache={cache_sintetico.versao}",
+            "--set",
+            f"preprocessamento.caminho_split_interno={cache_sintetico.caminho_csv}",
+            "--set",
+            "treino.epocas=1",
+            "--set",
+            "treino.batch_size=2",
+            "--set",
+            "treino.n_workers=0",
+            "--set",
+            "treino.usar_amp=false",
+            "--set",
+            "treino.device=cpu",
         ]
     )
     assert codigo == 0
 
-    diretorios = [caminho for caminho in saida.iterdir() if caminho.is_dir()]
+    # A raiz de saída também hospeda `preproc/`, do cache sintético: filtrar
+    # pelo nome do experimento é o que distingue a execução da infraestrutura.
+    diretorios = sorted(saida.glob("unet-base-*"))
     assert len(diretorios) == 1
     git = json.loads(
         (diretorios[0] / "proveniencia_git.json").read_text(encoding="utf-8")
@@ -261,3 +319,41 @@ def test_proveniencia_registra_o_instante_da_execucao(config_em, repositorio_git
     )
     instante = datetime.fromisoformat(git["inicio_execucao"])
     assert instante.tzinfo is not None
+
+
+def test_colunas_metricas_cobrem_fp_e_termos_separados():
+    """O cabeçalho do CSV é a tabela de curvas do artigo (CLAIM 2024, item 25).
+
+    A taxa de FP e os dois termos separados da `PerdaCombinada` participam da
+    leitura do treino e por isso vivem no CSV, não só no JSONL: uma curva de
+    perda total que cai pode esconder o termo de Dice estagnado.
+    """
+    esperadas = {
+        "epoca",
+        "perda_treino",
+        "perda_validacao",
+        "dice_validacao",
+        "taxa_fp_validacao",
+        "perda_ce_treino",
+        "perda_dice_treino",
+    }
+    assert esperadas <= set(registro.COLUNAS_METRICAS)
+    assert registro.COLUNAS_METRICAS[0] == "epoca"
+    assert len(set(registro.COLUNAS_METRICAS)) == len(registro.COLUNAS_METRICAS)
+
+
+def test_metrica_fora_do_cabecalho_segue_so_no_jsonl(config_em, repositorio_git, capsys):
+    """Comportamento preservado: as diagnósticas da Phase 3 não renegociam o CSV."""
+    execucao = criar_execucao(config_em(), repositorio=repositorio_git)
+    registrar_metricas_da_epoca(
+        execucao, {"epoca": 1, "dice_validacao": 0.5, "passos_pulados": 3}
+    )
+
+    linhas = ler_metricas(execucao)
+    assert "passos_pulados" not in linhas[0]
+    jsonl = [
+        json.loads(linha)
+        for linha in execucao.metricas_jsonl.read_text(encoding="utf-8").splitlines()
+    ]
+    assert jsonl[0]["passos_pulados"] == 3
+    assert "passos_pulados" in capsys.readouterr().out

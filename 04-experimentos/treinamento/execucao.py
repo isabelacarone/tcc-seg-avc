@@ -1,9 +1,14 @@
 """Ponto de entrada de uma execução de experimento (D-11, D-13; REPRO-03).
 
 Monta a configuração efetiva a partir do YAML e dos overrides de `--set`, fixa
-as sementes do protocolo e prepara o diretório da execução com os quatro
-artefatos da D-13. **O laço de treino não pertence a esta fase** — a Phase 3 o
-preenche; aqui o ponto de entrada apenas prepara e registra.
+as sementes do protocolo, prepara o diretório da execução com os quatro
+artefatos da D-13 e chama o laço de treino (`treinamento.laco`).
+
+A ordem `carregar_configuracao → fixar_sementes → criar_execucao → treinar` é
+obrigatória e verificada por construção: `criar_execucao` levanta
+`RuntimeError` se as sementes não tiverem sido aplicadas (D-15), de modo que
+inverter os dois primeiros passos não produz um artefato de proveniência que
+afirma uma semente nunca aplicada.
 
 Uso
 ---
@@ -32,7 +37,14 @@ from pathlib import Path
 # com dígito e nunca pode ser um pacote.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from treinamento.configuracao import carregar_configuracao  # noqa: E402
+from preprocessamento.materializar import raiz_do_cache  # noqa: E402
+from treinamento.configuracao import (  # noqa: E402
+    ConfiguracaoExperimento,
+    carregar_configuracao,
+    resolver_raiz_saida,
+)
+from treinamento.dados import carregar_split  # noqa: E402
+from treinamento.laco import treinar  # noqa: E402
 from treinamento.registro import criar_execucao  # noqa: E402
 from treinamento.sementes import fixar_sementes  # noqa: E402
 
@@ -43,6 +55,24 @@ CONFIGURACAO_PADRAO = "04-experimentos/configuracoes/unet-base.yaml"
 # `cwd` o git coletado seria o de outro repositório — um commit plausível e
 # errado no artefato (b), com `--exigir-arvore-limpa` validando a árvore errada.
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
+
+
+def resolver_caminho_split(config: ConfiguracaoExperimento) -> Path:
+    """Caminho do `split_interno.csv` (D-47), absoluto ou relativo ao repositório.
+
+    Um caminho relativo é resolvido contra `RAIZ_REPOSITORIO`, nunca contra o
+    `cwd`, pela mesma razão já escrita no topo deste módulo. O ramo absoluto
+    não é teórico: é como o smoke test aponta para um CSV sintético em
+    `tmp_path`.
+
+    Toda a resolução de caminho e a leitura do split moram AQUI; `laco.treinar`
+    é puro quanto a isso e recebe os registros já carregados — é o que permite
+    ao smoke test montar o cenário sem reimplementar a CLI.
+    """
+    caminho = Path(config.preprocessamento.caminho_split_interno)
+    if caminho.is_absolute():
+        return caminho
+    return RAIZ_REPOSITORIO / caminho
 
 
 def construir_parser() -> argparse.ArgumentParser:
@@ -87,7 +117,10 @@ def principal(argumentos: list[str] | None = None) -> int:
     opcoes = parser.parse_args(argumentos)
 
     config = carregar_configuracao(opcoes.config, opcoes.overrides)
-    fixar_sementes(config.semente)
+    # O gerador devolvido por `fixar_sementes` NÃO pode ser descartado: é ele
+    # que o DataLoader exige em par com `worker_init_fn=semear_worker`, e sem
+    # esse par a augmentação deixa de ser reprodutível com `n_workers > 0`.
+    gerador = fixar_sementes(config.semente)
     execucao = criar_execucao(
         config,
         exigir_arvore_limpa=opcoes.exigir_arvore_limpa,
@@ -95,7 +128,28 @@ def principal(argumentos: list[str] | None = None) -> int:
     )
 
     print(f"execucao: semente {execucao.semente}, diretório {execucao.diretorio}")
-    print("execucao: laço de treino não implementado nesta fase (Phase 3).")
+
+    caminho_split = resolver_caminho_split(config)
+    raiz_cache = raiz_do_cache(
+        resolver_raiz_saida(config.saida.raiz), config.preprocessamento.versao_cache
+    )
+    resultado = treinar(
+        config,
+        execucao,
+        # `carregar_split`, nunca `ler_registros`: a guarda da D-22 mora na
+        # primeira, e é ela que torna o teste congelado inalcançável daqui.
+        registros_treino=carregar_split(caminho_split, "treino"),
+        registros_validacao=carregar_split(caminho_split, "validacao"),
+        raiz_cache=raiz_cache,
+        gerador=gerador,
+        device=config.treino.device,
+    )
+
+    print(
+        f"execucao: melhor Dice de validação {resultado.melhor_dice:.4f} na época "
+        f"{resultado.melhor_epoca} de {resultado.epocas_executadas} executadas; "
+        f"checkpoint em {resultado.caminho_melhor}"
+    )
     return 0
 
 

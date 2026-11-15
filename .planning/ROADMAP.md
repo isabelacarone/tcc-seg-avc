@@ -12,7 +12,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 
 - [x] **Phase 1: Fundação e Reprodutibilidade** - Ambiente pinado, manifesto de integridade e infra de experimentos (seeds, configs, checkpoints fora do sync) (completed 2026-11-11)
 - [x] **Phase 2: Pré-processamento e Splits Congelados** - DICOM→HU, janelas, dedup por hash, máscaras derivadas e CSVs de split versionados com teste congelado (completed 2026-11-12)
-- [ ] **Phase 3: Trilha B — U-Net de Referência** - Dataset/dataloader, treino com PerdaCombinada e inferência determinística
+- [x] **Phase 3: Trilha B — U-Net de Referência** - Dataset/dataloader, treino com PerdaCombinada e inferência determinística (completed 2026-11-13)
 - [ ] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência
 - [ ] **Phase 5: Avaliação de Segmentação** - Dice, FP em negativas, erro de área, HD95, ASSD, ICs por bootstrap e relatório com limitações
 - [ ] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs
@@ -69,12 +69,16 @@ Plans:
   2. Curvas de perda/métricas são registradas e checkpoints salvos em pasta fora do sync, com critério de parada aplicado
   3. Script de inferência gera máscaras preditas reprodutíveis (mesma entrada → mesma saída) para um split dado
   4. Smoke test em CPU (subset pequeno) passa, provando que o pipeline não depende de ambiente específico
-**Plans**: 3 plans
+**Plans**: 7 plans
 
 Plans:
-- [ ] 03-01: Dataset/dataloader sobre os splits versionados (janelas como canais de entrada)
-- [ ] 03-02: Loop de treino da U-Net com PerdaCombinada, logging e checkpoints
-- [ ] 03-03: Inferência determinística e smoke test fim a fim
+- [x] 03-01-PLAN.md — Wave 0 de teste: marcadores smoke/gpu/cache e fixture `cache_sintetico`
+- [x] 03-02-PLAN.md — Correção do YAML citável (D-32, D-47) e schema tipado dos blocos novos
+- [x] 03-03-PLAN.md — Dataset sobre o cache, amostrador 1:1 por época e augmentação do par
+- [x] 03-04-PLAN.md — U-Net de referência e módulo de métricas compartilhado com a Phase 5
+- [x] 03-05-PLAN.md — Laço de treino com AMP, curvas, parada antecipada, checkpoints e calibração
+- [x] 03-06-PLAN.md — Inferência determinística e prova byte a byte por subprocesso
+- [x] 03-07-PLAN.md — Smoke test de CPU fim a fim, execução real na GPU e rastreabilidade
 
 ### Phase 4: Trilha B — nnU-Net 2D
 **Goal**: nnU-Net 2D (nnunetv2 oficial) treina sobre exatamente os mesmos splits versionados e produz predições comparáveis às da U-Net
@@ -143,7 +147,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 |-------|----------------|--------|-----------|
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
 | 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
-| 3. Trilha B — U-Net de Referência | 0/3 | Not started | - |
+| 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
 | 4. Trilha B — nnU-Net 2D | 0/2 | Not started | - |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |
 | 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |

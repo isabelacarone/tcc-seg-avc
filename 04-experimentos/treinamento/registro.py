@@ -77,8 +77,31 @@ ARTEFATOS_D13 = (
     ARQUIVO_METRICAS_CSV,
 )
 
-# Colunas mínimas do CSV de métricas; a Phase 3 acrescenta as suas.
-COLUNAS_METRICAS = ("epoca", "perda_treino", "perda_validacao", "dice_validacao")
+# Cabeçalho do CSV de métricas: é a tabela de curvas citável do artigo
+# (CLAIM 2024, item 25). A Phase 3 acrescentou as três últimas colunas AQUI, e
+# não no ponto de chamada de `criar_execucao` (que aceita `colunas_metricas`),
+# de propósito: com a tupla no módulo há uma fonte de verdade só, testável por
+# nome; passada no call site, dois chamadores divergiriam em silêncio e dois
+# experimentos teriam cabeçalhos diferentes.
+#
+# `taxa_fp_validacao` acompanha o Dice mas NÃO participa do critério de parada
+# (D-38). `perda_ce_treino` e `perda_dice_treino` vêm de
+# `PerdaCombinada(..., detalhar=True)`: uma perda total que cai pode esconder o
+# termo de Dice estagnado, e só os termos separados mostram isso.
+#
+# As métricas diagnósticas do laço (passos pulados pelo GradScaler, pico de
+# VRAM, segundos por época, taxa de aprendizado atual, contagem de positivas e
+# negativas da época) vão apenas para o JSONL, conforme a docstring de
+# `registrar_metricas_da_epoca` — não renegociam este cabeçalho.
+COLUNAS_METRICAS = (
+    "epoca",
+    "perda_treino",
+    "perda_validacao",
+    "dice_validacao",
+    "taxa_fp_validacao",
+    "perda_ce_treino",
+    "perda_dice_treino",
+)
 
 # Formato do sufixo do diretório: ordenável lexicograficamente e sem caractere
 # proibido em nome de arquivo no Windows (nada de ':').
@@ -103,9 +126,25 @@ class Execucao:
 
 
 def _gravar_texto(destino: Path, conteudo: str) -> None:
-    """Escrita UTF-8 com `\\n` explícito: no Windows o padrão gravaria `\\r\\n`."""
-    with destino.open("w", encoding="utf-8", newline="\n") as fh:
-        fh.write(conteudo)
+    """Escrita UTF-8 atômica com `\\n` explícito.
+
+    `newline="\\n"`: no Windows o padrão gravaria `\\r\\n` e o artefato ficaria
+    sujo para diff.
+
+    Atômica (CR-02): estes são os artefatos citáveis da execução — proveniência,
+    configuração efetiva, curva de calibração. Abrir em `"w"` trunca o arquivo
+    ANTES de escrever, então uma interrupção no meio deixa um artefato vazio ou
+    pela metade no lugar do que já estava certo, e um JSON truncado só é
+    descoberto quando a Phase 5 tenta lê-lo. `replace` no mesmo volume é
+    atômico: ou fica o antigo inteiro, ou aparece o novo inteiro.
+    """
+    temporario = destino.with_name(destino.name + ".tmp")
+    try:
+        with temporario.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(conteudo)
+        temporario.replace(destino)
+    finally:
+        temporario.unlink(missing_ok=True)
 
 
 def _inicializar_metricas(destino: Path, colunas: tuple[str, ...]) -> None:
@@ -241,6 +280,12 @@ def criar_execucao(
     )
 
 
+# Último conjunto de colunas desconhecidas já avisado, por CSV de execução.
+# Chaveado pelo CAMINHO, e não por um contador global, para que duas execuções
+# no mesmo processo (o smoke test faz isso) não calem o aviso uma da outra.
+_DESCONHECIDAS_AVISADAS: dict[Path, list[str]] = {}
+
+
 def registrar_metricas_da_epoca(
     execucao: Execucao, metricas: Mapping[str, Any]
 ) -> None:
@@ -277,9 +322,15 @@ def registrar_metricas_da_epoca(
     with execucao.metricas_jsonl.open("a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(dict(metricas), ensure_ascii=False) + "\n")
 
-    if desconhecidas:
+    if desconhecidas and _DESCONHECIDAS_AVISADAS.get(destino_csv) != desconhecidas:
         # Não é erro: o JSONL guardou tudo. Mas avisar evita a surpresa de uma
         # métrica que existe no JSONL e não aparece na tabela do artigo.
+        #
+        # Só quando o conjunto MUDA em relação à chamada anterior desta mesma
+        # execução: o laço envia as diagnósticas em toda época, e o aviso saía
+        # idêntico 100 vezes por rodada, afogando as linhas de progresso. Um
+        # aviso que aparece sempre deixa de ser aviso.
+        _DESCONHECIDAS_AVISADAS[destino_csv] = desconhecidas
         print(
             "registro: métricas fora do cabeçalho do CSV foram gravadas apenas "
             f"no JSONL; recebido {desconhecidas}"

@@ -18,11 +18,19 @@ semente: 42
 
 dados:
   raiz_dataset: 02-dados/dataset
-  split_treino: 02-dados/splits/treino.csv
-  split_validacao: 02-dados/splits/validacao.csv
-  # O split de TESTE não aparece aqui, e a ausência é a regra: o conjunto de
-  # teste é congelado desde o split e jamais participa de treino nem de
-  # cálculo de pesos (PREP-06; ver treinamento/perdas.py, linhas 19-22).
+  # O caminho do split NÃO mora aqui (D-47). O split interno é um arquivo
+  # único, com o rótulo numa coluna, e seu caminho é declarado uma só vez em
+  # `preprocessamento.caminho_split_interno`. Repeti-lo neste bloco criaria uma
+  # segunda fonte de verdade — foi assim que este arquivo chegou a apontar, por
+  # dois planos, para `treino.csv` e `validacao.csv`, que nunca existiram.
+  # O rótulo (`treino`/`validacao`) é argumento de `carregar_split`, não chave
+  # de configuração.
+  #
+  # O split de TESTE continua sem aparecer, e a regra é a mesma: o conjunto de
+  # teste é congelado desde o split e jamais participa de treino nem de cálculo
+  # de pesos (PREP-06; ver treinamento/perdas.py, linhas 19-22). A garantia
+  # estrutural, porém, mudou de lugar: hoje ela é a guarda de `carregar_split`
+  # (D-22), verificada por teste. Ver a docstring de `ConfiguracaoDados`.
 
 janela:
   # Janelas operacionais do protocolo (Seção 2.4), em unidades Hounsfield.
@@ -35,8 +43,16 @@ janela:
 
 modelo:
   arquitetura: unet
-  canais_entrada: 1
+  # D-32/D-28: DUAS janelas entram como DOIS canais da mesma imagem
+  # (parênquima e ampla, nesta ordem), não como duas amostras independentes.
+  canais_entrada: 2
   n_classes: 2
+
+  # ATENÇÃO — chave DECLARATIVA, não ajustável, no mesmo molde das três de
+  # `preprocessamento`: a fonte de verdade operacional é `modelo.CANAIS_POR_NIVEL`
+  # (plano 03-04), e ela aparece aqui para ficar citável no artigo (CLAIM 2024,
+  # item 25). O teste de espelho nasce junto com o módulo.
+  canais_por_nivel: [32, 64, 128, 256, 512]
 
 treino:
   # Hiperparâmetros do item 25 do CLAIM 2024.
@@ -48,6 +64,50 @@ treino:
   n_workers: 4
   paciencia_parada: 15 # Épocas sem ganho de Dice na validação antes de parar.
   peso_hemorragia: null # null = razão dinâmica por lote (Seção 2.7, perdas.py).
+
+  # Dispositivo do treino. O smoke test roda em CPU por `--set treino.device=cpu`
+  # (D-46), sem arquivo de configuração separado que pudesse divergir deste.
+  device: cuda
+
+  # D-36: amostragem balanceada por época — uma imagem Normal para cada
+  # Bleeding. Treinar com a proporção natural da base afogaria o sinal de
+  # hemorragia; 1,0 é a proporção, não uma contagem.
+  proporcao_negativas: 1.0
+
+  # D-38: limiar que binariza a predição NA VALIDAÇÃO DE CADA ÉPOCA, antes de a
+  # calibração da D-44 existir. Fica no YAML porque participa da escolha do
+  # checkpoint — escondido no código, seria hiperparâmetro não declarado
+  # (CLAIM 2024, item 25). Esclarecimento: o limiar de INFERÊNCIA é outro, é
+  # calibrado sobre `grade_limiares` e vive na execução, não aqui.
+  limiar_validacao: 0.5
+
+  # D-39: uma probabilidade POR transformação, para que cada uma seja citável.
+  # Rotação e escala são sorteadas independentemente, mas compostas numa ÚNICA
+  # matriz afim, com UMA única interpolação (D-27).
+  augmentacao:
+    p_flip: 0.5
+    p_rotacao: 0.5
+    graus_max: 10 # graus, para cada lado.
+    p_escala: 0.5
+    escala_max: 0.1 # fator, para cada lado: escala em [0,9; 1,1].
+
+  # Discrição de implementação, declarada porque um agendador escondido no
+  # código seria hiperparâmetro não declarado. `paciencia` é menor que
+  # `paciencia_parada` de propósito: reduzir a taxa depois de a parada já ter
+  # disparado não reduziria nada.
+  agendador:
+    tipo: reduce_lr_on_plateau
+    fator: 0.5
+    paciencia: 7
+
+  # ATENÇÃO — chave DECLARATIVA, não ajustável: a fonte de verdade operacional
+  # é `metricas.GRADE_LIMIARES_PADRAO` (plano 03-04). D-44: o limiar de
+  # inferência é calibrado nesta grade, na VALIDAÇÃO, e congelado antes do
+  # teste.
+  grade_limiares:
+    inicio: 0.05
+    fim: 0.95
+    passo: 0.01
 
 saida:
   # D-12: raiz FORA de qualquer pasta sincronizada. Se ausente ou null, cai na
