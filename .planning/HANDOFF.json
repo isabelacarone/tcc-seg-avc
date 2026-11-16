@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "timestamp": "2026-11-16T17:15:00.000Z",
+  "timestamp": "2026-11-16T17:35:00.000Z",
   "phase": "04",
   "phase_name": "trilha-b-nnu-net-2d",
   "phase_dir": ".planning/phases/04-trilha-b-nnu-net-2d",
@@ -19,7 +19,7 @@
       "id": 2,
       "name": "Rodada de 250 epocas",
       "status": "in_progress",
-      "progress": "Treino retomado da epoca 150 as 12:01 e interrompido de proposito as 14:08, logo apos o checkpoint do fim da epoca 199 (200 epocas completas de 250). A epoca 200 foi morta ao iniciar, nenhuma epoca foi perdida. Parada limpa (taskkill /T), GPU livre (0%, 631 MiB), nenhum processo. checkpoint_latest.pth 14:08 (md5 fe2a884888aa6b449b3c77804be339fc), checkpoint_best.pth 13:50. Retomar com --c reinicia na epoca 200: faltam 50 epocas, ~2h05 a 151 s/epoca, mais ~3 min de validacao dos 997."
+      "progress": "Treino retomado da epoca 150 as 12:01 e interrompido de proposito as 14:08, logo apos o checkpoint do fim da epoca 199 (200 epocas completas de 250). A epoca 200 foi morta ao iniciar, nenhuma epoca foi perdida. Parada limpa (taskkill /T), GPU livre (0%, 631 MiB), nenhum processo. checkpoint_latest.pth 14:08 (md5 fe2a884888aa6b449b3c77804be339fc), checkpoint_best.pth 13:50. Retomar com --c reinicia na epoca 200: faltam 50 epocas, ~2h05 a 151 s/epoca, mais ~3 min de validacao dos 997. Rodada arquivada no SanDisk em 16/11 14:13, conferida por md5: checkpoint_latest fe2a884888aa6b449b3c77804be339fc, checkpoint_best b2615e66d312830a3ce6e7322a8d439b, log da retomada e progress.png identicos, nenhum arquivo faltando (9 arquivos, 709 MB). O robocopy automatico das 14:08 havia falhado em silencio porque o SSD nao estava montado."
     },
     {
       "id": 3,
@@ -50,11 +50,6 @@
       "description": "A rodada esta na epoca 200 de 250; faltam 50 epocas (~2h05 de GPU) antes de qualquer coisa da Tarefa 2 ou 3",
       "type": "technical",
       "workaround": "source 01-ambiente/guarda_nnunet.sh && uv run --group nnunet nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz --c"
-    },
-    {
-      "description": "O arquivamento em D:\\tcc-runs-arquivo\\ NAO esta verificado para esta parada. O script imprimiu ARQUIVADO_EM_D=ok, mas o SanDisk nao esta montado (nao existe unidade D: agora), entao o robocopy pode ter falhado ou a copia pode ter sido feita e a unidade removida depois. Nao confiar nesse ok",
-      "type": "technical",
-      "workaround": "Reconectar o SanDisk e repetir o robocopy do diretorio do trainer, conferindo md5 de checkpoint_latest.pth contra fe2a884888aa6b449b3c77804be339fc"
     },
     {
       "description": "O processo de treino continua sendo descendente da sessao do Claude Code. O lancamento destacado via Start-Process foi tentado e falhou (logs vazios, nenhum processo); a causa foi a invocacao aninhada bash -lc \"bash '...'\"",
