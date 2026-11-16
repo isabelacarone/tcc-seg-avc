@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "timestamp": "2026-11-16T10:26:10.409Z",
+  "timestamp": "2026-11-16T17:15:00.000Z",
   "phase": "04",
   "phase_name": "trilha-b-nnu-net-2d",
   "phase_dir": ".planning/phases/04-trilha-b-nnu-net-2d",
@@ -9,30 +9,94 @@
   "total_tasks": 4,
   "status": "paused",
   "completed_tasks": [
-    {"id": 1, "name": "Exportador para o contrato da Phase 5, provado sobre resultado sintetico", "status": "done", "commit": "6275fd1"},
-    {"id": 2, "name": "Rodada de 250 epocas", "status": "in_progress", "progress": "Treino interrompido de proposito na epoca 184 de 250 a pedido da usuaria. checkpoint_latest.pth e da epoca 150; checkpoint_best.pth das 06:08. Retomar com --c refaz da 150 em diante (~34 epocas perdidas, ~80 min de GPU). Faltam ~100 epocas, cerca de 4h a 142 s/epoca, mais ~3 min de validacao."},
-    {"id": 3, "name": "Exportar as 997 predicoes e provar, por artefato, split e ausencia de pos-processamento", "status": "in_progress", "progress": "Testes escritos e em RED (64d4562). Dependem da rodada terminar."}
+    {
+      "id": 1,
+      "name": "Exportador para o contrato da Phase 5, provado sobre resultado sintetico",
+      "status": "done",
+      "commit": "6275fd1"
+    },
+    {
+      "id": 2,
+      "name": "Rodada de 250 epocas",
+      "status": "in_progress",
+      "progress": "Treino retomado da epoca 150 as 12:01 e interrompido de proposito as 14:08, logo apos o checkpoint do fim da epoca 199 (200 epocas completas de 250). A epoca 200 foi morta ao iniciar, nenhuma epoca foi perdida. Parada limpa (taskkill /T), GPU livre (0%, 631 MiB), nenhum processo. checkpoint_latest.pth 14:08 (md5 fe2a884888aa6b449b3c77804be339fc), checkpoint_best.pth 13:50. Retomar com --c reinicia na epoca 200: faltam 50 epocas, ~2h05 a 151 s/epoca, mais ~3 min de validacao dos 997."
+    },
+    {
+      "id": 3,
+      "name": "Exportar as 997 predicoes e provar, por artefato, split e ausencia de pos-processamento",
+      "status": "in_progress",
+      "progress": "Testes escritos e em RED (64d4562). Dependem da rodada terminar."
+    }
   ],
   "remaining_tasks": [
-    {"id": 2, "name": "Concluir a rodada de 250 epocas e versionar training_log/debug.json/progress.png/summary_validacao_nnunet.json", "status": "in_progress"},
-    {"id": 3, "name": "Exportar as 997 predicoes e rodar os testes em modo estrito com zero skips", "status": "in_progress"},
-    {"id": 4, "name": "Checkpoint humano: conferir a execucao de referencia do nnU-Net antes de fechar a fase", "status": "not_started"}
+    {
+      "id": 2,
+      "name": "Concluir as 50 epocas finais (retoma na 200) e versionar training_log/debug.json/progress.png/summary_validacao_nnunet.json",
+      "status": "in_progress"
+    },
+    {
+      "id": 3,
+      "name": "Exportar as 997 predicoes e rodar os testes em modo estrito com zero skips",
+      "status": "in_progress"
+    },
+    {
+      "id": 4,
+      "name": "Checkpoint humano: conferir a execucao de referencia do nnU-Net antes de fechar a fase",
+      "status": "not_started"
+    }
   ],
   "blockers": [
-    {"description": "A rodada de 250 epocas foi interrompida na epoca 184; o treino precisa ser retomado com --c antes de qualquer coisa da Tarefa 2 ou 3", "type": "technical", "workaround": "source 01-ambiente/guarda_nnunet.sh && uv run --group nnunet nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz --c"},
-    {"description": "O processo de treino e descendente da sessao do Claude Code (Code.exe -> claude.exe -> bash -> uv -> nnUNetv2_train). Fechar a sessao mata a arvore inteira", "type": "technical", "workaround": "Na retomada, considerar lancar o treino destacado da sessao, ou nao fechar a sessao ate o fim da rodada"}
+    {
+      "description": "A rodada esta na epoca 200 de 250; faltam 50 epocas (~2h05 de GPU) antes de qualquer coisa da Tarefa 2 ou 3",
+      "type": "technical",
+      "workaround": "source 01-ambiente/guarda_nnunet.sh && uv run --group nnunet nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz --c"
+    },
+    {
+      "description": "O arquivamento em D:\\tcc-runs-arquivo\\ NAO esta verificado para esta parada. O script imprimiu ARQUIVADO_EM_D=ok, mas o SanDisk nao esta montado (nao existe unidade D: agora), entao o robocopy pode ter falhado ou a copia pode ter sido feita e a unidade removida depois. Nao confiar nesse ok",
+      "type": "technical",
+      "workaround": "Reconectar o SanDisk e repetir o robocopy do diretorio do trainer, conferindo md5 de checkpoint_latest.pth contra fe2a884888aa6b449b3c77804be339fc"
+    },
+    {
+      "description": "O processo de treino continua sendo descendente da sessao do Claude Code. O lancamento destacado via Start-Process foi tentado e falhou (logs vazios, nenhum processo); a causa foi a invocacao aninhada bash -lc \"bash '...'\"",
+      "type": "technical",
+      "workaround": "Antes das 2h finais, resolver o lancamento destacado ou combinar que a sessao fica aberta"
+    }
   ],
   "human_actions_pending": [
-    {"action": "Checkpoint da Tarefa 4: conferir a execucao de referencia do nnU-Net antes de fechar a fase", "context": "Plano autonomous: false; a fase nao fecha sem essa conferencia", "blocking": true}
+    {
+      "action": "Checkpoint da Tarefa 4: conferir a execucao de referencia do nnU-Net antes de fechar a fase",
+      "context": "Plano autonomous: false; a fase nao fecha sem essa conferencia",
+      "blocking": true
+    }
   ],
   "decisions": [
-    {"decision": "manter-250: rodada com nnUNetTrainer_250epochs", "rationale": "D-53. Medido: pico de VRAM 4.587 MiB contra teto de 5.632 (18,6% de folga); razao de 2,6x em atualizacoes contra a U-Net preservada. replanejar-vram dispensada por falta de motivo medido", "phase": "04"},
-    {"decision": "A referencia da U-Net no artigo passa a ser Dice 0,8487, nao 0,8432", "rationale": "A execucao de 14/11 foi perdida com o conteudo de tcc-runs. O retreino de 15/11 deu 0,8487 com limiar 0,45 e FP 0,0331. Sob a D-15 o treino nao e estritamente deterministico, entao e uma segunda amostra do procedimento, nao uma reproducao bit a bit. O 0,8432 nao tem mais artefato em disco que o sustente", "phase": "03"},
-    {"decision": "O plans.json regerado e identico byte a byte ao versionado (md5 784c0fbbc2bf462095931025c3b4862b)", "rationale": "O plano 04-02 permanece valido na integra e nada no artigo muda. O planejamento do nnU-Net provou-se reprodutivel a partir da base bruta", "phase": "04"},
-    {"decision": "Arquivar em D:\\tcc-runs-arquivo\\ de forma incremental, nunca espelhando ao vivo um diretorio em treino", "rationale": "Instrucao da usuaria apos a perda de tcc-runs. O SanDisk e externo; escrever as 11h ao vivo nele arriscaria perder a rodada numa desconexao", "phase": "04"},
-    {"decision": "A pendencia do 03-07 (limiar na borda da grade) esta fechada", "rationale": "O retreino pousou o limiar em 0,45, longe da borda. O 0,95 anterior era efeito do treino curto, nao grade estreita. A grade da D-44 fica como esta, agora por evidencia", "phase": "03"}
+    {
+      "decision": "manter-250: rodada com nnUNetTrainer_250epochs",
+      "rationale": "D-53. Medido: pico de VRAM 4.587 MiB contra teto de 5.632 (18,6% de folga); razao de 2,6x em atualizacoes contra a U-Net preservada. replanejar-vram dispensada por falta de motivo medido",
+      "phase": "04"
+    },
+    {
+      "decision": "A referencia da U-Net no artigo passa a ser Dice 0,8487, nao 0,8432",
+      "rationale": "A execucao de 14/11 foi perdida com o conteudo de tcc-runs. O retreino de 15/11 deu 0,8487 com limiar 0,45 e FP 0,0331. Sob a D-15 o treino nao e estritamente deterministico, entao e uma segunda amostra do procedimento, nao uma reproducao bit a bit. O 0,8432 nao tem mais artefato em disco que o sustente",
+      "phase": "03"
+    },
+    {
+      "decision": "O plans.json regerado e identico byte a byte ao versionado (md5 784c0fbbc2bf462095931025c3b4862b)",
+      "rationale": "O plano 04-02 permanece valido na integra e nada no artigo muda. O planejamento do nnU-Net provou-se reprodutivel a partir da base bruta",
+      "phase": "04"
+    },
+    {
+      "decision": "Arquivar em D:\\tcc-runs-arquivo\\ de forma incremental, nunca espelhando ao vivo um diretorio em treino",
+      "rationale": "Instrucao da usuaria apos a perda de tcc-runs. O SanDisk e externo; escrever as 11h ao vivo nele arriscaria perder a rodada numa desconexao",
+      "phase": "04"
+    },
+    {
+      "decision": "A pendencia do 03-07 (limiar na borda da grade) esta fechada",
+      "rationale": "O retreino pousou o limiar em 0,45, longe da borda. O 0,95 anterior era efeito do treino curto, nao grade estreita. A grade da D-44 fica como esta, agora por evidencia",
+      "phase": "03"
+    }
   ],
   "uncommitted_files": [],
-  "next_action": "Retomar o treino do ponto de parada: source 01-ambiente/guarda_nnunet.sh && uv run --group nnunet nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz --c  (retoma da epoca 150, faltam ~100 epocas, ~4h)",
-  "context_notes": "A fase 4 esta em 2 de 3 planos completos. O 04-03 parou no meio da Tarefa 2 por pedido da usuaria, que precisava fechar a maquina. Nada foi perdido: a rodada parcial esta arquivada em D:\\tcc-runs-arquivo\\nnunet-results\\ com os dois checkpoints. Antes do 04-03 houve uma recuperacao completa dos dados derivados (a usuaria apagou o conteudo de tcc-runs numa limpeza de disco) — o registro esta em 04-RECUPERACAO.md. Duas referencias mortas a corrigir: unet-base-20261114-193853 aparece no 04-03-PLAN.md (behavior da Tarefa 3) e no 04-CONTEXT.md; a execucao viva e unet-base-20261115-202130. TCC_EXECUCAO_UNET precisa ser exportada apontando para ela antes de rodar pytest com --exigir-execucao; a guarda_nnunet.sh nao a exporta."
+  "next_action": "Retomar as 50 epocas finais (reinicia na epoca 200, ~2h05): source 01-ambiente/guarda_nnunet.sh && uv run --group nnunet nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz --c",
+  "context_notes": "A fase 4 esta em 2 de 3 planos completos. O 04-03 parou no meio da Tarefa 2 duas vezes por pedido da usuaria: na epoca 184 (perdendo 34 epocas, pois o checkpoint era da 150) e na epoca 200, esta sem perda nenhuma, porque a parada foi agendada para o instante seguinte ao checkpoint. Nada foi perdido: a rodada parcial esta arquivada em D:\\tcc-runs-arquivo\\nnunet-results\\ com os dois checkpoints. Antes do 04-03 houve uma recuperacao completa dos dados derivados (a usuaria apagou o conteudo de tcc-runs numa limpeza de disco) — o registro esta em 04-RECUPERACAO.md. Duas referencias mortas a corrigir: unet-base-20261114-193853 aparece no 04-03-PLAN.md (behavior da Tarefa 3) e no 04-CONTEXT.md; a execucao viva e unet-base-20261115-202130. TCC_EXECUCAO_UNET precisa ser exportada apontando para ela antes de rodar pytest com --exigir-execucao; a guarda_nnunet.sh nao a exporta."
 }
