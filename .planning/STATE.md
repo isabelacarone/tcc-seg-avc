@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Fase 4 verificada com gaps_found (CR-01); proximo e /gsd-plan-phase 4 --gaps
-last_updated: "2026-11-17T12:58:28.648Z"
-last_activity: 2026-11-17 -- Phase 4 planning complete
+stopped_at: Completed 04-04-PLAN.md (CR-01 corrigido no codigo; reconversao no 04-07)
+last_updated: "2026-11-17T13:22:09.185Z"
+last_activity: 2026-11-17
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 31
-  completed_plans: 18
+  completed_plans: 19
   percent: 43
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
-Plan: 3 of 3
+Plan: 04-04 concluido (4 de 9 planos com SUMMARY)
 Status: Ready to execute
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
@@ -85,7 +85,7 @@ Status: Ready to execute
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-11-17 -- Phase 4 planning complete
+Last activity: 2026-11-17
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -97,7 +97,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [█████████░] 94%
+Progress: [██████░░░░] 61%
 
 ## Performance Metrics
 
@@ -134,6 +134,7 @@ Progress: [█████████░] 94%
 | Phase 3 P7 | ~175min | 3 tasks | 3 files |
 | Phase 04 P01 | ~55min | 3 tasks | 10 files |
 | Phase 04 P02 | ~95min | 3 tasks | 6 files |
+| Phase 04 P04 | ~15min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -171,6 +172,8 @@ Recent decisions affecting current work:
 - [04-02] O nome do plano e contrato: nnUNetPlans_6GB se propaga para o -p de todo comando do 04-03 e para os caminhos de nnUNet_results. Nao existe nnUNetPlans.json default de 8 GB no disco, de proposito
 - [04-02] Janela HU efetiva do nnU-Net: clipe em [9, 88] HU lido do dataset_fingerprint.json (D-58). Mais estreita que a de parenquima porque o extrator amostra SO pixels de hemorragia — as 750 Normal contribuem com zero. Citar sempre com essa ressalva
 - [04-02] Runs arquivados no SSD externo D: (D:\tcc-runs-arquivo) DEPOIS que cada run terminar, nunca espelhados ao vivo: o treino segue escrevendo no NVMe interno (D-12 intacta). Espelhar 11h ao vivo num disco externo arriscaria perder o run numa desconexao. Acao do 04-03
+- [04-04] IN-06 nao aplicado de proposito: manter fixar_sementes em selecionar_casos preserva as 750 Normal sorteadas; a reconversao do 04-07 muda SO o label dos nao-Bleeding e o splits_final.json versionado fica byte a byte igual
+- [04-04] CR-01 corrigido zerando o label de classe != Bleeding, com a validacao inteira (pareamento 997:997 com a U-Net); test_artefatos_conversao_nnunet.py, rodado so leitura contra o dataset atual, falha citando 171 Ischemia
 
 ### Pending Todos
 
@@ -219,6 +222,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-17T04:29:21.220Z
-Stopped at: Fase 4 verificada com gaps_found (CR-01); proximo e /gsd-plan-phase 4 --gaps
+Last session: 2026-11-17T13:22:01.507Z
+Stopped at: Completed 04-04-PLAN.md (CR-01 corrigido no codigo; reconversao no 04-07)
 Resume file: None
