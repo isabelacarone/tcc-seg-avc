@@ -131,10 +131,37 @@ def test_modulos_da_fase_nao_importam_a_avaliacao():
                     f"{modulo.name} importa {nome!r}: o teste congelado ficaria a "
                     "uma linha de distância do código desta fase (D-22)"
                 )
-        # O import indireto por `importlib` escapa da checagem acima.
-        assert "importlib" not in texto, (
-            f"{modulo.name} usa importlib: um import dinâmico contorna a guarda de AST"
-        )
+        # O import indireto escapa da checagem de `ast.Import` acima, então é
+        # barrado pelo nome da chamada. `importlib.metadata.version` NÃO entra
+        # aqui de propósito: ela lê metadados de pacote instalado e não importa
+        # módulo nenhum, logo não contorna coisa alguma — barrá-la só obrigaria
+        # a digitar a versão do nnunetv2 à mão, que é pior para a proveniência.
+        for no in ast.walk(arvore):
+            if not isinstance(no, ast.Call):
+                continue
+            alvo = no.func
+            nome_chamado = (
+                alvo.attr if isinstance(alvo, ast.Attribute)
+                else alvo.id if isinstance(alvo, ast.Name)
+                else ""
+            )
+            assert nome_chamado not in {"import_module", "__import__"}, (
+                f"{modulo.name} chama {nome_chamado}: um import dinâmico "
+                "contorna a guarda de AST (D-22)"
+            )
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.ImportFrom) and (no.module or "") == "importlib":
+                importados = {alias.name for alias in no.names}
+                assert importados <= {"metadata"}, (
+                    f"{modulo.name} importa {sorted(importados - {'metadata'})} de "
+                    "importlib: só `metadata` é permitido (D-22)"
+                )
+            if isinstance(no, ast.Import):
+                for alias in no.names:
+                    assert alias.name.split(".")[0] != "importlib" or alias.name == "importlib.metadata", (
+                        f"{modulo.name} importa {alias.name!r}: só "
+                        "`importlib.metadata` é permitido (D-22)"
+                    )
 
 
 def test_splits_e_idempotente(cache_sintetico, tmp_path):
