@@ -108,10 +108,39 @@ def execucao_sintetica(dataset_nnunet_sintetico, tmp_path):
         ),
         encoding="utf-8",
     )
-    (fold / "debug.json").write_text(
-        json.dumps({"num_epochs": EPOCAS, "device": "cuda:0"}), encoding="utf-8"
-    )
-    (fold / "training_log_2026_11_16_00_00_00.txt").write_text(
+    # `num_epochs` DIVERGE do log de propósito (1000 é o default do
+    # nnUNetTrainer; o log tem 250 épocas): se a leitura do log quebrar e o
+    # exportador cair no `debug.json`, `epoca_do_checkpoint` vira 1000 e o
+    # teste das chaves herdadas falha (WR-06).
+    _escrever_debug(fold)
+    _escrever_log(fold, "training_log_2026_11_16_0_0_0.txt", range(EPOCAS))
+
+    return {
+        "validacao": validacao,
+        "conversao_csv": conversao_csv,
+        "mascaras": mascaras,
+        "linhas": linhas,
+    }
+
+
+EPOCAS_PEDIDAS_DEBUG = 1000
+TORCH_DA_RODADA = "2.14.1+cu130"
+
+
+def _escrever_debug(fold: Path, **sobrescrever) -> None:
+    conteudo = {
+        # O default do nnUNetTrainer, e não as 250 do log (ver a fixture).
+        "num_epochs": 1000,
+        "device": "cuda:0",
+        "torch_version": TORCH_DA_RODADA,
+    }
+    conteudo.update(sobrescrever)
+    conteudo = {chave: valor for chave, valor in conteudo.items() if valor is not None}
+    (fold / "debug.json").write_text(json.dumps(conteudo), encoding="utf-8")
+
+
+def _escrever_log(fold: Path, nome: str, epocas) -> None:
+    (fold / nome).write_text(
         "\n".join(
             [
                 "Using splits from existing split file",
@@ -123,20 +152,13 @@ def execucao_sintetica(dataset_nnunet_sintetico, tmp_path):
                 *[
                     f"2026-11-16 00:{numero // 60:02d}:{numero % 60:02d}.000000: "
                     f"Epoch {numero} "
-                    for numero in range(EPOCAS)
+                    for numero in epocas
                 ],
             ]
         )
         + "\n",
         encoding="utf-8",
     )
-
-    return {
-        "validacao": validacao,
-        "conversao_csv": conversao_csv,
-        "mascaras": mascaras,
-        "linhas": linhas,
-    }
 
 
 @pytest.fixture
@@ -354,6 +376,66 @@ def test_exportacao_recusa_sobrescrever(exportado, execucao_sintetica):
         conversao_csv=execucao_sintetica["conversao_csv"],
         forcar=True,
     )
+
+
+def _fold_vazio(tmp_path: Path) -> Path:
+    fold = tmp_path / "fold_0"
+    fold.mkdir()
+    return fold
+
+
+def test_epoca_le_o_log_e_nao_o_debug(execucao_sintetica):
+    """WR-06: com `debug.json` divergente, só o caminho do log dá 250."""
+    fold = execucao_sintetica["validacao"].parent
+    assert exportar_predicoes._epoca_do_checkpoint(fold) == EPOCAS
+    assert EPOCAS != EPOCAS_PEDIDAS_DEBUG
+
+
+def test_epoca_so_com_debug_json(tmp_path):
+    """Sem nenhum log, o `debug.json` (o que foi PEDIDO) é o fallback."""
+    fold = _fold_vazio(tmp_path)
+    _escrever_debug(fold)
+    assert exportar_predicoes._epoca_do_checkpoint(fold) == EPOCAS_PEDIDAS_DEBUG
+
+
+def test_epoca_com_logs_de_retomada(tmp_path):
+    """WR-03: o nome do log tem mês/dia SEM zero à esquerda.
+
+    `..._11_9_...` ordena DEPOIS de `..._11_16_...` lexicograficamente, embora
+    seja a rodada mais antiga. Ler só o último log por nome devolveria 185
+    (a primeira parte, interrompida) em vez das 250 da rodada retomada com --c.
+    """
+    fold = _fold_vazio(tmp_path)
+    _escrever_debug(fold)
+    _escrever_log(fold, "training_log_2026_11_9_23_14_53.txt", range(0, 185))
+    _escrever_log(fold, "training_log_2026_11_16_0_5_11.txt", range(150, 250))
+    assert sorted(fold.glob("training_log_*.txt"))[-1].name.startswith(
+        "training_log_2026_11_9_"
+    )
+    assert exportar_predicoes._epoca_do_checkpoint(fold) == 250
+
+
+def test_epoca_ignora_log_sem_linhas_epoch(tmp_path):
+    """Um log de reexecução `--val` não tem linha Epoch e não pode mascarar o do treino."""
+    fold = _fold_vazio(tmp_path)
+    _escrever_debug(fold)
+    _escrever_log(fold, "training_log_2026_11_16_0_0_0.txt", range(EPOCAS))
+    # Ordena DEPOIS do log de treino (`9` > `1`), como uma reexecução real.
+    (fold / "training_log_2026_11_9_8_0_0.txt").write_text(
+        "Using splits from existing split file\n", encoding="utf-8"
+    )
+    assert exportar_predicoes._epoca_do_checkpoint(fold) == EPOCAS
+
+
+def test_epoca_sem_fonte_falha(tmp_path):
+    fold = _fold_vazio(tmp_path)
+    (fold / "training_log_2026_11_16_0_0_0.txt").write_text(
+        "Using splits from existing split file\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError) as erro:
+        exportar_predicoes._epoca_do_checkpoint(fold)
+    assert exportar_predicoes.PADRAO_LOG_TREINO in str(erro.value)
+    assert exportar_predicoes.ARQUIVO_DEBUG in str(erro.value)
 
 
 def test_cli_responde(execucao_sintetica, tmp_path, capsys):
