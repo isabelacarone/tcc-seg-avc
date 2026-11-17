@@ -6,6 +6,7 @@ versionado: nenhum teste desta fase exige GPU nem a base real de 5 GiB.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -267,3 +268,165 @@ def test_conversao_nao_le_o_split_teste(cache_sintetico):
     """A guarda da D-22 tem de vir de `carregar_split`, não de disciplina."""
     with pytest.raises(ValueError, match="teste"):
         carregar_split(cache_sintetico.caminho_csv, "teste")
+
+
+# --- CR-01 (D-35): label da Trilha B é a máscara de HEMORRAGIA ----------------
+
+
+def _csv_com_isquemica_na_validacao(cache, destino: Path) -> Path:
+    """Variante do CSV sintético com a `Ischemia` com lesão (90004) na validação.
+
+    É a forma exata do CR-01: a validação entra inteira, então uma isquêmica
+    com lesão anotada chega a `labelsTr`. A fixture `cache_sintetico` não é
+    alterada — ela é compartilhada com a suíte da Phase 3, cujas contagens
+    dependem dela.
+    """
+    with Path(cache.caminho_csv).open(encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        colunas = list(leitor.fieldnames or [])
+        linhas = list(leitor)
+    trocadas = 0
+    for linha in linhas:
+        if linha["id"] == "90004":
+            assert linha["classe"] == "Ischemia", linha
+            linha["split"] = "validacao"
+            trocadas += 1
+    assert trocadas == 1, "a linha 90004 deveria existir uma única vez no CSV"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with destino.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+    return destino
+
+
+def _ler_indice(pasta: Path) -> list[dict[str, str]]:
+    with (pasta / caminhos.ARQUIVO_INDICE_CONVERSAO).open(
+        encoding="utf-8", newline=""
+    ) as fh:
+        return list(csv.DictReader(fh))
+
+
+def _ler_label(pasta: Path, case_id: str) -> np.ndarray:
+    return sitk.GetArrayFromImage(
+        sitk.ReadImage(str(caminhos.caminho_label(pasta, case_id)))
+    )
+
+
+@pytest.fixture
+def dataset_com_isquemica_na_validacao(cache_sintetico, tmp_path):
+    caminho_csv = _csv_com_isquemica_na_validacao(
+        cache_sintetico, tmp_path / "variante" / "split_interno.csv"
+    )
+    pasta = caminhos.pasta_dataset(tmp_path / "variante" / "raw")
+    converter(
+        caminho_csv=caminho_csv,
+        raiz_cache=cache_sintetico.raiz_cache,
+        pasta_dataset=pasta,
+    )
+    return cache_sintetico, caminho_csv, pasta
+
+
+def test_label_de_nao_bleeding_e_todo_zero(dataset_com_isquemica_na_validacao):
+    """CR-01: a isquemia da validação NÃO pode virar pixel de hemorragia.
+
+    O fingerprint do nnU-Net amostra intensidade onde `label > 0`; uma lesão
+    isquêmica gravada como 1 contamina o clipe de HU da `CTNormalization`.
+    """
+    _, _, pasta = dataset_com_isquemica_na_validacao
+    indice = _ler_indice(pasta)
+    isquemica = [linha for linha in indice if linha["id"] == "90004"]
+    assert len(isquemica) == 1, "a validação entra inteira: 90004 deveria estar no índice"
+    assert isquemica[0]["split"] == "validacao"
+    assert _ler_label(pasta, isquemica[0]["case_id"]).max() == 0
+
+    nao_bleeding = [linha for linha in indice if linha["classe"] != "Bleeding"]
+    assert nao_bleeding
+    violadores = [
+        linha["case_id"]
+        for linha in nao_bleeding
+        if _ler_label(pasta, linha["case_id"]).max() != 0
+    ]
+    assert not violadores, f"labels não-Bleeding com pixel de hemorragia: {violadores}"
+
+
+def test_label_de_bleeding_e_a_mascara_do_cache(dataset_com_isquemica_na_validacao):
+    cache, caminho_csv, pasta = dataset_com_isquemica_na_validacao
+    registros = {
+        (r.grupo, r.id): r
+        for split in ("treino", "validacao")
+        for r in carregar_split(caminho_csv, split)
+    }
+    bleeding = [linha for linha in _ler_indice(pasta) if linha["classe"] == "Bleeding"]
+    assert bleeding
+    for linha in bleeding:
+        registro = registros[(linha["grupo"], linha["id"])]
+        esperado = np.load(cache.raiz_cache / registro.caminho_mascara)
+        assert esperado.any(), f"{linha['case_id']}: a Bleeding sintética tem lesão"
+        assert np.array_equal(_ler_label(pasta, linha["case_id"]), esperado), (
+            linha["case_id"]
+        )
+
+
+def test_validacao_inteira_continua_no_dataset(dataset_com_isquemica_na_validacao):
+    """O pareamento por (grupo, id) com a U-Net depende da validação inteira."""
+    _, caminho_csv, pasta = dataset_com_isquemica_na_validacao
+    esperados = {
+        case_id_de(r.grupo, r.id) for r in carregar_split(caminho_csv, "validacao")
+    }
+    gravados = {
+        linha["case_id"] for linha in _ler_indice(pasta) if linha["split"] == "validacao"
+    }
+    assert gravados == esperados
+    assert "Ischemia_90004" in gravados
+
+
+# --- WR-02: --forcar não deixa órfãos de uma conversão anterior ----------------
+
+
+def _gravar_orfao(pasta: Path) -> tuple[Path, Path]:
+    imagem = caminhos.caminho_imagem(pasta, "Orfao_1")
+    label = caminhos.caminho_label(pasta, "Orfao_1")
+    arranjo = np.zeros((4, 4), dtype=np.int16)
+    sitk.WriteImage(sitk.GetImageFromArray(arranjo), str(imagem))
+    sitk.WriteImage(sitk.GetImageFromArray(arranjo.astype(np.uint8)), str(label))
+    return imagem, label
+
+
+def test_forcar_remove_orfaos(dataset_nnunet_sintetico):
+    pasta = dataset_nnunet_sintetico.pasta_dataset
+    cache = dataset_nnunet_sintetico.cache
+    imagem, label = _gravar_orfao(pasta)
+
+    converter(
+        caminho_csv=cache.caminho_csv,
+        raiz_cache=cache.raiz_cache,
+        pasta_dataset=pasta,
+        forcar=True,
+    )
+
+    assert not imagem.exists()
+    assert not label.exists()
+    case_ids = {linha["case_id"] for linha in _ler_indice(pasta)}
+    assert {p.name for p in caminhos.pasta_imagens_tr(pasta).iterdir()} == {
+        f"{c}_0000.nii.gz" for c in case_ids
+    }
+    assert {p.name for p in caminhos.pasta_labels_tr(pasta).iterdir()} == {
+        f"{c}.nii.gz" for c in case_ids
+    }
+
+
+def test_sem_forcar_nao_apaga_nada(dataset_nnunet_sintetico):
+    pasta = dataset_nnunet_sintetico.pasta_dataset
+    cache = dataset_nnunet_sintetico.cache
+    imagem, label = _gravar_orfao(pasta)
+
+    with pytest.raises(ValueError, match="conversao.csv"):
+        converter(
+            caminho_csv=cache.caminho_csv,
+            raiz_cache=cache.raiz_cache,
+            pasta_dataset=pasta,
+        )
+
+    assert imagem.exists()
+    assert label.exists()
