@@ -31,6 +31,11 @@
 # que a guarda de base recusou seria contornar a D-12 por um caminho lateral.
 
 _guarda_nnunet() {
+    # IN-05: "na duvida, nada e exportado" passa a valer tambem para shells
+    # em que a guarda ja rodou antes — sem isto, uma falha agora deixaria as
+    # exportacoes da rodada anterior vivas e um comando seguinte as usaria.
+    unset nnUNet_raw nnUNet_preprocessed nnUNet_results TCC_EXECUCAO_NNUNET nnUNet_n_proc_DA nnUNet_def_n_proc
+
     local aqui
     aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || return 1
 
