@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-04-PLAN.md (CR-01 corrigido no codigo; reconversao no 04-07)
-last_updated: "2026-11-17T13:22:09.185Z"
+stopped_at: Completed 04-05-PLAN.md
+last_updated: "2026-11-17T13:38:25.603Z"
 last_activity: 2026-11-17
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 31
-  completed_plans: 19
+  completed_plans: 20
   percent: 43
 ---
 
@@ -97,7 +97,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [██████░░░░] 61%
+Progress: [███████░░░] 65%
 
 ## Performance Metrics
 
@@ -135,6 +135,7 @@ Progress: [██████░░░░] 61%
 | Phase 04 P01 | ~55min | 3 tasks | 10 files |
 | Phase 04 P02 | ~95min | 3 tasks | 6 files |
 | Phase 04 P04 | ~15min | 3 tasks | 5 files |
+| Phase 04 P05 | 25min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -174,6 +175,7 @@ Recent decisions affecting current work:
 - [04-02] Runs arquivados no SSD externo D: (D:\tcc-runs-arquivo) DEPOIS que cada run terminar, nunca espelhados ao vivo: o treino segue escrevendo no NVMe interno (D-12 intacta). Espelhar 11h ao vivo num disco externo arriscaria perder o run numa desconexao. Acao do 04-03
 - [04-04] IN-06 nao aplicado de proposito: manter fixar_sementes em selecionar_casos preserva as 750 Normal sorteadas; a reconversao do 04-07 muda SO o label dos nao-Bleeding e o splits_final.json versionado fica byte a byte igual
 - [04-04] CR-01 corrigido zerando o label de classe != Bleeding, com a validacao inteira (pareamento 997:997 com a U-Net); test_artefatos_conversao_nnunet.py, rodado so leitura contra o dataset atual, falha citando 171 Ischemia
+- [Phase 04]: 04-05: exportador nnU-Net recusa caso de treino e validacao incompleta antes de gravar qualquer arquivo; epoca = maior Epoch de todos os training_log; versao_torch do debug.json; checkpoint com caminho completo
 
 ### Pending Todos
 
@@ -222,6 +224,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-17T13:22:01.507Z
-Stopped at: Completed 04-04-PLAN.md (CR-01 corrigido no codigo; reconversao no 04-07)
+Last session: 2026-11-17T13:38:25.570Z
+Stopped at: Completed 04-05-PLAN.md
 Resume file: None
