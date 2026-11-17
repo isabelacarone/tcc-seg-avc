@@ -122,7 +122,7 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 
 - [ ] 04-03-PLAN.md — Exportador para o contrato da Phase 5, rodada de 250 épocas e prova por artefato (wave 3)
-- [ ] 04-08-PLAN.md — [lacuna] Pré-voo, aprovação da noite de GPU e agendamento (wave 3)
+- [x] 04-08-PLAN.md — [lacuna] Pré-voo, aprovação da noite de GPU e agendamento (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -196,7 +196,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
 | 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
-| 4. Trilha B — nnU-Net 2D | 7/9 | In Progress|  |
+| 4. Trilha B — nnU-Net 2D | 8/9 | In Progress|  |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |
 | 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
 | 7. Análises Exploratórias | 0/2 | Not started | - |
