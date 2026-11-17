@@ -299,3 +299,46 @@ noite". A janela 18:30–08:00 tem 13 h 30 min, então mesmo a 162,8 s/época a 
 volta de 05:51. Só não terminaria se a média passasse de ≈ 193 s/época
 ((48.600 − 176) / 250). Se a parada das 08:00 interromper a rodada, a retomada com `--c` volta ao
 último `checkpoint_latest.pth` (múltiplo de 50 épocas).
+
+### Aprovação e agendamento (Tarefa 3)
+
+**Resposta da pesquisadora ao checkpoint, literal:** `feito`. A resposta veio pelo orquestrador,
+que a tratou como aprovação para a noite de **2026-11-17**, a única data candidata apresentada.
+O plano pedia o formato `aprovado AAAA-MM-DD`; a divergência está registrada no 04-08-SUMMARY.
+
+Releitura dos itens 5 e 6 depois da confirmação (2026-11-17 12:47 -03:00):
+
+```text
+RebootRequired -> False | RebootPending -> False
+PauseUpdatesStartTime      -> 2026-11-17T15:46:43Z
+PauseUpdatesExpiryTime     -> 2026-12-01T15:46:34Z   (pausado até 01/12/2026, 12:46 local)
+PauseQualityUpdatesEndTime -> 2026-12-01T15:46:34Z
+STANDBYIDLE   CA 0x00000000 | CC 0x00000000
+HIBERNATEIDLE CA 0x00000000 | CC 0x7fffffff
+BatteryStatus 2 (na tomada)
+```
+
+A pausa confirmada pela pesquisadora (até 01/12/2026) é a mesma que o registro mostra.
+
+Registro (2026-11-17 12:47:40):
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente/agendar_rodada_nnunet.ps1 -Data 2026-11-17 -Modo inicio
+  agendar_rodada: TCC-nnUNet-rodada registrada; proxima execucao 2026-11-17 18:30
+  agendar_rodada: TCC-nnUNet-parar registrada; proxima execucao 2026-11-18 08:00
+```
+
+Conferência com `Get-ScheduledTask` / `Get-ScheduledTaskInfo`:
+
+| Tarefa | NextRunTime | Gatilho | Ação | Logon |
+| --- | --- | --- | --- | --- |
+| TCC-nnUNet-rodada | 2026-11-17 18:30 | 2026-11-17T18:30:00-03:00 (único) | `bash.exe -l ".../rodada_noturna_nnunet.sh" inicio` em `C:\dev\uvv\tcc` | Interactive, Limited |
+| TCC-nnUNet-parar | 2026-11-18 08:00 | 2026-11-18T08:00:00-03:00 (único) | `bash.exe -l ".../rodada_noturna_nnunet.sh" parar` em `C:\dev\uvv\tcc` | Interactive, Limited |
+
+As duas: `State=Ready`, `WakeToRun=True`, `StopIfGoingOnBatteries=False`, limite PT14H,
+`StartWhenAvailable=False`. Nenhum treino foi iniciado à mão: no fim do agendamento, `nvidia-smi`
+só mostrava `dwm.exe` e `explorer.exe`, e não havia processo `uv`/`nnUNet`.
+
+**Próximo passo:** o 04-09 começa na manhã de 2026-11-18. Ele lê o log em
+`$TCC_RAIZ_SAIDA/nnunet/rodada-noturna/`, decide entre resultado final e retomada com `--c`, e
+remove as duas tarefas com `-Remover`.
