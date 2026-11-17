@@ -114,3 +114,13 @@ estrita contra a evasao real e deixou de punir leitura de metadados. Commit `cd9
 `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\` — checkpoints, logs, `debug.json`, `progress.png`
 e a pasta `execucao-referencia` inteira (1.996 arquivos, 1,3 GB). Verificado por md5, caso a
 caso. Os `.npz` crus da validacao ficaram fora: sao regeneraveis a partir do checkpoint.
+
+## Checkpoint da Tarefa 4 — aprovado em 2026-11-17
+
+A usuaria conferiu os cinco itens do `how-to-verify` e aprovou. Evidencia visual do item 3 em
+`04-checkpoint-mascaras.png` (validacao, janela de sangue): as duas arquiteturas estao na mesma
+grade 512×512 e casam com a referencia na maior lesao (Dice 0,971 / 0,972); nos casos pequenos
+cada uma vence uma (13780 a favor da U-Net, 12512 a favor do nnU-Net) e ambas falham no 16124,
+junto a base do cranio. Nada indica normalizacao errada. Tempo real de 141,7 s/epoca contra os
+162,8 s medidos no 04-02, e janela efetiva do fingerprint confirmada em [9, 88] HU (D-58).
+Os Dice por caso da figura sao sanidade, nao resultado (P5).
