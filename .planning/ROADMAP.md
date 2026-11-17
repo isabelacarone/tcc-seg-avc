@@ -112,7 +112,7 @@ Plans:
 - [x] 04-01-PLAN.md — Ambiente nnU-Net, conversor idempotente para NIfTI 2D e imposição dos splits congelados (wave 1)
 - [x] 04-04-PLAN.md — [lacuna] Label zero para não-Bleeding (CR-01), --forcar com limpeza (WR-02), splits amarrados à conversão (WR-01) e teste de artefato do CR-01 (wave 1)
 - [x] 04-05-PLAN.md — [lacuna] Exportador endurecido: época de todos os logs, split/completude, checkpoint verificado, torch da rodada, coerência máscara/probabilidade (wave 1)
-- [ ] 04-06-PLAN.md — [lacuna] Lançador e agendamento one-shot da rodada noturna (janela 18:30–08:00) com parada às 08:00 (wave 1)
+- [x] 04-06-PLAN.md — [lacuna] Lançador e agendamento one-shot da rodada noturna (janela 18:30–08:00) com parada às 08:00 (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -196,7 +196,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
 | 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
-| 4. Trilha B — nnU-Net 2D | 5/9 | In Progress|  |
+| 4. Trilha B — nnU-Net 2D | 6/9 | In Progress|  |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |
 | 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
 | 7. Análises Exploratórias | 0/2 | Not started | - |
