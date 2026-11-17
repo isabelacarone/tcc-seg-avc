@@ -201,6 +201,8 @@ None yet.
 
 - **LACUNA FASE 4 (2026-11-17): CR-01 da revisao de codigo, confirmado em disco.** A conversao filtra por classe so o treino; as 171 `Ischemia` da validacao foram para `labelsTr` com a lesao isquemica como rotulo 1 (937.290 px, mediana 26 HU contra 52 HU nas `Bleeding`). O fingerprint e a normalizacao do nnU-Net (clipe [9, 88] HU da D-58) foram calculados em parte sobre isquemia, e o `PROVENIENCIA.md` afirma o contrario. Pesos, predicoes exportadas e teste congelado nao foram afetados no treino, mas a normalizacao sim. **Decisao da usuaria: corrigir e retreinar** — label zerado para nao-`Bleeding` (coerente com a D-35), reconverter, replanejar, retreinar 250 epocas e reexportar. Plano de fechamento via `/gsd-plan-phase 4 --gaps` a partir de `04-VERIFICATION.md`.
 
+- **JANELA DE GPU (usuaria, 2026-11-17): treino so das 18:30 as 08:00 do dia seguinte.** Vale para o retreino do fechamento da lacuna da Fase 4 e deve entrar no plano do `/gsd-plan-phase 4 --gaps` como restricao. Preparacao (fix, testes, reconversao, replanejamento) durante o dia; o disparo e uma tarefa unica do Agendador do Windows as 18:30, criada so apos a aprovacao do plano. A ~141 s/epoca as 250 epocas levam ~10h (fim ~04:30 com a validacao), dentro da janela. Se a rodada nao terminar ate 08:00, parar e retomar com `--c` na noite seguinte, registrando como proveniencia; nunca comecar antes das 18:30. Pausar o Windows Update na noite da rodada (a queda da epoca 208 coincidiu com ele).
+
 ## Quick Tasks Completed
 
 | Date | Slug | What | Commit |
