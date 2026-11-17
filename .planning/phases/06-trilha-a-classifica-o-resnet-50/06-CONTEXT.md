@@ -69,7 +69,19 @@ pode contorná-la**. A leitura do teste acontece exclusivamente pelo ponto de en
   `materializar.py` registra que congelar janelas em disco "amarraria o cache". Logo a terceira
   janela **não exige reconstruir o cache**, só recalcular o janelamento na leitura. Isso foi
   conferido antes de decidir; se o cache guardasse canais, a D-62 teria outro custo.
-- **PENDENTE-06A:** **qual é a terceira janela continua em aberto e é decisão da usuária** — é
+- **D-65A (fecha a PENDENTE-06A, decidida pela usuária em 17/11/2026):** a terceira janela é a
+  ***stroke window*, WL 32 / WW 8**, com os valores da fonte primária: **Lev MH, Farkas J,
+  Gemmete JJ, et al. Acute stroke: improved nonenhanced CT detection — benefits of soft-copy
+  interpretation by using variable window width and center level settings.** *Radiology*
+  1999;213(1):150-155. Razão da escolha: a Trilha A tem **Ischemia** como classe, e esta é a
+  única das duas opções que acrescenta sinal sobre isquemia precoce — a janela óssea ajudaria a
+  hemorragia, que o canal 1 (WL 80 / WW 200, a janela de sangue) já cobre.
+  **Risco aceito e que vai declarado no artigo:** uma janela de largura 8 HU é frágil à
+  calibração de HU entre aparelhos. Se o canal 2 se mostrar ruído na prática, isso é achado a
+  reportar, não defeito a esconder.
+  O valor entra no YAML versionado (D-11), nunca no código.
+
+- **PENDENTE-06A (FECHADA por D-65A):** o registro de como a decisão foi estreitada — é
   mudança de protocolo, não detalhe de implementação. A pesquisa de 16/11 estreitou o espaço e
   corrigiu uma citação que este contexto tinha errado:
   - **Achado que corta metade das opções:** a janela **ampla do protocolo (WL 80 / WW 200) já é
