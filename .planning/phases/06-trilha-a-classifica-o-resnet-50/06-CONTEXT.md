@@ -69,12 +69,31 @@ pode contorná-la**. A leitura do teste acontece exclusivamente pelo ponto de en
   `materializar.py` registra que congelar janelas em disco "amarraria o cache". Logo a terceira
   janela **não exige reconstruir o cache**, só recalcular o janelamento na leitura. Isso foi
   conferido antes de decidir; se o cache guardasse canais, a D-62 teria outro custo.
-- **PENDENTE-06A:** **qual é a terceira janela** não está decidido e **não deve ser inventado
-  pelo planner.** Candidata mais defensável na literatura de AVC em TC: a *stroke window*
-  estreita (WL ~35 / WW ~30), que realça a diferenciação entre substância cinzenta e branca e
-  é justamente o que a isquemia precoce apaga. O researcher desta fase deve levantar a citação
-  e a parametrização, e a escolha final é da usuária — é mudança de protocolo, não detalhe de
-  implementação.
+- **PENDENTE-06A:** **qual é a terceira janela continua em aberto e é decisão da usuária** — é
+  mudança de protocolo, não detalhe de implementação. A pesquisa de 16/11 estreitou o espaço e
+  corrigiu uma citação que este contexto tinha errado:
+  - **Achado que corta metade das opções:** a janela **ampla do protocolo (WL 80 / WW 200) já é
+    a janela subdural/sangue** da literatura. Propor uma "janela de sangue" como terceira seria
+    duplicar o canal 1.
+  - **Opção A — *stroke window*.** Fonte primária: Lev et al., *Radiology* 1999;213(1):150-155,
+    que reporta **WL 32 / WW 8** (sensibilidade de 57% para 71%). **Os valores "WL 35 / WW 30"
+    escritos aqui antes vinham de material didático e têm citação fraca** — se a opção A for
+    escolhida, usar os valores do artigo. Ajuda a isquemia; o risco é que uma janela de largura
+    8-30 HU é frágil à calibração de HU entre aparelhos.
+  - **Opção B — janela óssea**, WL 600 / WW 2000 ou 2800. Completa o trio canônico da RSNA,
+    ajuda a hemorragia, e não acrescenta nada para a isquemia.
+  - A escolha muda o que o canal 2 mede e entra no YAML versionado. **O planner não decide isto**
+    — deve deixá-la como checkpoint bloqueante.
+
+### Correções que a pesquisa trouxe ao que este contexto afirmava
+
+- **`carregar_split_de_avaliacao` já aceita `"externo"`.** A preocupação registrada em
+  Integration Points não se confirmou: não há trabalho a fazer ali para a D-61.
+- **Bug latente que a D-63 teria encontrado na execução:** `configuracao._construir` (linha 577)
+  só recursa quando `isinstance(tipo, type) and is_dataclass(tipo)`. Para um campo opcional como
+  `Janela | None` o tipo é um `UnionType`, não um `type`, então **não há recursão e o dicionário
+  do YAML passa cru** — a terceira janela viraria um `dict` em vez de uma `Janela`, em silêncio.
+  Verificado no código em 16/11. Corrigir isso, com teste, é pré-requisito da terceira janela.
 
 ### Treinamento
 
