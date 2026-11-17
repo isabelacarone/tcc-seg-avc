@@ -19,12 +19,15 @@ from pathlib import Path
 
 import pytest
 
+from nnunet_trilha_b import caminhos
+from nnunet_trilha_b import splits as modulo_splits
 from nnunet_trilha_b.conversao import case_id_de, selecionar_casos
 from nnunet_trilha_b.splits import escrever_splits, gerar_splits
 from treinamento.dados import carregar_split, ler_registros
 
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
 PASTA_FASE = RAIZ_REPOSITORIO / "04-experimentos" / "nnunet_trilha_b"
+CONFIGURACAO = RAIZ_REPOSITORIO / "04-experimentos" / "configuracoes" / "unet-base.yaml"
 CAMINHO_SPLIT_REAL = RAIZ_REPOSITORIO / "02-dados" / "splits" / "split_interno.csv"
 
 
@@ -162,6 +165,27 @@ def test_modulos_da_fase_nao_importam_a_avaliacao():
                         f"{modulo.name} importa {alias.name!r}: só "
                         "`importlib.metadata` é permitido (D-22)"
                     )
+        # IN-04: `ler_registros` é a função SEM a guarda da D-22 — ela lê
+        # `teste` sem reclamar. Nos módulos da fase só `carregar_split` serve.
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.ImportFrom):
+                importados = {alias.name for alias in no.names}
+                assert "ler_registros" not in importados, (
+                    f"{modulo.name} importa ler_registros de {no.module!r}: ela "
+                    "contorna a guarda de carregar_split e alcança o teste "
+                    "congelado (D-22)"
+                )
+            if isinstance(no, ast.Call):
+                alvo = no.func
+                nome_chamado = (
+                    alvo.attr if isinstance(alvo, ast.Attribute)
+                    else alvo.id if isinstance(alvo, ast.Name)
+                    else ""
+                )
+                assert nome_chamado != "ler_registros", (
+                    f"{modulo.name} chama ler_registros: ela contorna a guarda de "
+                    "carregar_split e alcança o teste congelado (D-22)"
+                )
 
 
 def test_splits_e_idempotente(cache_sintetico, tmp_path):
@@ -185,3 +209,140 @@ def test_splits_recusa_lista_vazia(cache_sintetico):
         gerar_splits([], validacao)
     with pytest.raises(ValueError, match="val"):
         gerar_splits(treino, [])
+
+
+# --- WR-01: splits.py lê a mesma fonte da conversão e confere o índice --------
+
+
+@pytest.fixture
+def versionado_desviado(monkeypatch, tmp_path) -> Path:
+    """Desvia a cópia versionada para tmp.
+
+    Obrigatório em todo teste que chama `principal()`: sem isto, o teste
+    sobrescreveria `02-dados/splits/nnunet/splits_final.json`, que é artefato
+    versionado do critério 2.
+    """
+    destino = tmp_path / "versionado" / "splits_final.json"
+    monkeypatch.setattr(modulo_splits, "CAMINHO_VERSIONADO", destino)
+    return destino
+
+
+def _csv_com_mais_normais(cache, destino: Path, extras: int = 10) -> Path:
+    """CSV sintético com Normal de treino suficientes para o sorteio importar.
+
+    O `cache_sintetico` tem 2 Bleeding e 2 Normal no treino: escolher 2 de 2
+    dá o mesmo resultado com qualquer semente, e o teste da semente passaria
+    vazio. As linhas extras reaproveitam os arquivos do cache — a seleção não
+    os lê.
+    """
+    with Path(cache.caminho_csv).open(encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        colunas = list(leitor.fieldnames or [])
+        linhas = list(leitor)
+    modelo = next(
+        linha for linha in linhas
+        if linha["classe"] == "Normal" and linha["split"] == "treino"
+    )
+    for indice in range(extras):
+        extra = dict(modelo)
+        extra["id"] = f"9{indice + 100:04d}"
+        linhas.append(extra)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with destino.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+    return destino
+
+
+def _treino_esperado(caminho_csv: Path, semente: int) -> list[str]:
+    selecionados = selecionar_casos(
+        carregar_split(caminho_csv, "treino"),
+        carregar_split(caminho_csv, "validacao"),
+        semente=semente,
+    )
+    return sorted(case_id_de(r.grupo, r.id) for r in selecionados if r.split == "treino")
+
+
+def test_splits_usa_a_semente_da_configuracao(
+    cache_sintetico, tmp_path, versionado_desviado
+):
+    caminho_csv = _csv_com_mais_normais(cache_sintetico, tmp_path / "csv" / "split.csv")
+    com_7 = _treino_esperado(caminho_csv, 7)
+    com_42 = _treino_esperado(caminho_csv, 42)
+    assert com_7 != com_42, "as duas sementes sorteiam igual; o teste não distinguiria"
+
+    modulo_splits.principal(
+        [
+            "--config", str(CONFIGURACAO),
+            "--csv", str(caminho_csv),
+            "--set", "semente=7",
+            "--sem-raw",
+        ]
+    )
+    documento = json.loads(versionado_desviado.read_text(encoding="utf-8"))
+    assert documento[0]["train"] == com_7
+
+
+def _ler_indice(pasta: Path) -> tuple[list[str], list[dict[str, str]]]:
+    with (pasta / caminhos.ARQUIVO_INDICE_CONVERSAO).open(
+        encoding="utf-8", newline=""
+    ) as fh:
+        leitor = csv.DictReader(fh)
+        return list(leitor.fieldnames or []), list(leitor)
+
+
+def test_splits_recusa_divergencia_com_o_conversao_csv(
+    dataset_nnunet_sintetico, versionado_desviado
+):
+    pasta = dataset_nnunet_sintetico.pasta_dataset
+    colunas, linhas = _ler_indice(pasta)
+    adulterada = next(linha for linha in linhas if linha["split"] == "treino")
+    adulterada["split"] = "validacao"
+    with (pasta / caminhos.ARQUIVO_INDICE_CONVERSAO).open(
+        "w", encoding="utf-8", newline=""
+    ) as fh:
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+
+    with pytest.raises(ValueError, match="conversao.csv"):
+        modulo_splits.principal(
+            [
+                "--csv", str(dataset_nnunet_sintetico.cache.caminho_csv),
+                "--destino-raw", str(pasta),
+            ]
+        )
+    assert not versionado_desviado.exists()
+    assert not (pasta / caminhos.ARQUIVO_SPLITS).exists()
+
+
+def test_splits_exige_conversao_csv_no_modo_raw(
+    cache_sintetico, tmp_path, versionado_desviado
+):
+    pasta = tmp_path / "sem-conversao"
+    pasta.mkdir()
+    procurado = pasta / caminhos.ARQUIVO_INDICE_CONVERSAO
+    with pytest.raises(ValueError, match="conversao.csv") as erro:
+        modulo_splits.principal(
+            ["--csv", str(cache_sintetico.caminho_csv), "--destino-raw", str(pasta)]
+        )
+    assert str(procurado) in str(erro.value)
+    assert not versionado_desviado.exists()
+    assert not (pasta / caminhos.ARQUIVO_SPLITS).exists()
+
+
+def test_splits_bate_com_o_conversao_csv(dataset_nnunet_sintetico, versionado_desviado):
+    pasta = dataset_nnunet_sintetico.pasta_dataset
+    modulo_splits.principal(
+        [
+            "--csv", str(dataset_nnunet_sintetico.cache.caminho_csv),
+            "--destino-raw", str(pasta),
+        ]
+    )
+    documento = json.loads((pasta / caminhos.ARQUIVO_SPLITS).read_text(encoding="utf-8"))
+    do_json = {case_id: "treino" for case_id in documento[0]["train"]}
+    do_json |= {case_id: "validacao" for case_id in documento[0]["val"]}
+    _, linhas = _ler_indice(pasta)
+    assert do_json == {linha["case_id"]: linha["split"] for linha in linhas}
+    assert versionado_desviado.read_bytes() == (pasta / caminhos.ARQUIVO_SPLITS).read_bytes()
