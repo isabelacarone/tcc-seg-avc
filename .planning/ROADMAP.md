@@ -98,17 +98,18 @@ Plans:
 ### Phase 5: Avaliação de Segmentação
 **Goal**: Métricas do protocolo calculadas sobre o teste congelado para U-Net e nnU-Net, com ICs por bootstrap e relatório que declara as limitações
 **Depends on**: Phase 3, Phase 4
-**Requirements**: [AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05]
+**Requirements**: [SEG-04b, AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05]
 **Success Criteria** (what must be TRUE):
   1. Módulo de métricas calcula Dice por imagem positiva, FP em negativas, erro de área, HD95 e ASSD sobre pares máscara real/predita
   2. ICs por bootstrap são gerados para todas as métricas principais
   3. Avaliação no teste congelado roda uma única vez por modelo, via script dedicado, e os resultados ficam registrados em arquivo versionado
   4. Relatório consolidado compara U-Net vs. nnU-Net e declara explicitamente a ausência de IDs de pacientes
-**Plans**: 2 plans
+**Plans**: 3 plans
 
 Plans:
-- [ ] 05-01: Módulo de métricas de segmentação + bootstrap (validado contra casos sintéticos)
-- [ ] 05-02: Avaliação no teste congelado e relatório consolidado de resultados
+- [ ] 05-01-PLAN.md — Inferência no teste congelado pelo ponto de entrada `avaliacao/` (SEG-04b), com execução única garantida por artefato
+- [ ] 05-02-PLAN.md — HD95, ASSD e bootstrap (AVAL-03, AVAL-04): módulos puros provados contra casos analíticos
+- [ ] 05-03-PLAN.md — Avaliação dos dois modelos e relatório consolidado (AVAL-01, AVAL-02, AVAL-05)
 
 ### Phase 6: Trilha A — Classificação ResNet-50
 **Goal**: ResNet-50 ajustada cobre detecção binária, classificação ternária e subtipos, avaliada com ICs no teste congelado
