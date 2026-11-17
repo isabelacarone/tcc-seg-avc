@@ -163,13 +163,21 @@ traçada entre os dois erros, e cada uma precisa aparecer no artigo.
   falharia por motivo que não é defeito nosso. A proveniência aqui é documental (`plans.json`,
   `dataset_fingerprint.json`, log de treino), não reprodutiva.
 
-- **D-58 — a normalização do nnU-Net deriva SÓ de pixels de hemorragia, e o número tem de
-  ser lido e citado.** O extrator de fingerprint usa `foreground_mask = segmentation[0] > 0`:
-  as 750 `Normal` contribuem com **zero** pixels para a estatística de intensidade. A janela
-  HU resultante do clipe p0,5/p99,5 é mais estreita que a de parênquima do protocolo, com
-  osso e ar saturados. Isso é compatível com a D-49 (é o nnU-Net sendo nnU-Net), mas é a
-  resposta à pergunta "que janela o nnU-Net usou?" — tem de ser lida do
-  `dataset_fingerprint.json` e citada **em HU** no artigo, não deixada implícita.
+- **D-58 — a normalização do nnU-Net deriva só dos pixels com label 1, e o número tem de
+  ser lido e citado.** O extrator de fingerprint usa `foreground_mask = segmentation[0] > 0`.
+  Após a correção do CR-01, os pixels com label 1 são exclusivamente pixels de hemorragia
+  anotada das imagens `Bleeding` do treino **e** da validação (a validação vive em
+  `imagesTr`); as `Normal` e as `Ischemia` contribuem com **zero** pixels para a estatística
+  de intensidade. A janela HU resultante do clipe p0,5/p99,5, lida do
+  `dataset_fingerprint.json` versionado (canal 0, `percentile_00_5` 15,0 e
+  `percentile_99_5` 89,0; `mean` 51,4657, `std` 18,6759), é **[15, 89] HU** — mais estreita
+  que a de parênquima do protocolo, com osso e ar saturados. Isso é compatível com a D-49 (é
+  o nnU-Net sendo nnU-Net), mas é a resposta à pergunta "que janela o nnU-Net usou?" — tem
+  de ser lida do `dataset_fingerprint.json` e citada **em HU** no artigo, não deixada
+  implícita.
+  Correção (2026-11-17, CR-01): a redação anterior afirmava o mesmo, mas a conversão do
+  04-02 rotulava 171 Ischemia da validação como hemorragia; a janela [9, 88] HU daquela
+  conversão é inválida.
 
 - **Correção de contagem na D-51.** O dataset nnU-Net terá **2.497** casos em `imagesTr`, não
   1.500: no nnU-Net a validação vive dentro de `imagesTr` e é separada pelo

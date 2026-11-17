@@ -23,6 +23,13 @@ key-files:
     - 04-experimentos/testes/test_splits_nnunet.py
 ---
 
+> Errata (CR-01, 2026-11-17): esta rodada foi treinada sobre a conversão do 04-02, que rotulava
+> como hemorragia 171 imagens Ischemia da validação. Estão INVALIDADOS: a rodada de 250 épocas,
+> o Dice de sanidade 0,3925, as 997 predições exportadas e a janela [9, 88] HU citada abaixo. Os
+> artefatos foram para a quarentena (`tcc-runs/nnunet/invalidado-cr01/`, git
+> `treino-invalidado-cr01/`, `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\INVALIDADO-CR01.txt`).
+> Ver 04-07/04-09 e `04-experimentos/configuracoes/nnunet/PROVENIENCIA.md`.
+
 # 04-03 — Execucao de referencia do nnU-Net 2D
 
 ## O que ficou pronto

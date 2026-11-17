@@ -36,6 +36,13 @@ metrics:
   completed: 2026-11-15
 ---
 
+> Errata (CR-01, 2026-11-17): a conversão descrita aqui rotulava como hemorragia 171 imagens
+> Ischemia da validação. Tudo o que neste documento depende daquele dataset está INVALIDADO: a
+> janela [9, 88] HU e as estatísticas do fingerprint (mean 47,5168, std 20,0556), o plano versionado
+> em 61a246b como "só pixels de hemorragia", e a rodada de 250 épocas autorizada a partir daqui.
+> A medição de VRAM continua válida (plano provado equivalente no 04-07). Ver 04-07/04-09 e
+> `04-experimentos/configuracoes/nnunet/PROVENIENCIA.md`.
+
 # Phase 04 Plan 02: Planejamento sob 5,5 GB e medição antes da noite de GPU — Summary
 
 O nnU-Net planejou sozinho sobre a base real (patch `[512, 512]`, batch 8, plano

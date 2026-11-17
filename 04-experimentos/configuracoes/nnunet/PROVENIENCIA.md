@@ -14,13 +14,17 @@ depois, se o `plans.json` do repositório é o do planejador default (8 GB) ou o
 ```bash
 source 01-ambiente/guarda_nnunet.sh && uv run --group nnunet nnUNetv2_plan_and_preprocess \
   -d 501 -c 2d -gpu_memory_target 5.5 -overwrite_plans_name nnUNetPlans_6GB \
-  --verify_dataset_integrity -npfp 4 -np 4
+  --verify_dataset_integrity -npfp 4 -np 4 --clean
 ```
 
-Executado em 2026-11-15, sobre o commit `2b92fe5` (fim do plano 04-01), na RTX 2060 de 6.144 MiB.
-A entrada do planejamento é o dataset materializado por
-`04-experimentos/nnunet_trilha_b/conversao.py --csv 02-dados/splits/split_interno.csv`
-(2.497 casos) com o `splits_final.json` do split congelado já em `$nnUNet_raw` (D-52).
+Executado em 2026-11-17 (plano 04-07), sobre o commit `1cf16ea`, com o
+`$nnUNet_preprocessed/Dataset501_AVCTC2D` anterior já movido para a quarentena (o `--clean` é a
+segunda camada: sem ele o nnU-Net 2.8.1 reaproveitaria um `dataset_fingerprint.json` existente).
+As cópias foram versionadas no commit `3ed7ec6`. A entrada do planejamento é o dataset
+**reconvertido após o CR-01** por
+`source 01-ambiente/guarda_nnunet.sh && uv run python 04-experimentos/nnunet_trilha_b/conversao.py --forcar`
+(2.497 casos; só os labels de 171 Ischemia da validação mudaram, `imagesTr` byte a byte igual),
+com o `splits_final.json` do split congelado já em `$nnUNet_raw` (D-52), inalterado.
 
 ## De onde veio cada cópia
 
@@ -51,25 +55,70 @@ disco, de propósito: esquecer o `-p` falha ruidosamente, em vez de treinar a co
   a grade continua sendo a 512×512 da U-Net de referência (D-49/D-54)
 - `normalization_schemes == ["CTNormalization"]`, `use_mask_for_norm == [false]`
 
+**Equivalência com o plano medido (04-07).** O plano refeito foi provado igual ao de `61a246b`
+(o que o `04-MEDICAO.md` mediu) em tudo, exceto `foreground_intensity_properties_per_channel`:
+
+```bash
+source 01-ambiente/guarda_nnunet.sh && uv run python -c "import json,os;r=os.environ['TCC_RAIZ_SAIDA']+'/nnunet/invalidado-cr01/';a=json.load(open(r+'plans-61a246b.json'));b=json.load(open(os.environ['nnUNet_preprocessed']+'/Dataset501_AVCTC2D/nnUNetPlans_6GB.json'));k='foreground_intensity_properties_per_channel';fa=a.pop(k);fb=b.pop(k);assert a==b,'PLANO MUDOU';assert fa!=fb,'FINGERPRINT VELHO';c=b['configurations']['2d'];print(c['patch_size'],c['batch_size'],c['architecture']['arch_kwargs']['n_stages'])"
+# [512, 512] 8 8
+```
+
+`patch_size`, `batch_size`, spacing e a arquitetura inteira (estágios, features, kernels, strides,
+convs por estágio) são os mesmos; no fingerprint, `spacings`, `shapes_after_crop` e
+`median_relative_size_after_cropping` também. Por isso a medição de VRAM do `04-MEDICAO.md`
+(pico de treino 4.587 MiB, validação 1.683 MiB, teto 5.632 MiB) continua válida.
+
 ## Janela HU efetiva do nnU-Net (D-58)
 
-Do `dataset_fingerprint.json`, canal 0, **em HU** (a intensidade não foi tocada na conversão):
+Do `dataset_fingerprint.json` versionado, canal 0, **em HU** (a intensidade não foi tocada na
+conversão). Saída literal do comando de leitura (04-07, 2026-11-17):
+
+```text
+mean 51.46570313540418
+std 18.675936920049523
+median 51.0
+min -146.0
+max 1356.0
+percentile_00_5 15.0
+percentile_99_5 89.0
+```
 
 | Estatística | Valor (HU) |
 |---|---|
-| `mean` | 47,5168 |
-| `std` | 20,0556 |
-| `percentile_00_5` | 9,0 |
-| `percentile_99_5` | 88,0 |
-| `median` | 47,0 |
+| `mean` | 51,4657 |
+| `std` | 18,6759 |
+| `percentile_00_5` | 15,0 |
+| `percentile_99_5` | 89,0 |
+| `median` | 51,0 |
 | `min` | −146,0 |
-| `max` | 1622,0 |
+| `max` | 1356,0 |
 
-A `CTNormalization` clipa em [`percentile_00_5`, `percentile_99_5`] = **[9, 88] HU** e então
+A `CTNormalization` clipa em [`percentile_00_5`, `percentile_99_5`] = **[15, 89] HU** e então
 subtrai `mean` e divide por `std`. Esta é a resposta à pergunta "qual janela o nnU-Net usou?".
 
 Ela é **mais estreita** que a janela de parênquima do protocolo, com osso e ar saturados, e isso
 é esperado: o extrator de fingerprint usa `foreground_mask = segmentation[0] > 0`, ou seja, as
-estatísticas vêm **só de pixels de hemorragia** — as 750 imagens `Normal` do treino contribuem
-com zero amostra. É o nnU-Net sendo nnU-Net, compatível com a D-49, e é o número que vai para a
+estatísticas vêm só dos pixels com label 1. Após a correção do CR-01, esses são **exclusivamente
+pixels de hemorragia anotada das imagens `Bleeding`** — as do treino **e** as da validação, porque
+no nnU-Net a validação vive em `imagesTr` (vazamento de estatística de intensidade da validação,
+limitação já declarada e inevitável no framework). As imagens `Normal` e `Ischemia` contribuem com
+zero amostra. É o nnU-Net sendo nnU-Net, compatível com a D-49, e é o número que vai para a
 descrição do modelo no artigo.
+
+## Versão invalidada (CR-01, 2026-11-17)
+
+A versão destes artefatos versionada em `61a246b` (plano 04-02) afirmava que as estatísticas
+vinham "só de pixels de hemorragia", e **era falso**: a conversão daquela época rotulava como 1 as
+lesões de **171 imagens Ischemia da validação** (937.290 px, mediana de ~26 HU), que entraram no
+fingerprint. Os valores antigos — `mean` 47,5168, `std` 20,0556, clipe **[9, 88] HU** — são
+**inválidos para o artigo**, e a rodada de 250 épocas treinada sobre eles (04-03) está invalidada.
+
+Onde estão os artefatos antigos, preservados sem deleção:
+
+- git: commit `61a246b` (`plans.json`, `dataset_fingerprint.json`, `dataset.json` antigos) e
+  `04-experimentos/configuracoes/nnunet/treino-invalidado-cr01/` (logs, debug, progress e summary
+  da rodada de 250 épocas);
+- `C:\dev\uvv\tcc-runs\nnunet\invalidado-cr01\` (results, execução de referência, preprocessed,
+  logs soltos, manifesto sha256 do raw antes da reconversão, `LEIA-ME.txt`);
+- `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\` (cópia de segurança da mesma rodada, marcada com
+  `INVALIDADO-CR01.txt`).
