@@ -119,12 +119,13 @@ Plans:
   1. ResNet-50 com fine-tuning treina para a tarefa binária (AVC vs. normal) usando os mesmos splits versionados
   2. Variantes ternária e de subtipos treinam reutilizando a mesma infra de treino
   3. Sensibilidade, especificidade e AUC com ICs por bootstrap são reportadas no teste congelado para as três tarefas
-**Plans**: 3 plans
+**Plans**: 4 plans
 
 Plans:
-- [ ] 06-01: Infra de classificação e ResNet-50 binária
-- [ ] 06-02: Variantes ternária e de subtipos
-- [ ] 06-03: Avaliação das três tarefas com ICs no teste congelado
+- [ ] 06-01: Fundações — terceira janela no YAML tipado, PENDENTE-06A e VRAM medida
+- [ ] 06-02: Infra de classificação — modelo, rótulos por tarefa, métricas e laço irmão
+- [ ] 06-03: Três configurações versionadas e os três treinos (binária, ternária, subtipo)
+- [ ] 06-04: Avaliação das três tarefas com ICs no teste congelado e externo da binária
 
 ### Phase 7: Análises Exploratórias
 **Goal**: Análises exploratórias de isquemia e posição da lesão executadas e documentadas, fechando o protocolo
