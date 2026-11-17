@@ -75,6 +75,25 @@ rodou em treino e validação. A leitura acontece exclusivamente pelo pacote
   afirmação) e BCa (mais defensável para o Dice, que é assimétrico perto de 1, mas acrescenta
   código e explicação sem mudar o que o artigo vai afirmar).
 
+### Decisões fechadas no checkpoint do 05-01 (usuária, 17/11/2026)
+
+- **D-68: as 168 imagens `Ischemia` do teste entram na tabela de falsos positivos como terceira
+  linha DESCRITIVA.** Um falso positivo de hemorragia sobre uma isquemia é erro clinicamente
+  diferente de um sobre imagem normal, e um revisor pode pedir essa distinção. **Isto não muda o
+  denominador da AVAL-02:** a taxa de falso positivo do protocolo continua sobre as **664
+  `Normal`**, como na Phase 3 — a linha de `Ischemia` é informação adicional, rotulada como tal,
+  nunca uma segunda definição da mesma métrica. Calculável sem reinferir: as máscaras cobrem as
+  994 imagens.
+
+- **D-69: os ICs individuais de HD95/ASSD usam o subconjunto próprio de cada modelo.** Cada IC
+  individual usa toda a informação disponível daquele modelo, em vez de ser truncado pelo que o
+  outro modelo conseguiu segmentar. Alternativa recusada: o subconjunto comum, que daria três
+  números sobre o mesmo N ao custo de descartar casos avaliáveis.
+  **Obrigação de declaração que esta escolha cria**, somada às três da AVAL-05: o relatório
+  mostra **três N diferentes** (U-Net, nnU-Net, pareado) e tem de dizer, em texto, que o N do IC
+  pareado é menor porque exige que **ambos** os modelos tenham produzido contorno no mesmo caso.
+  Sem essa frase, três N distintos na mesma tabela parecem erro de contagem.
+
 ### Claude's Discretion
 
 - Organização dos módulos de `avaliacao/`, nomes de funções e formato exato dos arquivos de
