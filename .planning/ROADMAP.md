@@ -7,6 +7,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 ## Phases
 
 **Phase Numbering:**
+
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
@@ -21,30 +22,37 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 ## Phase Details
 
 ### Phase 1: Fundação e Reprodutibilidade
+
 **Goal**: Qualquer experimento futuro roda em ambiente pinado, com sementes e configuração registradas, e a integridade da base é auditável por manifesto commitado
 **Depends on**: Nothing (first phase)
 **Requirements**: [REPRO-01, REPRO-02, REPRO-03]
 **Success Criteria** (what must be TRUE):
+
   1. `pyproject.toml` + `uv.lock` commitados fixam Python 3.12 e versões exatas das dependências; `uv sync` reproduz o ambiente
   2. Manifesto CSV de tamanhos/SHA-256 da base está commitado e um script o verifica contra `02-dados/dataset/`
   3. Módulo de experimento fixa sementes (random/numpy/torch) e grava, por execução, a configuração efetiva, o commit git, as versões de ambiente e as métricas
   4. Checkpoints e saídas pesadas vão para pasta gitignored fora do sync do OneDrive
+
 **Plans**: 2 plans
 
 Plans:
+
 - [x] 01-01-PLAN.md — Ambiente pinado com uv (pyproject/uv.lock/requirements.txt), raízes fora do OneDrive, pytest e manifesto de integridade da base
 - [x] 01-02-PLAN.md — Infra de experimentos: sementes, configuração YAML, proveniência por execução e registro de métricas
 
 ### Phase 2: Pré-processamento e Splits Congelados
+
 **Goal**: A base está deduplicada, convertida para HU com as janelas do protocolo, com máscaras de treino derivadas e splits 70/15/15 (semente 42) materializados em CSVs versionados — o teste fica congelado daqui em diante
 **Depends on**: Phase 1
 **Requirements**: [PREP-01, PREP-02, PREP-03, PREP-04, PREP-05, PREP-06]
 **Success Criteria** (what must be TRUE):
+
   1. Pipeline converte qualquer DICOM da base para HU via RescaleSlope/Intercept e aplica as janelas 40/80 e 80/200
   2. Lista de exclusão de duplicatas (hash de PixelData) está versionada e aplicada antes do split
   3. Máscaras OVERLAY−PNG são geradas para Ischemia/Bleeding, com overlays atípicos tratados e resize consistente imagem+máscara quando ≠ 512×512
   4. CSVs de split treino/val/teste estratificados (semente 42) estão commitados e um script valida estratificação e ausência de duplicatas entre splits
   5. Código de carga de dados de treino recusa o split de teste por construção
+
 **Plans**: 6 plans
 
 > Repartido de 3 para 6 no planejamento (2026-11-12). A pesquisa achou um bloqueador que os 3
@@ -53,6 +61,7 @@ Plans:
 > medidos, é trabalho próprio que não cabia dentro de "conversão e janelamento".
 
 Plans:
+
 - [x] 02-01: Plugins de decodificação, infraestrutura de teste e aferição inicial (PREP-01)
 - [x] 02-02: Conversão DICOM→HU com clamp e janelamento operacional (PREP-01, PREP-02)
 - [x] 02-03: Geometria isotrópica e derivação das máscaras OVERLAY−PNG (PREP-04)
@@ -61,17 +70,21 @@ Plans:
 - [x] 02-06: Geração dos CSVs de split e guarda do teste congelado (PREP-05, PREP-06)
 
 ### Phase 3: Trilha B — U-Net de Referência
+
 **Goal**: U-Net de referência treina em GPU local com a PerdaCombinada e produz máscaras preditas determinísticas para validação
 **Depends on**: Phase 2
 **Requirements**: [SEG-01, SEG-02, SEG-04]
 **Success Criteria** (what must be TRUE):
+
   1. Treino da U-Net roda fim a fim em GPU local consumindo apenas os splits de treino/validação
   2. Curvas de perda/métricas são registradas e checkpoints salvos em pasta fora do sync, com critério de parada aplicado
   3. Script de inferência gera máscaras preditas reprodutíveis (mesma entrada → mesma saída) para um split dado
   4. Smoke test em CPU (subset pequeno) passa, provando que o pipeline não depende de ambiente específico
+
 **Plans**: 7 plans
 
 Plans:
+
 - [x] 03-01-PLAN.md — Wave 0 de teste: marcadores smoke/gpu/cache e fixture `cache_sintetico`
 - [x] 03-02-PLAN.md — Correção do YAML citável (D-32, D-47) e schema tipado dos blocos novos
 - [x] 03-03-PLAN.md — Dataset sobre o cache, amostrador 1:1 por época e augmentação do par
@@ -81,63 +94,95 @@ Plans:
 - [x] 03-07-PLAN.md — Smoke test de CPU fim a fim, execução real na GPU e rastreabilidade
 
 ### Phase 4: Trilha B — nnU-Net 2D
+
 **Goal**: nnU-Net 2D (nnunetv2 oficial) treina sobre exatamente os mesmos splits versionados e produz predições comparáveis às da U-Net
 **Depends on**: Phase 2
 **Requirements**: [SEG-03]
 **Success Criteria** (what must be TRUE):
+
   1. Base convertida para o formato nnU-Net com script versionado e auditável
   2. Splits do nnU-Net correspondem 1:1 aos CSVs versionados (sem re-split interno)
   3. Treino nnunetv2 completa em GPU local e as predições de validação são exportadas no mesmo formato usado pela avaliação
-**Plans**: 3 plans
+
+**Plans**: 9 plans (3 originais + 6 de fechamento da lacuna CR-01)
 
 Plans:
+**Wave 1**
+
 - [x] 04-01-PLAN.md — Ambiente nnU-Net, conversor idempotente para NIfTI 2D e imposição dos splits congelados (wave 1)
+- [ ] 04-04-PLAN.md — [lacuna] Label zero para não-Bleeding (CR-01), --forcar com limpeza (WR-02), splits amarrados à conversão (WR-01) e teste de artefato do CR-01 (wave 1)
+- [ ] 04-05-PLAN.md — [lacuna] Exportador endurecido: época de todos os logs, split/completude, checkpoint verificado, torch da rodada, coerência máscara/probabilidade (wave 1)
+- [ ] 04-06-PLAN.md — [lacuna] Lançador e agendamento one-shot da rodada noturna (janela 18:30–08:00) com parada às 08:00 (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [x] 04-02-PLAN.md — Conversão da base real, planejamento sob 5,5 GB, artefatos citáveis e medição de 1 época (wave 2)
+- [ ] 04-07-PLAN.md — [lacuna] Quarentena da rodada contaminada, reconversão, replanejamento com equivalência provada e proveniência/D-58 corrigidas (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 04-03-PLAN.md — Exportador para o contrato da Phase 5, rodada de 250 épocas e prova por artefato (wave 3)
+- [ ] 04-08-PLAN.md — [lacuna] Pré-voo, aprovação da noite de GPU e agendamento (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 04-09-PLAN.md — [lacuna] Desfecho da noite/retomada, reexportação das 997, testes estritos, arquivamento em D: e conferência humana (wave 4)
 
 ### Phase 5: Avaliação de Segmentação
+
 **Goal**: Métricas do protocolo calculadas sobre o teste congelado para U-Net e nnU-Net, com ICs por bootstrap e relatório que declara as limitações
 **Depends on**: Phase 3, Phase 4
 **Requirements**: [SEG-04b, AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05]
 **Success Criteria** (what must be TRUE):
+
   1. Módulo de métricas calcula Dice por imagem positiva, FP em negativas, erro de área, HD95 e ASSD sobre pares máscara real/predita
   2. ICs por bootstrap são gerados para todas as métricas principais
   3. Avaliação no teste congelado roda uma única vez por modelo, via script dedicado, e os resultados ficam registrados em arquivo versionado
   4. Relatório consolidado compara U-Net vs. nnU-Net e declara explicitamente a ausência de IDs de pacientes
+
 **Plans**: 3 plans
 
 Plans:
+
 - [ ] 05-01-PLAN.md — Inferência no teste congelado pelo ponto de entrada `avaliacao/` (SEG-04b), com execução única garantida por artefato
 - [ ] 05-02-PLAN.md — HD95, ASSD e bootstrap (AVAL-03, AVAL-04): módulos puros provados contra casos analíticos
 - [ ] 05-03-PLAN.md — Avaliação dos dois modelos e relatório consolidado (AVAL-01, AVAL-02, AVAL-05)
 
 ### Phase 6: Trilha A — Classificação ResNet-50
+
 **Goal**: ResNet-50 ajustada cobre detecção binária, classificação ternária e subtipos, avaliada com ICs no teste congelado
 **Depends on**: Phase 2
 **Requirements**: [CLS-01, CLS-02, CLS-03, CLS-04]
 **Success Criteria** (what must be TRUE):
+
   1. ResNet-50 com fine-tuning treina para a tarefa binária (AVC vs. normal) usando os mesmos splits versionados
   2. Variantes ternária e de subtipos treinam reutilizando a mesma infra de treino
   3. Sensibilidade, especificidade e AUC com ICs por bootstrap são reportadas no teste congelado para as três tarefas
+
 **Plans**: 4 plans
 
 Plans:
+
 - [ ] 06-01: Fundações — terceira janela no YAML tipado, PENDENTE-06A e VRAM medida
 - [ ] 06-02: Infra de classificação — modelo, rótulos por tarefa, métricas e laço irmão
 - [ ] 06-03: Três configurações versionadas e os três treinos (binária, ternária, subtipo)
 - [ ] 06-04: Avaliação das três tarefas com ICs no teste congelado e externo da binária
 
 ### Phase 7: Análises Exploratórias
+
 **Goal**: Análises exploratórias de isquemia e posição da lesão executadas e documentadas, fechando o protocolo
 **Depends on**: Phase 5, Phase 6
 **Requirements**: [EXP-01, EXP-02]
 **Success Criteria** (what must be TRUE):
+
   1. Análise exploratória de isquemia executada e documentada em arquivo versionado
   2. Análise de posição da lesão executada e documentada em arquivo versionado
   3. Resultados exploratórios integrados ao relatório consolidado com rótulo explícito de "exploratório"
+
 **Plans**: 2 plans
 
 Plans:
+
 - [ ] 07-01: Análise exploratória de isquemia
 - [ ] 07-02: Análise de posição da lesão
 

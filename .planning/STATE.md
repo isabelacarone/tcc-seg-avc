@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: Planos 04-01 e 04-02 concluídos; próximo é o 04-03 — a rodada longa.
-stopped_at: Fase 4 com lacuna (CR-01); proximo e /gsd-plan-phase 4 --gaps
-last_updated: "2026-11-17T04:29:21.238Z"
-last_activity: 2026-11-15
+status: executing
+stopped_at: Fase 4 verificada com gaps_found (CR-01); proximo e /gsd-plan-phase 4 --gaps
+last_updated: "2026-11-17T12:58:28.648Z"
+last_activity: 2026-11-17 -- Phase 4 planning complete
 progress:
   total_phases: 7
-  completed_phases: 4
-  total_plans: 25
+  completed_phases: 3
+  total_plans: 31
   completed_plans: 18
-  percent: 57
+  percent: 43
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 
 Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
 Plan: 3 of 3
-Status: Planos 04-01 e 04-02 concluídos; próximo é o 04-03 — a rodada longa.
+Status: Ready to execute
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
         e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
@@ -85,7 +85,7 @@ Status: Planos 04-01 e 04-02 concluídos; próximo é o 04-03 — a rodada longa
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-11-15
+Last activity: 2026-11-17 -- Phase 4 planning complete
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
