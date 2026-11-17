@@ -10,7 +10,14 @@ Calcular as métricas do protocolo sobre o **teste congelado**, para a U-Net de 
 (Phase 3) e para o nnU-Net 2D (Phase 4), com intervalos de confiança por bootstrap, e produzir
 o relatório consolidado que compara os dois modelos e declara as limitações.
 
-Requisitos: AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05.
+Requisitos: **SEG-04b**, AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05.
+
+**Correção de escopo feita em 16/11, depois da pesquisa:** este contexto listava só os AVAL-*.
+O `REQUIREMENTS.md` (linhas 23 e 91) atribui o **SEG-04b à Phase 5** desde 2026-11-14 — as
+máscaras preditas do **teste congelado não existem em disco para nenhum dos dois modelos**,
+só as de validação. Gerá-las é trabalho desta fase, e não podia ser da Phase 3 sem furar o
+congelamento da partição. Consequência direta: a ROADMAP prevê 2 planos, mas o trabalho são
+provavelmente **3** — inferência no teste, módulo de métricas, e avaliação + relatório.
 
 **Fora do escopo desta fase** (cada um tem fase própria): treinar qualquer modelo (Phases 3, 4
 e 6); classificação da Trilha A (Phase 6); exploratórias de isquemia e posição (Phase 7).
@@ -150,11 +157,13 @@ rodou em treino e validação. A leitura acontece exclusivamente pelo pacote
   `treinamento/` continua proibido de importar `avaliacao`.
 
 ### Integration Points
-- Entradas: as 997 predições de validação já existem para os dois modelos, mas **esta fase
-  consome o teste** (994 imagens) — as máscaras de teste de cada modelo são insumo e a nota
-  SEG-04a/SEG-04b em REQUIREMENTS.md define de quem é essa responsabilidade. **O planner deve
-  verificar se as predições de teste existem**; se não, isso é trabalho desta fase e precisa
-  estar num plano.
+- Entradas: as 997 predições de **validação** existem para os dois modelos. As **994 do teste
+  não existem para nenhum** — verificado em disco em 16/11. Gerá-las é o SEG-04b e é o primeiro
+  trabalho desta fase, pelo ponto de entrada `avaliacao/`, nunca por `inferencia.py` (que não
+  consegue, por construção: a guarda da D-22 está no carregador).
+- **Pré-condição real, não bloqueio:** a rodada de 250 épocas do nnU-Net estava em execução
+  quando esta fase foi planejada, e o `checkpoint_final.pth` só nasce quando ela termina. A
+  avaliação do nnU-Net depende dele; a do U-Net não depende de nada pendente.
 - Saída: arquivos de resultado versionados + relatório consolidado, que alimentam o artigo.
 
 </code_context>
