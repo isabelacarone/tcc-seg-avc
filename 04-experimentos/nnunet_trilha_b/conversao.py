@@ -30,9 +30,21 @@ sorteadas sem reposição com a semente 42 do protocolo. O filtro é por
 imagem com lesão anotada, inclusive nas isquêmicas, e usá-lo arrastaria as
 isquêmicas para dentro da Trilha B em silêncio (D-35).
 
-Validação: entra **inteira**. No nnU-Net a validação vive em `imagesTr`, e é o
-`splits_final.json` (ver `splits.py`) que diz quais casos são de treino e quais
-são de validação. Por isso `numTraining` conta os dois.
+Validação: entra **inteira**, de todas as classes. No nnU-Net a validação vive
+em `imagesTr`, e é o `splits_final.json` (ver `splits.py`) que diz quais casos
+são de treino e quais são de validação. Por isso `numTraining` conta os dois.
+Mantê-la inteira é o que preserva o pareamento por `(grupo, id)` com a U-Net de
+referência nas 997 imagens de validação.
+
+Label: o label da Trilha B é a máscara de **hemorragia**. Em toda imagem cuja
+`classe` não é `Bleeding` ele é **todo zero**, por definição — inclusive numa
+`Ischemia` com lesão anotada, cuja máscara do cache é a lesão isquêmica (D-35).
+Correção do CR-01 (2026-11-17): a conversão do 04-02 filtrava por classe só o
+treino e gravou as 171 `Ischemia` da validação com a lesão como rótulo 1. Como
+o fingerprint do nnU-Net amostra intensidade onde `label > 0`, a janela da
+`CTNormalization` saiu calculada em parte sobre isquemia. Com o label zerado, o
+fingerprint passa a ver só pixels de hemorragia. Filtrar a validação por classe
+foi a alternativa recusada pela pesquisadora: quebraria o pareamento 997:997.
 
 POR QUE TODO NIfTI TEM SPACING (1,0; 1,0) — D-54
 -------------------------------------------------
@@ -53,6 +65,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -251,7 +264,17 @@ def converter(
     semente: int = SEMENTE_PROTOCOLO,
     forcar: bool = False,
 ) -> int:
-    """Materializa o dataset nnU-Net e devolve o número de casos convertidos."""
+    """Materializa o dataset nnU-Net e devolve o número de casos convertidos.
+
+    Sem `forcar`, um destino que já tem `conversao.csv` é recusado antes de
+    qualquer escrita ou remoção. Com `forcar` (WR-02), `imagesTr/` e
+    `labelsTr/` são **apagadas inteiras** antes de regravar: o nnU-Net enumera
+    o diretório, e um arquivo órfão de uma conversão anterior entraria no
+    fingerprint sem constar do índice. A remoção acontece só DEPOIS da seleção
+    dos casos, para que um CSV inválido não deixe o dataset vazio. Nada fora
+    dessas duas pastas é apagado — `dataset.json` e `conversao.csv` são
+    reescritos, e o `splits_final.json` não é tocado.
+    """
     caminho_csv = Path(caminho_csv)
     raiz_cache = Path(raiz_cache).resolve()
     pasta_dataset = Path(pasta_dataset)
@@ -269,6 +292,12 @@ def converter(
 
     pasta_imagens = caminhos.pasta_imagens_tr(pasta_dataset)
     pasta_labels = caminhos.pasta_labels_tr(pasta_dataset)
+    if forcar:
+        # Sem `ignore_errors`: uma pasta que não se consegue apagar (handle
+        # aberto, antivírus) tem de parar a conversão, não virar mistura.
+        for pasta in (pasta_imagens, pasta_labels):
+            if pasta.is_dir():
+                shutil.rmtree(pasta)
     pasta_imagens.mkdir(parents=True, exist_ok=True)
     pasta_labels.mkdir(parents=True, exist_ok=True)
 
@@ -298,6 +327,11 @@ def converter(
                 f"máscara de {case_id} não é binária; valores encontrados: "
                 f"{sorted(valores)}"
             )
+        if registro.classe != CLASSE_POSITIVA:
+            # CR-01/D-35: o label é a máscara de HEMORRAGIA; numa imagem de
+            # outra classe ela é vazia por definição, mesmo que o cache traga
+            # uma lesão anotada (isquemia). Vale para treino e validação.
+            mascara = np.zeros_like(mascara)
 
         destino_imagem = caminhos.caminho_imagem(pasta_dataset, case_id)
         destino_label = caminhos.caminho_label(pasta_dataset, case_id)
