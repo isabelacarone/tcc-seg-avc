@@ -156,3 +156,146 @@ Os três operacionais, confirmados pela usuária antes da noite de máquina:
 3. Disco: **252 GiB livres** em `C:`, folga ampla para `nnUNet_results` mais os `.npz` dos 997.
 
 A rodada longa **não foi lançada neste plano**: ela e seus artefatos pertencem ao plano 04-03.
+
+## Pré-voo da rodada pós-CR-01 (2026-11-17)
+
+Conferido entre 11:12 e 11:21 (horário local, -03:00) pelo plano 04-08, Tarefa 1. Nada foi
+alterado no sistema; nenhuma tarefa foi registrada; a GPU não foi usada.
+
+| # | Item | Resultado |
+| --- | --- | --- |
+| 1 | Git | OK |
+| 2 | Suíte | OK |
+| 3 | Disco nnU-Net | OK |
+| 4 | GPU ociosa | OK |
+| 5 | Windows Update / reinício | sem reinício pendente; **Update NÃO pausado** (ação da pesquisadora) |
+| 6 | Energia | OK (suspender e hibernar em "Nunca" na tomada) |
+| 7 | Tarefas antigas | OK (nenhuma) |
+| 8 | Data candidata | **2026-11-17** (simulação OK) |
+| 9 | Estimativa | término previsto ≈ 04:23; pior caso ≈ 05:51; ambos antes das 08:00 |
+
+### 1. Git
+
+```text
+git branch --show-current                         -> feature/fase-04-trilha-b-nnu-net-2d
+git fetch origin; git rev-list --left-right --count HEAD...origin/feature/fase-04-trilha-b-nnu-net-2d
+                                                  -> 22 0   (22 commits locais, remoto não à frente)
+git push origin feature/fase-04-trilha-b-nnu-net-2d   (sem --force)
+                                                  -> 9100a44..03576e1
+git rev-list ... (de novo)                        -> 0 0
+git status --porcelain -- 04-experimentos 01-ambiente 02-dados   -> (vazio)
+git rev-parse HEAD                                -> 03576e10ac6e9499c6f447ec2e77357e73d9efde
+```
+
+O único arquivo modificado na árvore é o `.docx` da pesquisadora em `03-escrita/`, que não
+bloqueia e não foi tocado. **Commit de código da rodada: `03576e1`** (o commit deste pré-voo só
+acrescenta esta seção em `.planning/`; nenhum arquivo de código muda).
+
+### 2. Suíte
+
+```text
+source 01-ambiente/guarda_ambiente.sh && uv run pytest
+  -> 407 passed, 14 skipped in 220.72s          (0 falhas)
+source 01-ambiente/guarda_nnunet.sh && uv run pytest 04-experimentos/testes/test_artefatos_conversao_nnunet.py --exigir-execucao -rs
+  -> 6 passed in 61.38s                          (0 skips)
+```
+
+Os 14 skips da suíte completa são os testes opt-in que só rodam sob `--exigir-execucao` ou com
+artefatos de execução; o teste que importa para a rodada (artefatos da conversão) roda com 0 skips.
+
+### 3. Estado de disco do nnU-Net
+
+```text
+fold_0 da rodada nova  $nnUNet_results/Dataset501_AVCTC2D/nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d/fold_0
+                                                  -> AUSENTE
+$TCC_EXECUCAO_NNUNET   C:\dev\uvv\tcc-runs/nnunet/execucao-referencia   -> AUSENTE
+$nnUNet_preprocessed/Dataset501_AVCTC2D/nnUNetPlans_6GB_2d             -> existe
+ls $nnUNet_results/Dataset501_AVCTC2D            -> nnUNetTrainer_1epoch__nnUNetPlans_6GB__2d
+df -h C:\dev\uvv\tcc-runs                        -> 248G livres de 462G   (>= 15 GiB)
+```
+
+Equivalência do plano: `04-07-SUMMARY.md`, linhas 106–115 ("Equivalência contra 61a246b"):
+`patch_size [512, 512] batch_size 8 n_stages 8` nos dois, "(a) plans sem intensidades iguais:
+True". Janela HU efetiva nova: **[15, 89] HU** (linhas 121–131).
+
+### 4. GPU
+
+```text
+nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader
+  -> NVIDIA GeForce RTX 2060, 982 MiB, 6144 MiB
+nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader
+  -> 23800, [Insufficient Permissions]
+     12412, C:\Windows\explorer.exe
+```
+
+Os dois PIDs não são computação: no `nvidia-smi` completo o único processo aparece como
+`12412 C+G explorer.exe`, e `tasklist` identifica o 23800 como `dwm.exe` (gerenciador de janelas
+do Windows), que o driver WDDM lista nessa consulta. Nenhum `python`/`uv`/`nnUNetv2_train` usa a
+GPU: o único `python.exe` vivo (PID 11420) é o servidor LSP do formatador Black do VS Code, sem
+GPU. Utilização 0%, P8. Os 982 MiB são da área de trabalho; com o pico de treino medido de
+4.587 MiB, a soma (≈ 5,4 GiB) fica abaixo dos 6.144 MiB físicos.
+
+### 5. Windows Update e reinício (leitura, sem admin)
+
+```text
+Test-Path HKLM:\...\WindowsUpdate\Auto Update\RebootRequired          -> False
+Test-Path HKLM:\...\Component Based Servicing\RebootPending           -> False
+HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings PauseUpdatesExpiryTime -> (ausente)
+```
+
+Sem reinício pendente. **O Windows Update NÃO está pausado** — ação da pesquisadora no
+checkpoint (Configurações → Windows Update → Pausar atualizações → 1 semana).
+
+### 6. Energia
+
+```text
+powercfg /getactivescheme                                   -> 381b4222-... (Equilibrado)
+powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE  -> CA 0x00000000 | CC 0x00000000
+powercfg /query SCHEME_CURRENT SUB_SLEEP HIBERNATEIDLE -> CA 0x00000000 | CC 0x7fffffff
+Win32_Battery BatteryStatus=2 (na tomada), carga 100%
+```
+
+Suspensão e hibernação em "Nunca" na tomada: nada a ajustar.
+
+### 7. Tarefas agendadas antigas
+
+```text
+Get-ScheduledTask -TaskName "TCC-nnUNet-*" -ErrorAction SilentlyContinue   -> (nada; contagem 0)
+```
+
+### 8. Data candidata e simulação
+
+Agora (11:21) < 18:00 → candidata **2026-11-17**.
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente/agendar_rodada_nnunet.ps1 -Data 2026-11-17 -Modo inicio -Simular
+  agendar_rodada: TCC-nnUNet-rodada  gatilho unico 2026-11-17 18:30
+  agendar_rodada:   acao: "C:\Program Files\Git\bin\bash.exe" -l "C:\dev\uvv\tcc\01-ambiente\rodada_noturna_nnunet.sh" inicio  (em C:\dev\uvv\tcc)
+  agendar_rodada: TCC-nnUNet-parar  gatilho unico 2026-11-18 08:00
+  agendar_rodada:   acao: "C:\Program Files\Git\bin\bash.exe" -l "C:\dev\uvv\tcc\01-ambiente\rodada_noturna_nnunet.sh" parar  (em C:\dev\uvv\tcc)
+  agendar_rodada: configuracoes: bateria permitida, acordar para rodar, instancias IgnoreNew, limite 14 h, sem StartWhenAvailable
+  agendar_rodada: principal: isabela carone, Interactive, Limited (exige sessao logada)
+  agendar_rodada: simulado; nenhuma tarefa foi registrada
+
+TCC_AGORA_HHMM=1830 bash 01-ambiente/rodada_noturna_nnunet.sh inicio --simular
+  rodada_noturna: janela de GPU ok (18:30 dentro de 18:30-08:00)
+  rodada_noturna: modo=inicio (simulado; nada é executado)
+  rodada_noturna: fold=C:\dev\uvv\tcc-runs/nnunet/results/Dataset501_AVCTC2D/nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d/fold_0
+  rodada_noturna: pid=C:\dev\uvv\tcc-runs/nnunet/rodada-noturna/rodada.winpid
+  comando: uv run nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz
+```
+
+Depois das duas simulações, `Get-ScheduledTask "TCC-nnUNet-*"` continua com contagem 0.
+
+### 9. Estimativa de término
+
+| Cenário | s/época | Treino (250 ép.) | + validação 997 (`--npz`) | Total | Fim (início 18:30) | Folga até 08:00 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Esperado (trecho final do 04-03) | 141,7 | 35.425 s | 176 s | 35.601 s ≈ 9 h 53 min | ≈ 04:23 | ≈ 3 h 37 min |
+| Pior caso (medição de 1 época, 04-02) | 162,8 | 40.700 s | 176 s | 40.876 s ≈ 11 h 21 min | ≈ 05:51 | ≈ 2 h 09 min |
+
+**Correção ao texto do plano:** o 04-08-PLAN dizia que o pior caso "não terminaria na primeira
+noite". A janela 18:30–08:00 tem 13 h 30 min, então mesmo a 162,8 s/época a rodada termina por
+volta de 05:51. Só não terminaria se a média passasse de ≈ 193 s/época
+((48.600 − 176) / 250). Se a parada das 08:00 interromper a rodada, a retomada com `--c` volta ao
+último `checkpoint_latest.pth` (múltiplo de 50 épocas).
