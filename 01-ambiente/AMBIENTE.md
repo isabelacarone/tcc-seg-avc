@@ -193,6 +193,70 @@ Defender antes do pré-processamento e do treino do nnU-Net. O nnU-Net escreve
 milhares de arquivos `.b2nd`/`.npy` e lê cada um a cada época; com o Defender
 ativo sobre essa pasta, o custo de I/O domina o tempo de rodada.
 
+## Janela de GPU e rodada noturna do nnU-Net
+
+**Regra (decisão da pesquisadora, 2026-11-17):** o treino longo só ocupa a GPU
+das **18:30 às 08:00** do dia seguinte. A regra está no código que dispara o
+treino, não na disciplina de quem roda:
+
+- `01-ambiente/rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular]`
+  recusa `inicio`/`retomada` fora da janela (código 3), roda **só** o comando do
+  04-03 (`nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz`,
+  mais `--c` na retomada) através da `guarda_nnunet.sh`, recusa `inicio` com
+  `fold_0` existente e `retomada` sem `checkpoint_latest.pth` ou com
+  `checkpoint_final.pth` (código 4), e recusa se já há rodada viva (código 5).
+  A hora falsa `TCC_AGORA_HHMM` só vale com `--simular` (sem ele, código 6).
+- `01-ambiente/agendar_rodada_nnunet.ps1` registra duas tarefas **de disparo
+  único** no Agendador do Windows: `TCC-nnUNet-rodada` às 18:30 da data e
+  `TCC-nnUNet-parar` às 08:00 do dia seguinte. Recusa data passada e nunca
+  sobrescreve tarefa existente.
+
+```powershell
+# Conferir sem registrar nada (sempre primeiro).
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente\agendar_rodada_nnunet.ps1 -Data 2026-11-18 -Modo inicio -Simular
+
+# Agendar uma rodada do zero, ou a retomada de uma rodada parcial (--c).
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente\agendar_rodada_nnunet.ps1 -Data 2026-11-18 -Modo inicio
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente\agendar_rodada_nnunet.ps1 -Data 2026-11-18 -Modo retomada
+
+# Remover as duas tarefas e conferir que estão ausentes.
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente\agendar_rodada_nnunet.ps1 -Remover
+Get-ScheduledTask -TaskName "TCC-nnUNet-*" -ErrorAction SilentlyContinue   # não deve listar nada
+```
+
+```bash
+# O lançador também pode ser simulado à mão (nunca chama o nnU-Net).
+TCC_AGORA_HHMM=1830 bash 01-ambiente/rodada_noturna_nnunet.sh inicio --simular
+```
+
+**Log e PID:** em `$TCC_RAIZ_SAIDA/nnunet/rodada-noturna/`. Cada rodada grava
+`rodada-<modo>-<AAAAMMDD-HHMMSS>.log` com data, modo, commit, número de linhas
+de `git status --porcelain`, o comando, o estado da GPU (`nvidia-smi`), a saída
+inteira do treino e, ao fim, o código de saída e a última linha `Epoch` do
+`training_log`. Enquanto o treino roda, `rodada.winpid` guarda o PID Windows do
+bash do lançador. Se a guarda falhar antes de existir log (sem
+`TCC_RAIZ_SAIDA`), o único rastro é o "Último resultado" da tarefa no
+Agendador (código 2).
+
+**Parada das 08:00:** se o PID ainda está vivo, `taskkill /T /F` encerra a árvore
+inteira (bash → uv → python e workers), anexa ao log "parada pela janela de GPU
+às HH:MM; última época: …" e remove o arquivo de PID. **Custo:** a retomada com
+`--c` volta ao último `checkpoint_latest.pth`, gravado a cada 50 épocas; até 49
+épocas são refeitas na noite seguinte (no 04-03 as retomadas custaram 34 e 8).
+
+**Pré-voo antes de agendar (a rodada leva ~10 h, 141,7 s/época):**
+
+- Windows Update **pausado** para a noite (a rodada do 04-03 caiu na época 208
+  às 23:10, junto com o Windows Update) e **nenhum reinício pendente**.
+- Suspensão/hibernação em **"Nunca"** na tomada.
+- Sessão **logada** com a tela bloqueada — a tarefa usa logon interativo sem
+  senha guardada e não roda com a sessão encerrada.
+- Máquina sem uso durante a janela.
+
+**Depois da rodada:** remover as duas tarefas com `-Remover` e conferir que
+`Get-ScheduledTask -TaskName "TCC-nnUNet-*"` não lista nada. Elas são de
+disparo único, mas uma tarefa esquecida é um gatilho de GPU sem dono.
+
 ## Como recriar o ambiente em outra máquina
 
 ```powershell
