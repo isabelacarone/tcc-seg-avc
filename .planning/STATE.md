@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: Planos 04-01 e 04-02 concluídos; próximo é o 04-03 — a rodada longa.
-stopped_at: 04-03 executado ate a Tarefa 3; parado no checkpoint humano bloqueante da Tarefa 4
+stopped_at: Fase 4 com lacuna (CR-01); proximo e /gsd-plan-phase 4 --gaps
 last_updated: "2026-11-17T04:29:21.238Z"
 last_activity: 2026-11-15
 progress:
@@ -199,6 +199,8 @@ None yet.
 - [RESOLVIDO 2026-11-15/16] ~~BLOQUEIO 04-03: o conteudo de C:\dev\uvv\tcc-runs foi perdido (cache da Phase 2, dataset nnU-Net raw/preprocessed, rodada de 1 epoca do 04-02 e a execucao de referencia da U-Net unet-base-20261114-193853).~~ Reconstruido com autorizacao da usuaria: cache (6.830 imagens), dataset nnU-Net (2.497 casos) e **plans.json identico byte a byte ao versionado** — o 04-02 segue valido e nada no artigo muda. U-Net de referencia **retreinada**: Dice 0,8487 (epoca 64 de 79) contra os 0,8432 perdidos, limiar 0,45, FP 0,0331; sao duas amostras do mesmo procedimento, porque a D-15 mantem o treino nao deterministico. Nova execucao em `tcc-runs/unet-base-20261115-202130/`. **Toda referencia a `unet-base-20261114-193853` esta morta**, inclusive no 04-03-PLAN.md e no 04-CONTEXT.md. Detalhes em `04-RECUPERACAO.md`.
 - **BLOQUEIO 04-03 (2026-11-16): a rodada de 250 epocas MORREU na epoca 184**, as 07:24, com `exit=1` e **sem traceback** — o processo nao levantou excecao, foi encerrado. Nao ha `checkpoint_final.pth` nem `validation/`, entao as tarefas 2 e 3 do plano estao paradas. Estado no disco: `checkpoint_latest.pth` da **epoca 150** (salvo de 50 em 50) e `checkpoint_best.pth` (EMA 0,4313). GPU ociosa (0 MiB) e 13,2 GiB de RAM livres depois do fato, ou seja, **sem evidencia de exaustao de recurso agora**. Unica pista temporal: eventos `AppModel-State` as 07:22, dois minutos antes — compativel com a maquina ter sido usada durante a rodada, que e exatamente o que o 04-02 pediu para nao acontecer. **Decisao da usuaria necessaria**: retomar com `nnUNetv2_train ... --c` (parte da epoca 150, ~4h para as 100 restantes mais a validacao) ou investigar a causa antes. O plano 04-03 ja prevê a retomada por `--c` e manda registrar queda e retomada como proveniencia; o que nao se pode e relancar em silencio.
 
+- **LACUNA FASE 4 (2026-11-17): CR-01 da revisao de codigo, confirmado em disco.** A conversao filtra por classe so o treino; as 171 `Ischemia` da validacao foram para `labelsTr` com a lesao isquemica como rotulo 1 (937.290 px, mediana 26 HU contra 52 HU nas `Bleeding`). O fingerprint e a normalizacao do nnU-Net (clipe [9, 88] HU da D-58) foram calculados em parte sobre isquemia, e o `PROVENIENCIA.md` afirma o contrario. Pesos, predicoes exportadas e teste congelado nao foram afetados no treino, mas a normalizacao sim. **Decisao da usuaria: corrigir e retreinar** — label zerado para nao-`Bleeding` (coerente com a D-35), reconverter, replanejar, retreinar 250 epocas e reexportar. Plano de fechamento via `/gsd-plan-phase 4 --gaps` a partir de `04-VERIFICATION.md`.
+
 ## Quick Tasks Completed
 
 | Date | Slug | What | Commit |
@@ -216,5 +218,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-11-17T04:29:21.220Z
-Stopped at: 04-03 executado ate a Tarefa 3; parado no checkpoint humano bloqueante da Tarefa 4
+Stopped at: Fase 4 verificada com gaps_found (CR-01); proximo e /gsd-plan-phase 4 --gaps
 Resume file: None
