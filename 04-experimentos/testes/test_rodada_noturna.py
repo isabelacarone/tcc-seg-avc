@@ -213,3 +213,66 @@ def test_guarda_limpa_exportacoes_quando_falha(tmp_path):
     )
     assert "[]" in resultado.stdout, _saida(resultado)
     assert "[/velho]" not in resultado.stdout
+
+
+# --- Agendamento one-shot (Tarefa 2). Sempre -Simular: nada é registrado. ---
+
+
+def _agendar(*args: str):
+    return subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(AGENDADOR),
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=TIMEOUT,
+    )
+
+
+def _data(dias: int) -> str:
+    return (dt.date.today() + dt.timedelta(days=dias)).isoformat()
+
+
+@exige_win32
+def test_agendar_recusa_data_passada():
+    ontem = _data(-1)
+    resultado = _agendar("-Data", ontem, "-Modo", "inicio", "-Simular")
+    assert resultado.returncode != 0, _saida(resultado)
+    assert ontem in _saida(resultado)
+
+
+@exige_win32
+def test_agendar_simulado_mostra_1830_e_0800():
+    amanha = _data(1)
+    depois = _data(2)
+    resultado = _agendar("-Data", amanha, "-Modo", "inicio", "-Simular")
+    assert resultado.returncode == 0, _saida(resultado)
+    saida = resultado.stdout
+    assert f"{amanha} 18:30" in saida
+    assert f"{depois} 08:00" in saida
+    assert "TCC-nnUNet-rodada" in saida
+    assert "TCC-nnUNet-parar" in saida
+    assert "rodada_noturna_nnunet.sh" in saida
+    assert "inicio" in saida
+
+
+@exige_win32
+def test_agendar_recusa_modo_invalido():
+    resultado = _agendar("-Data", _data(1), "-Modo", "outro", "-Simular")
+    assert resultado.returncode != 0, _saida(resultado)
+
+
+@exige_win32
+def test_agendar_retomada():
+    resultado = _agendar("-Data", _data(1), "-Modo", "retomada", "-Simular")
+    assert resultado.returncode == 0, _saida(resultado)
+    acoes = [l for l in resultado.stdout.splitlines() if "rodada_noturna_nnunet.sh" in l]
+    assert any("retomada" in l for l in acoes), resultado.stdout
