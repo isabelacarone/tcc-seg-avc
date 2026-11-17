@@ -1,0 +1,2372 @@
+
+#######################################################################
+Please cite the following paper when using nnU-Net:
+Isensee, F., Jaeger, P. F., Kohl, S. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature methods, 18(2), 203-211.
+#######################################################################
+ 
+2026-11-16 23:14:55.859204: do_dummy_2d_data_aug: False 
+2026-11-16 23:14:55.880320: Using splits from existing split file: C:\dev\uvv\tcc-runs/nnunet/preprocessed\Dataset501_AVCTC2D\splits_final.json 
+2026-11-16 23:14:55.896976: The split file contains 1 splits. 
+2026-11-16 23:14:55.903022: Desired fold for training: 0 
+2026-11-16 23:14:55.909507: This split has 1500 training and 997 validation cases. 
+
+This is the configuration used by this training:
+Configuration name: 2d
+ {'data_identifier': 'nnUNetPlans_6GB_2d', 'preprocessor_name': 'DefaultPreprocessor', 'batch_size': 8, 'patch_size': [512, 512], 'median_image_size_in_voxels': [512.0, 512.0], 'spacing': [1.0, 1.0], 'normalization_schemes': ['CTNormalization'], 'use_mask_for_norm': [False], 'resampling_fn_data': 'resample_data_or_seg_to_shape', 'resampling_fn_seg': 'resample_data_or_seg_to_shape', 'resampling_fn_data_kwargs': {'is_seg': False, 'order': 3, 'order_z': 0, 'force_separate_z': None}, 'resampling_fn_seg_kwargs': {'is_seg': True, 'order': 1, 'order_z': 0, 'force_separate_z': None}, 'resampling_fn_probabilities': 'resample_data_or_seg_to_shape', 'resampling_fn_probabilities_kwargs': {'is_seg': False, 'order': 1, 'order_z': 0, 'force_separate_z': None}, 'architecture': {'network_class_name': 'dynamic_network_architectures.architectures.unet.PlainConvUNet', 'arch_kwargs': {'n_stages': 8, 'features_per_stage': [32, 64, 128, 256, 512, 512, 512, 512], 'conv_op': 'torch.nn.modules.conv.Conv2d', 'kernel_sizes': [[3, 3], [3, 3], [3, 3], [3, 3], [3, 3], [3, 3], [3, 3], [3, 3]], 'strides': [[1, 1], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2]], 'n_conv_per_stage': [2, 2, 2, 2, 2, 2, 2, 2], 'n_conv_per_stage_decoder': [2, 2, 2, 2, 2, 2, 2], 'conv_bias': True, 'norm_op': 'torch.nn.modules.instancenorm.InstanceNorm2d', 'norm_op_kwargs': {'eps': 1e-05, 'affine': True}, 'dropout_op': None, 'dropout_op_kwargs': None, 'nonlin': 'torch.nn.LeakyReLU', 'nonlin_kwargs': {'inplace': True}}, '_kw_requires_import': ['conv_op', 'norm_op', 'dropout_op', 'nonlin']}, 'batch_dice': True} 
+ 
+These are the global plan.json settings:
+ {'dataset_name': 'Dataset501_AVCTC2D', 'plans_name': 'nnUNetPlans_6GB', 'original_median_spacing_after_transp': [999.0, 1.0, 1.0], 'original_median_shape_after_transp': [1, 512, 512], 'image_reader_writer': 'SimpleITKIO', 'transpose_forward': [0, 1, 2], 'transpose_backward': [0, 1, 2], 'experiment_planner_used': 'ExperimentPlanner', 'label_manager': 'LabelManager', 'foreground_intensity_properties_per_channel': {'0': {'max': 1622.0, 'mean': 47.516798931771255, 'median': 47.0, 'min': -146.0, 'percentile_00_5': 9.0, 'percentile_99_5': 88.0, 'std': 20.055613030624706}}} 
+ 
+2026-11-16 23:15:07.882296: Unable to plot network architecture: 
+2026-11-16 23:15:07.889819: No module named 'hiddenlayer' 
+2026-11-16 23:15:07.990158:  
+2026-11-16 23:15:08.001691: Epoch 200 
+2026-11-16 23:15:08.013718: Current learning rate: 0.00235 
+2026-11-16 23:17:50.965280: train_loss -0.8748 
+2026-11-16 23:17:50.966280: val_loss -0.3349 
+2026-11-16 23:17:50.972798: Pseudo dice [np.float32(0.3982)] 
+2026-11-16 23:17:50.979975: Epoch time: 162.98 s 
+2026-11-16 23:17:51.967632:  
+2026-11-16 23:17:51.978084: Epoch 201 
+2026-11-16 23:17:51.987145: Current learning rate: 0.00231 
+2026-11-16 23:20:13.840363: train_loss -0.877 
+2026-11-16 23:20:13.849880: val_loss -0.3401 
+2026-11-16 23:20:13.858402: Pseudo dice [np.float32(0.4453)] 
+2026-11-16 23:20:13.867918: Epoch time: 141.87 s 
+2026-11-16 23:20:14.948541:  
+2026-11-16 23:20:14.963556: Epoch 202 
+2026-11-16 23:20:14.975085: Current learning rate: 0.00226 
+2026-11-16 23:22:36.543459: train_loss -0.8791 
+2026-11-16 23:22:36.552979: val_loss -0.2644 
+2026-11-16 23:22:36.562130: Pseudo dice [np.float32(0.3586)] 
+2026-11-16 23:22:36.571675: Epoch time: 141.6 s 
+2026-11-16 23:22:37.830077:  
+2026-11-16 23:22:37.838620: Epoch 203 
+2026-11-16 23:22:37.846160: Current learning rate: 0.00222 
+2026-11-16 23:24:59.060766: train_loss -0.8726 
+2026-11-16 23:24:59.071275: val_loss -0.2077 
+2026-11-16 23:24:59.082321: Pseudo dice [np.float32(0.2707)] 
+2026-11-16 23:24:59.091866: Epoch time: 141.23 s 
+2026-11-16 23:25:00.143742:  
+2026-11-16 23:25:00.152328: Epoch 204 
+2026-11-16 23:25:00.160877: Current learning rate: 0.00218 
+2026-11-16 23:27:21.503501: train_loss -0.8743 
+2026-11-16 23:27:21.513582: val_loss -0.2558 
+2026-11-16 23:27:21.524099: Pseudo dice [np.float32(0.4144)] 
+2026-11-16 23:27:21.534622: Epoch time: 141.36 s 
+2026-11-16 23:27:22.709977:  
+2026-11-16 23:27:22.720560: Epoch 205 
+2026-11-16 23:27:22.728041: Current learning rate: 0.00214 
+2026-11-16 23:29:44.181880: train_loss -0.8714 
+2026-11-16 23:29:44.193396: val_loss -0.3752 
+2026-11-16 23:29:44.205416: Pseudo dice [np.float32(0.4201)] 
+2026-11-16 23:29:44.215446: Epoch time: 141.47 s 
+2026-11-16 23:29:45.284000:  
+2026-11-16 23:29:45.294553: Epoch 206 
+2026-11-16 23:29:45.304065: Current learning rate: 0.00209 
+2026-11-16 23:32:06.697926: train_loss -0.8699 
+2026-11-16 23:32:06.710456: val_loss -0.2821 
+2026-11-16 23:32:06.721972: Pseudo dice [np.float32(0.3306)] 
+2026-11-16 23:32:06.733019: Epoch time: 141.41 s 
+2026-11-16 23:32:07.877922:  
+2026-11-16 23:32:07.888507: Epoch 207 
+2026-11-16 23:32:07.898852: Current learning rate: 0.00205 
+2026-11-16 23:34:29.157909: train_loss -0.8698 
+2026-11-16 23:34:29.169226: val_loss -0.3154 
+2026-11-16 23:34:29.179734: Pseudo dice [np.float32(0.4016)] 
+2026-11-16 23:34:29.189767: Epoch time: 141.28 s 
+2026-11-16 23:34:30.190724:  
+2026-11-16 23:34:30.199234: Epoch 208 
+2026-11-16 23:34:30.207742: Current learning rate: 0.00201 
+2026-11-16 23:36:51.554323: train_loss -0.8731 
+2026-11-16 23:36:51.563343: val_loss -0.3133 
+2026-11-16 23:36:51.571858: Pseudo dice [np.float32(0.4063)] 
+2026-11-16 23:36:51.579381: Epoch time: 141.37 s 
+2026-11-16 23:36:52.493346:  
+2026-11-16 23:36:52.502928: Epoch 209 
+2026-11-16 23:36:52.510508: Current learning rate: 0.00196 
+2026-11-16 23:39:13.800579: train_loss -0.878 
+2026-11-16 23:39:13.812204: val_loss -0.3492 
+2026-11-16 23:39:13.821731: Pseudo dice [np.float32(0.4411)] 
+2026-11-16 23:39:13.830510: Epoch time: 141.31 s 
+2026-11-16 23:39:14.784673:  
+2026-11-16 23:39:14.792962: Epoch 210 
+2026-11-16 23:39:14.800662: Current learning rate: 0.00192 
+2026-11-16 23:41:36.234691: train_loss -0.8771 
+2026-11-16 23:41:36.244206: val_loss -0.3835 
+2026-11-16 23:41:36.253758: Pseudo dice [np.float32(0.4894)] 
+2026-11-16 23:41:36.263273: Epoch time: 141.45 s 
+2026-11-16 23:41:37.227975:  
+2026-11-16 23:41:37.236796: Epoch 211 
+2026-11-16 23:41:37.245353: Current learning rate: 0.00188 
+2026-11-16 23:43:58.539966: train_loss -0.8753 
+2026-11-16 23:43:58.548503: val_loss -0.3366 
+2026-11-16 23:43:58.556060: Pseudo dice [np.float32(0.4337)] 
+2026-11-16 23:43:58.563062: Epoch time: 141.31 s 
+2026-11-16 23:43:59.479799:  
+2026-11-16 23:43:59.488167: Epoch 212 
+2026-11-16 23:43:59.496688: Current learning rate: 0.00184 
+2026-11-16 23:46:20.802931: train_loss -0.8742 
+2026-11-16 23:46:20.812552: val_loss -0.299 
+2026-11-16 23:46:20.820854: Pseudo dice [np.float32(0.419)] 
+2026-11-16 23:46:20.831471: Epoch time: 141.32 s 
+2026-11-16 23:46:21.848503:  
+2026-11-16 23:46:21.857982: Epoch 213 
+2026-11-16 23:46:21.868564: Current learning rate: 0.00179 
+2026-11-16 23:48:43.120495: train_loss -0.8665 
+2026-11-16 23:48:43.129125: val_loss -0.3233 
+2026-11-16 23:48:43.135672: Pseudo dice [np.float32(0.3383)] 
+2026-11-16 23:48:43.143713: Epoch time: 141.28 s 
+2026-11-16 23:48:44.026488:  
+2026-11-16 23:48:44.033986: Epoch 214 
+2026-11-16 23:48:44.042499: Current learning rate: 0.00175 
+2026-11-16 23:51:05.243783: train_loss -0.8792 
+2026-11-16 23:51:05.253809: val_loss -0.3943 
+2026-11-16 23:51:05.264371: Pseudo dice [np.float32(0.4937)] 
+2026-11-16 23:51:05.272933: Epoch time: 141.22 s 
+2026-11-16 23:51:06.566495:  
+2026-11-16 23:51:06.575606: Epoch 215 
+2026-11-16 23:51:06.583947: Current learning rate: 0.0017 
+2026-11-16 23:53:27.772356: train_loss -0.8666 
+2026-11-16 23:53:27.783382: val_loss -0.317 
+2026-11-16 23:53:27.790961: Pseudo dice [np.float32(0.4012)] 
+2026-11-16 23:53:27.798573: Epoch time: 141.21 s 
+2026-11-16 23:53:28.663904:  
+2026-11-16 23:53:28.673068: Epoch 216 
+2026-11-16 23:53:28.680551: Current learning rate: 0.00166 
+2026-11-16 23:55:49.876080: train_loss -0.8762 
+2026-11-16 23:55:49.885591: val_loss -0.408 
+2026-11-16 23:55:49.893632: Pseudo dice [np.float32(0.4837)] 
+2026-11-16 23:55:49.902722: Epoch time: 141.21 s 
+2026-11-16 23:55:50.811515:  
+2026-11-16 23:55:50.821066: Epoch 217 
+2026-11-16 23:55:50.829948: Current learning rate: 0.00162 
+2026-11-16 23:58:12.023466: train_loss -0.8741 
+2026-11-16 23:58:12.031158: val_loss -0.286 
+2026-11-16 23:58:12.040195: Pseudo dice [np.float32(0.4044)] 
+2026-11-16 23:58:12.046735: Epoch time: 141.21 s 
+2026-11-16 23:58:12.926730:  
+2026-11-16 23:58:12.937251: Epoch 218 
+2026-11-16 23:58:12.945755: Current learning rate: 0.00157 
+2026-11-17 00:00:34.103111: train_loss -0.8694 
+2026-11-17 00:00:34.112129: val_loss -0.2543 
+2026-11-17 00:00:34.121150: Pseudo dice [np.float32(0.3096)] 
+2026-11-17 00:00:34.128664: Epoch time: 141.18 s 
+2026-11-17 00:00:35.001680:  
+2026-11-17 00:00:35.009969: Epoch 219 
+2026-11-17 00:00:35.019100: Current learning rate: 0.00153 
+2026-11-17 00:02:56.163041: train_loss -0.8737 
+2026-11-17 00:02:56.171081: val_loss -0.2558 
+2026-11-17 00:02:56.179596: Pseudo dice [np.float32(0.3826)] 
+2026-11-17 00:02:56.187216: Epoch time: 141.16 s 
+2026-11-17 00:02:57.063971:  
+2026-11-17 00:02:57.072476: Epoch 220 
+2026-11-17 00:02:57.080673: Current learning rate: 0.00148 
+2026-11-17 00:05:18.259394: train_loss -0.8772 
+2026-11-17 00:05:18.268655: val_loss -0.2948 
+2026-11-17 00:05:18.276753: Pseudo dice [np.float32(0.4117)] 
+2026-11-17 00:05:18.285750: Epoch time: 141.2 s 
+2026-11-17 00:05:19.181675:  
+2026-11-17 00:05:19.192033: Epoch 221 
+2026-11-17 00:05:19.200542: Current learning rate: 0.00144 
+2026-11-17 00:07:40.372892: train_loss -0.8808 
+2026-11-17 00:07:40.382441: val_loss -0.2536 
+2026-11-17 00:07:40.390919: Pseudo dice [np.float32(0.3219)] 
+2026-11-17 00:07:40.398536: Epoch time: 141.19 s 
+2026-11-17 00:07:41.289694:  
+2026-11-17 00:07:41.299174: Epoch 222 
+2026-11-17 00:07:41.316635: Current learning rate: 0.00139 
+2026-11-17 00:10:02.517692: train_loss -0.8851 
+2026-11-17 00:10:02.528201: val_loss -0.3078 
+2026-11-17 00:10:02.541236: Pseudo dice [np.float32(0.4482)] 
+2026-11-17 00:10:02.550798: Epoch time: 141.23 s 
+2026-11-17 00:10:03.527154:  
+2026-11-17 00:10:03.534152: Epoch 223 
+2026-11-17 00:10:03.542154: Current learning rate: 0.00135 
+2026-11-17 00:12:24.784044: train_loss -0.8778 
+2026-11-17 00:12:24.794587: val_loss -0.3008 
+2026-11-17 00:12:24.802243: Pseudo dice [np.float32(0.3965)] 
+2026-11-17 00:12:24.809793: Epoch time: 141.26 s 
+2026-11-17 00:12:25.865520:  
+2026-11-17 00:12:25.873937: Epoch 224 
+2026-11-17 00:12:25.882487: Current learning rate: 0.0013 
+2026-11-17 00:14:47.085271: train_loss -0.8764 
+2026-11-17 00:14:47.095280: val_loss -0.3116 
+2026-11-17 00:14:47.104622: Pseudo dice [np.float32(0.3824)] 
+2026-11-17 00:14:47.113770: Epoch time: 141.22 s 
+2026-11-17 00:14:48.151013:  
+2026-11-17 00:14:48.159555: Epoch 225 
+2026-11-17 00:14:48.167142: Current learning rate: 0.00126 
+2026-11-17 00:17:09.403890: train_loss -0.8755 
+2026-11-17 00:17:09.412403: val_loss -0.3344 
+2026-11-17 00:17:09.419941: Pseudo dice [np.float32(0.4672)] 
+2026-11-17 00:17:09.428553: Epoch time: 141.25 s 
+2026-11-17 00:17:10.369103:  
+2026-11-17 00:17:10.377685: Epoch 226 
+2026-11-17 00:17:10.385772: Current learning rate: 0.00121 
+2026-11-17 00:19:31.651984: train_loss -0.8726 
+2026-11-17 00:19:31.664432: val_loss -0.3152 
+2026-11-17 00:19:31.671628: Pseudo dice [np.float32(0.3984)] 
+2026-11-17 00:19:31.679242: Epoch time: 141.28 s 
+2026-11-17 00:19:32.853395:  
+2026-11-17 00:19:32.865509: Epoch 227 
+2026-11-17 00:19:32.876383: Current learning rate: 0.00117 
+2026-11-17 00:21:54.241598: train_loss -0.8824 
+2026-11-17 00:21:54.251710: val_loss -0.3067 
+2026-11-17 00:21:54.262219: Pseudo dice [np.float32(0.3699)] 
+2026-11-17 00:21:54.271737: Epoch time: 141.39 s 
+2026-11-17 00:21:55.344284:  
+2026-11-17 00:21:55.357324: Epoch 228 
+2026-11-17 00:21:55.370503: Current learning rate: 0.00112 
+2026-11-17 00:24:16.631680: train_loss -0.8917 
+2026-11-17 00:24:16.640184: val_loss -0.2544 
+2026-11-17 00:24:16.650700: Pseudo dice [np.float32(0.362)] 
+2026-11-17 00:24:16.658875: Epoch time: 141.29 s 
+2026-11-17 00:24:17.577951:  
+2026-11-17 00:24:17.588535: Epoch 229 
+2026-11-17 00:24:17.598154: Current learning rate: 0.00108 
+2026-11-17 00:26:38.785553: train_loss -0.8797 
+2026-11-17 00:26:38.796072: val_loss -0.4635 
+2026-11-17 00:26:38.807596: Pseudo dice [np.float32(0.5139)] 
+2026-11-17 00:26:38.817111: Epoch time: 141.21 s 
+2026-11-17 00:26:39.726576:  
+2026-11-17 00:26:39.735346: Epoch 230 
+2026-11-17 00:26:39.744034: Current learning rate: 0.00103 
+2026-11-17 00:29:00.885756: train_loss -0.8867 
+2026-11-17 00:29:00.896270: val_loss -0.4431 
+2026-11-17 00:29:00.904271: Pseudo dice [np.float32(0.4917)] 
+2026-11-17 00:29:00.912391: Epoch time: 141.16 s 
+2026-11-17 00:29:01.864063:  
+2026-11-17 00:29:01.875245: Epoch 231 
+2026-11-17 00:29:01.884756: Current learning rate: 0.00098 
+2026-11-17 00:31:23.199715: train_loss -0.8736 
+2026-11-17 00:31:23.209276: val_loss -0.2258 
+2026-11-17 00:31:23.217786: Pseudo dice [np.float32(0.2616)] 
+2026-11-17 00:31:23.227144: Epoch time: 141.34 s 
+2026-11-17 00:31:24.252736:  
+2026-11-17 00:31:24.266102: Epoch 232 
+2026-11-17 00:31:24.275862: Current learning rate: 0.00094 
+2026-11-17 00:33:45.489332: train_loss -0.8806 
+2026-11-17 00:33:45.498851: val_loss -0.3178 
+2026-11-17 00:33:45.507013: Pseudo dice [np.float32(0.4019)] 
+2026-11-17 00:33:45.516652: Epoch time: 141.24 s 
+2026-11-17 00:33:46.481721:  
+2026-11-17 00:33:46.492053: Epoch 233 
+2026-11-17 00:33:46.500594: Current learning rate: 0.00089 
+2026-11-17 00:36:07.716392: train_loss -0.88 
+2026-11-17 00:36:07.728158: val_loss -0.3359 
+2026-11-17 00:36:07.735728: Pseudo dice [np.float32(0.4443)] 
+2026-11-17 00:36:07.745342: Epoch time: 141.24 s 
+2026-11-17 00:36:08.650177:  
+2026-11-17 00:36:08.657694: Epoch 234 
+2026-11-17 00:36:08.665204: Current learning rate: 0.00084 
+2026-11-17 00:38:29.891652: train_loss -0.8711 
+2026-11-17 00:38:29.900132: val_loss -0.3585 
+2026-11-17 00:38:29.907719: Pseudo dice [np.float32(0.4543)] 
+2026-11-17 00:38:29.915293: Epoch time: 141.24 s 
+2026-11-17 00:38:30.935307:  
+2026-11-17 00:38:30.943890: Epoch 235 
+2026-11-17 00:38:30.953405: Current learning rate: 0.00079 
+2026-11-17 00:40:52.174709: train_loss -0.8736 
+2026-11-17 00:40:52.182811: val_loss -0.3346 
+2026-11-17 00:40:52.189337: Pseudo dice [np.float32(0.3761)] 
+2026-11-17 00:40:52.196931: Epoch time: 141.24 s 
+2026-11-17 00:40:53.182079:  
+2026-11-17 00:40:53.192631: Epoch 236 
+2026-11-17 00:40:53.198863: Current learning rate: 0.00075 
+2026-11-17 00:43:14.418913: train_loss -0.8794 
+2026-11-17 00:43:14.427434: val_loss -0.3664 
+2026-11-17 00:43:14.435957: Pseudo dice [np.float32(0.417)] 
+2026-11-17 00:43:14.442471: Epoch time: 141.24 s 
+2026-11-17 00:43:15.397679:  
+2026-11-17 00:43:15.405675: Epoch 237 
+2026-11-17 00:43:15.414165: Current learning rate: 0.0007 
+2026-11-17 00:45:36.636210: train_loss -0.8812 
+2026-11-17 00:45:36.644063: val_loss -0.3976 
+2026-11-17 00:45:36.653644: Pseudo dice [np.float32(0.5258)] 
+2026-11-17 00:45:36.661121: Epoch time: 141.24 s 
+2026-11-17 00:45:37.617126:  
+2026-11-17 00:45:37.624125: Epoch 238 
+2026-11-17 00:45:37.633705: Current learning rate: 0.00065 
+2026-11-17 00:47:58.873332: train_loss -0.889 
+2026-11-17 00:47:58.882840: val_loss -0.2796 
+2026-11-17 00:47:58.891347: Pseudo dice [np.float32(0.3914)] 
+2026-11-17 00:47:58.898901: Epoch time: 141.26 s 
+2026-11-17 00:48:00.104912:  
+2026-11-17 00:48:00.112892: Epoch 239 
+2026-11-17 00:48:00.122487: Current learning rate: 0.0006 
+2026-11-17 00:50:21.298044: train_loss -0.8751 
+2026-11-17 00:50:21.306087: val_loss -0.3586 
+2026-11-17 00:50:21.314633: Pseudo dice [np.float32(0.4652)] 
+2026-11-17 00:50:21.322963: Epoch time: 141.19 s 
+2026-11-17 00:50:22.316811:  
+2026-11-17 00:50:22.325321: Epoch 240 
+2026-11-17 00:50:22.334320: Current learning rate: 0.00055 
+2026-11-17 00:52:43.497144: train_loss -0.8919 
+2026-11-17 00:52:43.505201: val_loss -0.2978 
+2026-11-17 00:52:43.512216: Pseudo dice [np.float32(0.3857)] 
+2026-11-17 00:52:43.519283: Epoch time: 141.18 s 
+2026-11-17 00:52:44.455164:  
+2026-11-17 00:52:44.464164: Epoch 241 
+2026-11-17 00:52:44.473699: Current learning rate: 0.0005 
+2026-11-17 00:55:05.671283: train_loss -0.8819 
+2026-11-17 00:55:05.679801: val_loss -0.2604 
+2026-11-17 00:55:05.688314: Pseudo dice [np.float32(0.3995)] 
+2026-11-17 00:55:05.695334: Epoch time: 141.22 s 
+2026-11-17 00:55:06.611361:  
+2026-11-17 00:55:06.620887: Epoch 242 
+2026-11-17 00:55:06.629501: Current learning rate: 0.00045 
+2026-11-17 00:57:27.827514: train_loss -0.8788 
+2026-11-17 00:57:27.835629: val_loss -0.3261 
+2026-11-17 00:57:27.843696: Pseudo dice [np.float32(0.3578)] 
+2026-11-17 00:57:27.850245: Epoch time: 141.22 s 
+2026-11-17 00:57:28.767028:  
+2026-11-17 00:57:28.777593: Epoch 243 
+2026-11-17 00:57:28.785543: Current learning rate: 0.0004 
+2026-11-17 00:59:50.017656: train_loss -0.8913 
+2026-11-17 00:59:50.027160: val_loss -0.3218 
+2026-11-17 00:59:50.034160: Pseudo dice [np.float32(0.3855)] 
+2026-11-17 00:59:50.042678: Epoch time: 141.25 s 
+2026-11-17 00:59:50.962713:  
+2026-11-17 00:59:50.971236: Epoch 244 
+2026-11-17 00:59:50.981494: Current learning rate: 0.00035 
+2026-11-17 01:02:12.182736: train_loss -0.8798 
+2026-11-17 01:02:12.192281: val_loss -0.3331 
+2026-11-17 01:02:12.199863: Pseudo dice [np.float32(0.4227)] 
+2026-11-17 01:02:12.206445: Epoch time: 141.22 s 
+2026-11-17 01:02:13.185667:  
+2026-11-17 01:02:13.195622: Epoch 245 
+2026-11-17 01:02:13.204117: Current learning rate: 0.0003 
+2026-11-17 01:04:34.408588: train_loss -0.8809 
+2026-11-17 01:04:34.417093: val_loss -0.2802 
+2026-11-17 01:04:34.424093: Pseudo dice [np.float32(0.3987)] 
+2026-11-17 01:04:34.431610: Epoch time: 141.22 s 
+2026-11-17 01:04:35.367444:  
+2026-11-17 01:04:35.375396: Epoch 246 
+2026-11-17 01:04:35.383780: Current learning rate: 0.00024 
+2026-11-17 01:06:56.617106: train_loss -0.8816 
+2026-11-17 01:06:56.627075: val_loss -0.3673 
+2026-11-17 01:06:56.634081: Pseudo dice [np.float32(0.4434)] 
+2026-11-17 01:06:56.642632: Epoch time: 141.25 s 
+2026-11-17 01:06:57.577371:  
+2026-11-17 01:06:57.585369: Epoch 247 
+2026-11-17 01:06:57.591784: Current learning rate: 0.00019 
+2026-11-17 01:09:18.793662: train_loss -0.8908 
+2026-11-17 01:09:18.803506: val_loss -0.2988 
+2026-11-17 01:09:18.812096: Pseudo dice [np.float32(0.3572)] 
+2026-11-17 01:09:18.818679: Epoch time: 141.22 s 
+2026-11-17 01:09:19.740989:  
+2026-11-17 01:09:19.751510: Epoch 248 
+2026-11-17 01:09:19.760026: Current learning rate: 0.00013 
+2026-11-17 01:11:40.988041: train_loss -0.8741 
+2026-11-17 01:11:40.998466: val_loss -0.2677 
+2026-11-17 01:11:41.007043: Pseudo dice [np.float32(0.3736)] 
+2026-11-17 01:11:41.013077: Epoch time: 141.25 s 
+2026-11-17 01:11:41.959502:  
+2026-11-17 01:11:41.967010: Epoch 249 
+2026-11-17 01:11:41.975521: Current learning rate: 7e-05 
+2026-11-17 01:14:03.216042: train_loss -0.8789 
+2026-11-17 01:14:03.227219: val_loss -0.3437 
+2026-11-17 01:14:03.234183: Pseudo dice [np.float32(0.4196)] 
+2026-11-17 01:14:03.243730: Epoch time: 141.26 s 
+2026-11-17 01:14:06.783853: Training done. 
+2026-11-17 01:14:06.920001: Using splits from existing split file: C:\dev\uvv\tcc-runs/nnunet/preprocessed\Dataset501_AVCTC2D\splits_final.json 
+2026-11-17 01:14:06.941770: The split file contains 1 splits. 
+2026-11-17 01:14:06.951940: Desired fold for training: 0 
+2026-11-17 01:14:06.960455: This split has 1500 training and 997 validation cases. 
+2026-11-17 01:14:06.985591: predicting Bleeding_10052 
+2026-11-17 01:14:07.000182: Bleeding_10052, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:08.426829: predicting Bleeding_10063 
+2026-11-17 01:14:08.439348: Bleeding_10063, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:08.565698: predicting Bleeding_10067 
+2026-11-17 01:14:08.580017: Bleeding_10067, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:08.709350: predicting Bleeding_10075 
+2026-11-17 01:14:08.724346: Bleeding_10075, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:08.856781: predicting Bleeding_10150 
+2026-11-17 01:14:08.871375: Bleeding_10150, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:08.999761: predicting Bleeding_10261 
+2026-11-17 01:14:09.013276: Bleeding_10261, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:23.118243: predicting Bleeding_10265 
+2026-11-17 01:14:23.139815: Bleeding_10265, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:23.521958: predicting Bleeding_10310 
+2026-11-17 01:14:23.535979: Bleeding_10310, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:23.667300: predicting Bleeding_10330 
+2026-11-17 01:14:23.685834: Bleeding_10330, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:23.824239: predicting Bleeding_10331 
+2026-11-17 01:14:23.840754: Bleeding_10331, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:23.976525: predicting Bleeding_10388 
+2026-11-17 01:14:23.992046: Bleeding_10388, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:24.133593: predicting Bleeding_10397 
+2026-11-17 01:14:24.154134: Bleeding_10397, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:24.295382: predicting Bleeding_10404 
+2026-11-17 01:14:24.311413: Bleeding_10404, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:24.445651: predicting Bleeding_10595 
+2026-11-17 01:14:24.462683: Bleeding_10595, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:24.613945: predicting Bleeding_10603 
+2026-11-17 01:14:24.630799: Bleeding_10603, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:24.766645: predicting Bleeding_10611 
+2026-11-17 01:14:24.783171: Bleeding_10611, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:24.921559: predicting Bleeding_10787 
+2026-11-17 01:14:24.941109: Bleeding_10787, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:25.081917: predicting Bleeding_10788 
+2026-11-17 01:14:25.103958: Bleeding_10788, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:25.248040: predicting Bleeding_10806 
+2026-11-17 01:14:25.267293: Bleeding_10806, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:25.408341: predicting Bleeding_10871 
+2026-11-17 01:14:25.426376: Bleeding_10871, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:25.574637: predicting Bleeding_10872 
+2026-11-17 01:14:25.594678: Bleeding_10872, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:25.736692: predicting Bleeding_10878 
+2026-11-17 01:14:25.752727: Bleeding_10878, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:25.886632: predicting Bleeding_10889 
+2026-11-17 01:14:25.902147: Bleeding_10889, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:26.039615: predicting Bleeding_10927 
+2026-11-17 01:14:26.051647: Bleeding_10927, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:26.183333: predicting Bleeding_10941 
+2026-11-17 01:14:26.200366: Bleeding_10941, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:26.341312: predicting Bleeding_10984 
+2026-11-17 01:14:26.357352: Bleeding_10984, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:26.495643: predicting Bleeding_11117 
+2026-11-17 01:14:26.507730: Bleeding_11117, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:26.640443: predicting Bleeding_11170 
+2026-11-17 01:14:26.655470: Bleeding_11170, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:26.807232: predicting Bleeding_11179 
+2026-11-17 01:14:26.821754: Bleeding_11179, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:26.961063: predicting Bleeding_11180 
+2026-11-17 01:14:26.976086: Bleeding_11180, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:27.106298: predicting Bleeding_11262 
+2026-11-17 01:14:27.122322: Bleeding_11262, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:27.254150: predicting Bleeding_11268 
+2026-11-17 01:14:27.268191: Bleeding_11268, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:27.403821: predicting Bleeding_11321 
+2026-11-17 01:14:27.422850: Bleeding_11321, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:27.564190: predicting Bleeding_11400 
+2026-11-17 01:14:27.584349: Bleeding_11400, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:27.718136: predicting Bleeding_11491 
+2026-11-17 01:14:27.733165: Bleeding_11491, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:27.870122: predicting Bleeding_11506 
+2026-11-17 01:14:27.885144: Bleeding_11506, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:28.022579: predicting Bleeding_11518 
+2026-11-17 01:14:28.038605: Bleeding_11518, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:28.168341: predicting Bleeding_11547 
+2026-11-17 01:14:28.181857: Bleeding_11547, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:28.315576: predicting Bleeding_11573 
+2026-11-17 01:14:28.333152: Bleeding_11573, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:28.468359: predicting Bleeding_11598 
+2026-11-17 01:14:28.485387: Bleeding_11598, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:28.615688: predicting Bleeding_11649 
+2026-11-17 01:14:28.632215: Bleeding_11649, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:28.772616: predicting Bleeding_11659 
+2026-11-17 01:14:28.789213: Bleeding_11659, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:28.925296: predicting Bleeding_11683 
+2026-11-17 01:14:28.943338: Bleeding_11683, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:29.077883: predicting Bleeding_11715 
+2026-11-17 01:14:29.091394: Bleeding_11715, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:29.220088: predicting Bleeding_11749 
+2026-11-17 01:14:29.237121: Bleeding_11749, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:29.374294: predicting Bleeding_11773 
+2026-11-17 01:14:29.391337: Bleeding_11773, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:29.525599: predicting Bleeding_11789 
+2026-11-17 01:14:29.539220: Bleeding_11789, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:29.669736: predicting Bleeding_11810 
+2026-11-17 01:14:29.687779: Bleeding_11810, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:29.833918: predicting Bleeding_11817 
+2026-11-17 01:14:29.849970: Bleeding_11817, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:29.995842: predicting Bleeding_11941 
+2026-11-17 01:14:30.013375: Bleeding_11941, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:30.147270: predicting Bleeding_12021 
+2026-11-17 01:14:30.161793: Bleeding_12021, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:30.298604: predicting Bleeding_12025 
+2026-11-17 01:14:30.313123: Bleeding_12025, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:30.439891: predicting Bleeding_12254 
+2026-11-17 01:14:30.456919: Bleeding_12254, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:30.597722: predicting Bleeding_12266 
+2026-11-17 01:14:30.615245: Bleeding_12266, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:30.748020: predicting Bleeding_12270 
+2026-11-17 01:14:30.761535: Bleeding_12270, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:30.891799: predicting Bleeding_12275 
+2026-11-17 01:14:30.905316: Bleeding_12275, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:31.039933: predicting Bleeding_12276 
+2026-11-17 01:14:31.053970: Bleeding_12276, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:31.183487: predicting Bleeding_12278 
+2026-11-17 01:14:31.199517: Bleeding_12278, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:31.330719: predicting Bleeding_12297 
+2026-11-17 01:14:31.347808: Bleeding_12297, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:31.492940: predicting Bleeding_12324 
+2026-11-17 01:14:31.506505: Bleeding_12324, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:31.640491: predicting Bleeding_12343 
+2026-11-17 01:14:31.656538: Bleeding_12343, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:31.791237: predicting Bleeding_12358 
+2026-11-17 01:14:31.805545: Bleeding_12358, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:31.950447: predicting Bleeding_12471 
+2026-11-17 01:14:31.968199: Bleeding_12471, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:32.111185: predicting Bleeding_12512 
+2026-11-17 01:14:32.127221: Bleeding_12512, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:32.267988: predicting Bleeding_12539 
+2026-11-17 01:14:32.285506: Bleeding_12539, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:32.424039: predicting Bleeding_12552 
+2026-11-17 01:14:32.440069: Bleeding_12552, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:32.574619: predicting Bleeding_12641 
+2026-11-17 01:14:32.589655: Bleeding_12641, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:32.716421: predicting Bleeding_12642 
+2026-11-17 01:14:32.729943: Bleeding_12642, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:32.863255: predicting Bleeding_12666 
+2026-11-17 01:14:32.881931: Bleeding_12666, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:33.024158: predicting Bleeding_12683 
+2026-11-17 01:14:33.038188: Bleeding_12683, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:33.173914: predicting Bleeding_12696 
+2026-11-17 01:14:33.188492: Bleeding_12696, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:33.317683: predicting Bleeding_12792 
+2026-11-17 01:14:33.333194: Bleeding_12792, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:33.472454: predicting Bleeding_12873 
+2026-11-17 01:14:33.488489: Bleeding_12873, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:33.617812: predicting Bleeding_12881 
+2026-11-17 01:14:33.631289: Bleeding_12881, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:33.761592: predicting Bleeding_12893 
+2026-11-17 01:14:33.778636: Bleeding_12893, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:33.908756: predicting Bleeding_12939 
+2026-11-17 01:14:33.924285: Bleeding_12939, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:34.060583: predicting Bleeding_12971 
+2026-11-17 01:14:34.074107: Bleeding_12971, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:34.210600: predicting Bleeding_13071 
+2026-11-17 01:14:34.231321: Bleeding_13071, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:34.373079: predicting Bleeding_13159 
+2026-11-17 01:14:34.391153: Bleeding_13159, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:34.527244: predicting Bleeding_13196 
+2026-11-17 01:14:34.543761: Bleeding_13196, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:34.689818: predicting Bleeding_13304 
+2026-11-17 01:14:34.704339: Bleeding_13304, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:34.832264: predicting Bleeding_13311 
+2026-11-17 01:14:34.847315: Bleeding_13311, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:34.978552: predicting Bleeding_13353 
+2026-11-17 01:14:34.994076: Bleeding_13353, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:35.131818: predicting Bleeding_13359 
+2026-11-17 01:14:35.145335: Bleeding_13359, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:35.278117: predicting Bleeding_13383 
+2026-11-17 01:14:35.293632: Bleeding_13383, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:35.429446: predicting Bleeding_13413 
+2026-11-17 01:14:35.441964: Bleeding_13413, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:35.582811: predicting Bleeding_13509 
+2026-11-17 01:14:35.594396: Bleeding_13509, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:35.732655: predicting Bleeding_13556 
+2026-11-17 01:14:35.749690: Bleeding_13556, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:35.881140: predicting Bleeding_13566 
+2026-11-17 01:14:35.896173: Bleeding_13566, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:36.033914: predicting Bleeding_13572 
+2026-11-17 01:14:36.050949: Bleeding_13572, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:36.186343: predicting Bleeding_13694 
+2026-11-17 01:14:36.201394: Bleeding_13694, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:36.333677: predicting Bleeding_13695 
+2026-11-17 01:14:36.348722: Bleeding_13695, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:36.479798: predicting Bleeding_13722 
+2026-11-17 01:14:36.500103: Bleeding_13722, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:36.642595: predicting Bleeding_13734 
+2026-11-17 01:14:36.675203: Bleeding_13734, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:36.821854: predicting Bleeding_13762 
+2026-11-17 01:14:36.839068: Bleeding_13762, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:36.976226: predicting Bleeding_13764 
+2026-11-17 01:14:36.992744: Bleeding_13764, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:37.125500: predicting Bleeding_13780 
+2026-11-17 01:14:37.141524: Bleeding_13780, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:37.281125: predicting Bleeding_13814 
+2026-11-17 01:14:37.299156: Bleeding_13814, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:37.452901: predicting Bleeding_13825 
+2026-11-17 01:14:37.470937: Bleeding_13825, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:37.604358: predicting Bleeding_13868 
+2026-11-17 01:14:37.621394: Bleeding_13868, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:37.758580: predicting Bleeding_13923 
+2026-11-17 01:14:37.775594: Bleeding_13923, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:37.909869: predicting Bleeding_13932 
+2026-11-17 01:14:37.928914: Bleeding_13932, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:38.059788: predicting Bleeding_13943 
+2026-11-17 01:14:38.071298: Bleeding_13943, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:38.205527: predicting Bleeding_13951 
+2026-11-17 01:14:38.222048: Bleeding_13951, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:38.358878: predicting Bleeding_13994 
+2026-11-17 01:14:38.371404: Bleeding_13994, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:38.503143: predicting Bleeding_14030 
+2026-11-17 01:14:38.517187: Bleeding_14030, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:38.652587: predicting Bleeding_14053 
+2026-11-17 01:14:38.669917: Bleeding_14053, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:38.818614: predicting Bleeding_14058 
+2026-11-17 01:14:38.833647: Bleeding_14058, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:38.974524: predicting Bleeding_14082 
+2026-11-17 01:14:38.994575: Bleeding_14082, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:39.130427: predicting Bleeding_14098 
+2026-11-17 01:14:39.145448: Bleeding_14098, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:39.275628: predicting Bleeding_14298 
+2026-11-17 01:14:39.288654: Bleeding_14298, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:39.416169: predicting Bleeding_14330 
+2026-11-17 01:14:39.431679: Bleeding_14330, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:39.567890: predicting Bleeding_14365 
+2026-11-17 01:14:39.585409: Bleeding_14365, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:39.721311: predicting Bleeding_14403 
+2026-11-17 01:14:39.741350: Bleeding_14403, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:39.876187: predicting Bleeding_14414 
+2026-11-17 01:14:39.889390: Bleeding_14414, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:40.027127: predicting Bleeding_14435 
+2026-11-17 01:14:40.043649: Bleeding_14435, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:40.181525: predicting Bleeding_14538 
+2026-11-17 01:14:40.197556: Bleeding_14538, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:40.329006: predicting Bleeding_14633 
+2026-11-17 01:14:40.342527: Bleeding_14633, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:40.482077: predicting Bleeding_14700 
+2026-11-17 01:14:40.497123: Bleeding_14700, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:40.630063: predicting Bleeding_14708 
+2026-11-17 01:14:40.644580: Bleeding_14708, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:40.777966: predicting Bleeding_14851 
+2026-11-17 01:14:40.797862: Bleeding_14851, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:40.940259: predicting Bleeding_14907 
+2026-11-17 01:14:40.962111: Bleeding_14907, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:41.104433: predicting Bleeding_14961 
+2026-11-17 01:14:41.123486: Bleeding_14961, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:41.270809: predicting Bleeding_15100 
+2026-11-17 01:14:41.290858: Bleeding_15100, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:41.432568: predicting Bleeding_15168 
+2026-11-17 01:14:41.447615: Bleeding_15168, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:41.590745: predicting Bleeding_15203 
+2026-11-17 01:14:41.608795: Bleeding_15203, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:41.746655: predicting Bleeding_15234 
+2026-11-17 01:14:41.766131: Bleeding_15234, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:41.902635: predicting Bleeding_15335 
+2026-11-17 01:14:41.921536: Bleeding_15335, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:42.060300: predicting Bleeding_15353 
+2026-11-17 01:14:42.079857: Bleeding_15353, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:42.223110: predicting Bleeding_15455 
+2026-11-17 01:14:42.243144: Bleeding_15455, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:42.380938: predicting Bleeding_15501 
+2026-11-17 01:14:42.398973: Bleeding_15501, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:42.539779: predicting Bleeding_15505 
+2026-11-17 01:14:42.558844: Bleeding_15505, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:42.699629: predicting Bleeding_15512 
+2026-11-17 01:14:42.716669: Bleeding_15512, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:42.851257: predicting Bleeding_15515 
+2026-11-17 01:14:42.866838: Bleeding_15515, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:42.999251: predicting Bleeding_15519 
+2026-11-17 01:14:43.018282: Bleeding_15519, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:43.151033: predicting Bleeding_15558 
+2026-11-17 01:14:43.172599: Bleeding_15558, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:43.319858: predicting Bleeding_15572 
+2026-11-17 01:14:43.340672: Bleeding_15572, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:43.483950: predicting Bleeding_15578 
+2026-11-17 01:14:43.503982: Bleeding_15578, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:43.639028: predicting Bleeding_15630 
+2026-11-17 01:14:43.655555: Bleeding_15630, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:43.791789: predicting Bleeding_15727 
+2026-11-17 01:14:43.807814: Bleeding_15727, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:43.942039: predicting Bleeding_15769 
+2026-11-17 01:14:43.960068: Bleeding_15769, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:44.099884: predicting Bleeding_15776 
+2026-11-17 01:14:44.117922: Bleeding_15776, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:44.255647: predicting Bleeding_15783 
+2026-11-17 01:14:44.269168: Bleeding_15783, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:44.408379: predicting Bleeding_15871 
+2026-11-17 01:14:44.420894: Bleeding_15871, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:44.553180: predicting Bleeding_15892 
+2026-11-17 01:14:44.568752: Bleeding_15892, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:44.704537: predicting Bleeding_15953 
+2026-11-17 01:14:44.723564: Bleeding_15953, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:44.860333: predicting Bleeding_15985 
+2026-11-17 01:14:44.873356: Bleeding_15985, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:45.008309: predicting Bleeding_16094 
+2026-11-17 01:14:45.022838: Bleeding_16094, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:45.162539: predicting Bleeding_16124 
+2026-11-17 01:14:45.178067: Bleeding_16124, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:45.313876: predicting Bleeding_16133 
+2026-11-17 01:14:45.328914: Bleeding_16133, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:45.466232: predicting Bleeding_16174 
+2026-11-17 01:14:45.486567: Bleeding_16174, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:45.631937: predicting Bleeding_16179 
+2026-11-17 01:14:45.648988: Bleeding_16179, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:45.794130: predicting Bleeding_16211 
+2026-11-17 01:14:45.812163: Bleeding_16211, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:45.952943: predicting Bleeding_16261 
+2026-11-17 01:14:45.970497: Bleeding_16261, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:46.103432: predicting Bleeding_16272 
+2026-11-17 01:14:46.116430: Bleeding_16272, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:46.252673: predicting Bleeding_16378 
+2026-11-17 01:14:46.271728: Bleeding_16378, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:46.402052: predicting Bleeding_16540 
+2026-11-17 01:14:46.418101: Bleeding_16540, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:46.552271: predicting Bleeding_16644 
+2026-11-17 01:14:46.566292: Bleeding_16644, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:46.700218: predicting Bleeding_16672 
+2026-11-17 01:14:46.715592: Bleeding_16672, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:46.858218: predicting Bleeding_16756 
+2026-11-17 01:14:46.871264: Bleeding_16756, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:47.007035: predicting Bleeding_16790 
+2026-11-17 01:14:47.021555: Bleeding_16790, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:47.158775: predicting Bleeding_16824 
+2026-11-17 01:14:47.177862: Bleeding_16824, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:47.309083: predicting Ischemia_10003 
+2026-11-17 01:14:47.324607: Ischemia_10003, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:47.462132: predicting Ischemia_10024 
+2026-11-17 01:14:47.477830: Ischemia_10024, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:47.610822: predicting Ischemia_10077 
+2026-11-17 01:14:47.631420: Ischemia_10077, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:47.771991: predicting Ischemia_10101 
+2026-11-17 01:14:47.791891: Ischemia_10101, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:47.931674: predicting Ischemia_10151 
+2026-11-17 01:14:47.949733: Ischemia_10151, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:48.085468: predicting Ischemia_10158 
+2026-11-17 01:14:48.102990: Ischemia_10158, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:48.234199: predicting Ischemia_10164 
+2026-11-17 01:14:48.250227: Ischemia_10164, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:48.384134: predicting Ischemia_10181 
+2026-11-17 01:14:48.402114: Ischemia_10181, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:48.533595: predicting Ischemia_10227 
+2026-11-17 01:14:48.551220: Ischemia_10227, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:48.683265: predicting Ischemia_10242 
+2026-11-17 01:14:48.700862: Ischemia_10242, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:48.838554: predicting Ischemia_10289 
+2026-11-17 01:14:48.856587: Ischemia_10289, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:48.992577: predicting Ischemia_10351 
+2026-11-17 01:14:49.007608: Ischemia_10351, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:49.146827: predicting Ischemia_10354 
+2026-11-17 01:14:49.162351: Ischemia_10354, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:49.301116: predicting Ischemia_10399 
+2026-11-17 01:14:49.314676: Ischemia_10399, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:49.456557: predicting Ischemia_10436 
+2026-11-17 01:14:49.472592: Ischemia_10436, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:49.609694: predicting Ischemia_10460 
+2026-11-17 01:14:49.625585: Ischemia_10460, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:49.758846: predicting Ischemia_10485 
+2026-11-17 01:14:49.773892: Ischemia_10485, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:49.912796: predicting Ischemia_10518 
+2026-11-17 01:14:49.933684: Ischemia_10518, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:50.074697: predicting Ischemia_10525 
+2026-11-17 01:14:50.093212: Ischemia_10525, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:50.235483: predicting Ischemia_10635 
+2026-11-17 01:14:50.253018: Ischemia_10635, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:50.400817: predicting Ischemia_10754 
+2026-11-17 01:14:50.419835: Ischemia_10754, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:50.550701: predicting Ischemia_10771 
+2026-11-17 01:14:50.569739: Ischemia_10771, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:50.706809: predicting Ischemia_10808 
+2026-11-17 01:14:50.723340: Ischemia_10808, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:50.864177: predicting Ischemia_10846 
+2026-11-17 01:14:50.880730: Ischemia_10846, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:51.012408: predicting Ischemia_10926 
+2026-11-17 01:14:51.031441: Ischemia_10926, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:51.170713: predicting Ischemia_10937 
+2026-11-17 01:14:51.183736: Ischemia_10937, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:51.317586: predicting Ischemia_10960 
+2026-11-17 01:14:51.334103: Ischemia_10960, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:51.470830: predicting Ischemia_10977 
+2026-11-17 01:14:51.485381: Ischemia_10977, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:51.624286: predicting Ischemia_11008 
+2026-11-17 01:14:51.638337: Ischemia_11008, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:51.767446: predicting Ischemia_11020 
+2026-11-17 01:14:51.784466: Ischemia_11020, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:51.925983: predicting Ischemia_11041 
+2026-11-17 01:14:51.938503: Ischemia_11041, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:52.073682: predicting Ischemia_11113 
+2026-11-17 01:14:52.091726: Ischemia_11113, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:52.229496: predicting Ischemia_11151 
+2026-11-17 01:14:52.248537: Ischemia_11151, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:52.392989: predicting Ischemia_11166 
+2026-11-17 01:14:52.413025: Ischemia_11166, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:52.549850: predicting Ischemia_11237 
+2026-11-17 01:14:52.564440: Ischemia_11237, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:52.700490: predicting Ischemia_11250 
+2026-11-17 01:14:52.714664: Ischemia_11250, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:52.852950: predicting Ischemia_11275 
+2026-11-17 01:14:52.868985: Ischemia_11275, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:53.002181: predicting Ischemia_11303 
+2026-11-17 01:14:53.016219: Ischemia_11303, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:53.145520: predicting Ischemia_11314 
+2026-11-17 01:14:53.160048: Ischemia_11314, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:53.298582: predicting Ischemia_11320 
+2026-11-17 01:14:53.315605: Ischemia_11320, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:53.447286: predicting Ischemia_11337 
+2026-11-17 01:14:53.460806: Ischemia_11337, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:53.591902: predicting Ischemia_11480 
+2026-11-17 01:14:53.605424: Ischemia_11480, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:53.743897: predicting Ischemia_11569 
+2026-11-17 01:14:53.760939: Ischemia_11569, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:53.892148: predicting Ischemia_11580 
+2026-11-17 01:14:53.905192: Ischemia_11580, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:54.033901: predicting Ischemia_11629 
+2026-11-17 01:14:54.046932: Ischemia_11629, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:54.183741: predicting Ischemia_11638 
+2026-11-17 01:14:54.196769: Ischemia_11638, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:54.329522: predicting Ischemia_11655 
+2026-11-17 01:14:54.344036: Ischemia_11655, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:54.483886: predicting Ischemia_11657 
+2026-11-17 01:14:54.497917: Ischemia_11657, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:54.640575: predicting Ischemia_11663 
+2026-11-17 01:14:54.655598: Ischemia_11663, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:54.792740: predicting Ischemia_11729 
+2026-11-17 01:14:54.807783: Ischemia_11729, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:54.939021: predicting Ischemia_11734 
+2026-11-17 01:14:54.953537: Ischemia_11734, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:55.095259: predicting Ischemia_11813 
+2026-11-17 01:14:55.111830: Ischemia_11813, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:55.249550: predicting Ischemia_11829 
+2026-11-17 01:14:55.266579: Ischemia_11829, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:55.403222: predicting Ischemia_11871 
+2026-11-17 01:14:55.418262: Ischemia_11871, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:55.556349: predicting Ischemia_11936 
+2026-11-17 01:14:55.572869: Ischemia_11936, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:55.702108: predicting Ischemia_11955 
+2026-11-17 01:14:55.716096: Ischemia_11955, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:55.846891: predicting Ischemia_12081 
+2026-11-17 01:14:55.861929: Ischemia_12081, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:55.998632: predicting Ischemia_12092 
+2026-11-17 01:14:56.014149: Ischemia_12092, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:56.158947: predicting Ischemia_12111 
+2026-11-17 01:14:56.171466: Ischemia_12111, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:56.309304: predicting Ischemia_12119 
+2026-11-17 01:14:56.323794: Ischemia_12119, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:56.460537: predicting Ischemia_12135 
+2026-11-17 01:14:56.473097: Ischemia_12135, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:56.609436: predicting Ischemia_12173 
+2026-11-17 01:14:56.629477: Ischemia_12173, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:56.771612: predicting Ischemia_12206 
+2026-11-17 01:14:56.787154: Ischemia_12206, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:56.930463: predicting Ischemia_12214 
+2026-11-17 01:14:56.948495: Ischemia_12214, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:57.088876: predicting Ischemia_12217 
+2026-11-17 01:14:57.100393: Ischemia_12217, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:57.238674: predicting Ischemia_12300 
+2026-11-17 01:14:57.254187: Ischemia_12300, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:57.389912: predicting Ischemia_12301 
+2026-11-17 01:14:57.406943: Ischemia_12301, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:57.544224: predicting Ischemia_12306 
+2026-11-17 01:14:57.560785: Ischemia_12306, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:57.700968: predicting Ischemia_12346 
+2026-11-17 01:14:57.715986: Ischemia_12346, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:57.865371: predicting Ischemia_12370 
+2026-11-17 01:14:57.883410: Ischemia_12370, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:58.019210: predicting Ischemia_12386 
+2026-11-17 01:14:58.033722: Ischemia_12386, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:58.177473: predicting Ischemia_12463 
+2026-11-17 01:14:58.191512: Ischemia_12463, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:58.331225: predicting Ischemia_12467 
+2026-11-17 01:14:58.345252: Ischemia_12467, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:58.477975: predicting Ischemia_12581 
+2026-11-17 01:14:58.491007: Ischemia_12581, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:58.625687: predicting Ischemia_12587 
+2026-11-17 01:14:58.639216: Ischemia_12587, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:58.771118: predicting Ischemia_12617 
+2026-11-17 01:14:58.785266: Ischemia_12617, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:58.917619: predicting Ischemia_12621 
+2026-11-17 01:14:58.935435: Ischemia_12621, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:59.078889: predicting Ischemia_12720 
+2026-11-17 01:14:59.095418: Ischemia_12720, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:59.235330: predicting Ischemia_12759 
+2026-11-17 01:14:59.251362: Ischemia_12759, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:59.393274: predicting Ischemia_12769 
+2026-11-17 01:14:59.408310: Ischemia_12769, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:59.559262: predicting Ischemia_12811 
+2026-11-17 01:14:59.576812: Ischemia_12811, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:59.710517: predicting Ischemia_13015 
+2026-11-17 01:14:59.726540: Ischemia_13015, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:14:59.858888: predicting Ischemia_13060 
+2026-11-17 01:14:59.875416: Ischemia_13060, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:00.026439: predicting Ischemia_13081 
+2026-11-17 01:15:00.045469: Ischemia_13081, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:00.182935: predicting Ischemia_13096 
+2026-11-17 01:15:00.200487: Ischemia_13096, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:00.346087: predicting Ischemia_13100 
+2026-11-17 01:15:00.363110: Ischemia_13100, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:00.502994: predicting Ischemia_13105 
+2026-11-17 01:15:00.516585: Ischemia_13105, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:00.646468: predicting Ischemia_13174 
+2026-11-17 01:15:00.659982: Ischemia_13174, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:00.795223: predicting Ischemia_13233 
+2026-11-17 01:15:00.808753: Ischemia_13233, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:00.946825: predicting Ischemia_13433 
+2026-11-17 01:15:00.958844: Ischemia_13433, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:01.090076: predicting Ischemia_13440 
+2026-11-17 01:15:01.107120: Ischemia_13440, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:01.246843: predicting Ischemia_13553 
+2026-11-17 01:15:01.262372: Ischemia_13553, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:01.398833: predicting Ischemia_13593 
+2026-11-17 01:15:01.414366: Ischemia_13593, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:01.546626: predicting Ischemia_13674 
+2026-11-17 01:15:01.561661: Ischemia_13674, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:01.703112: predicting Ischemia_13692 
+2026-11-17 01:15:01.720149: Ischemia_13692, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:01.853626: predicting Ischemia_13833 
+2026-11-17 01:15:01.869165: Ischemia_13833, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:02.000416: predicting Ischemia_13889 
+2026-11-17 01:15:02.016447: Ischemia_13889, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:02.149102: predicting Ischemia_13894 
+2026-11-17 01:15:02.163621: Ischemia_13894, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:02.301856: predicting Ischemia_14042 
+2026-11-17 01:15:02.318892: Ischemia_14042, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:02.458629: predicting Ischemia_14067 
+2026-11-17 01:15:02.473145: Ischemia_14067, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:02.606608: predicting Ischemia_14174 
+2026-11-17 01:15:02.623136: Ischemia_14174, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:02.761830: predicting Ischemia_14371 
+2026-11-17 01:15:02.775370: Ischemia_14371, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:02.902617: predicting Ischemia_14445 
+2026-11-17 01:15:02.919647: Ischemia_14445, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:03.059260: predicting Ischemia_14489 
+2026-11-17 01:15:03.072775: Ischemia_14489, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:03.205617: predicting Ischemia_14505 
+2026-11-17 01:15:03.222141: Ischemia_14505, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:03.352035: predicting Ischemia_14513 
+2026-11-17 01:15:03.370119: Ischemia_14513, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:03.510692: predicting Ischemia_14551 
+2026-11-17 01:15:03.532753: Ischemia_14551, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:03.672104: predicting Ischemia_14584 
+2026-11-17 01:15:03.689157: Ischemia_14584, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:03.828019: predicting Ischemia_14610 
+2026-11-17 01:15:03.842529: Ischemia_14610, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:03.970253: predicting Ischemia_14632 
+2026-11-17 01:15:03.986881: Ischemia_14632, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:04.116571: predicting Ischemia_14745 
+2026-11-17 01:15:04.130702: Ischemia_14745, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:04.271572: predicting Ischemia_14752 
+2026-11-17 01:15:04.284093: Ischemia_14752, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:04.426338: predicting Ischemia_14793 
+2026-11-17 01:15:04.442853: Ischemia_14793, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:04.573846: predicting Ischemia_14883 
+2026-11-17 01:15:04.588447: Ischemia_14883, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:04.722645: predicting Ischemia_14899 
+2026-11-17 01:15:04.739685: Ischemia_14899, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:04.875524: predicting Ischemia_14920 
+2026-11-17 01:15:04.890087: Ischemia_14920, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:05.019800: predicting Ischemia_15017 
+2026-11-17 01:15:05.036824: Ischemia_15017, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:05.172529: predicting Ischemia_15021 
+2026-11-17 01:15:05.187083: Ischemia_15021, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:05.322399: predicting Ischemia_15025 
+2026-11-17 01:15:05.341300: Ischemia_15025, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:05.478505: predicting Ischemia_15136 
+2026-11-17 01:15:05.497039: Ischemia_15136, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:05.638424: predicting Ischemia_15199 
+2026-11-17 01:15:05.655602: Ischemia_15199, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:05.798645: predicting Ischemia_15278 
+2026-11-17 01:15:05.816680: Ischemia_15278, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:05.957478: predicting Ischemia_15287 
+2026-11-17 01:15:05.974517: Ischemia_15287, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:06.116764: predicting Ischemia_15306 
+2026-11-17 01:15:06.130282: Ischemia_15306, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:06.266500: predicting Ischemia_15331 
+2026-11-17 01:15:06.279020: Ischemia_15331, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:06.410225: predicting Ischemia_15375 
+2026-11-17 01:15:06.427263: Ischemia_15375, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:06.558836: predicting Ischemia_15380 
+2026-11-17 01:15:06.572361: Ischemia_15380, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:06.711899: predicting Ischemia_15412 
+2026-11-17 01:15:06.725924: Ischemia_15412, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:06.869434: predicting Ischemia_15413 
+2026-11-17 01:15:06.881950: Ischemia_15413, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:07.014310: predicting Ischemia_15423 
+2026-11-17 01:15:07.031345: Ischemia_15423, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:07.168676: predicting Ischemia_15467 
+2026-11-17 01:15:07.183174: Ischemia_15467, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:07.313765: predicting Ischemia_15481 
+2026-11-17 01:15:07.327797: Ischemia_15481, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:07.463533: predicting Ischemia_15483 
+2026-11-17 01:15:07.480584: Ischemia_15483, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:07.624369: predicting Ischemia_15601 
+2026-11-17 01:15:07.640401: Ischemia_15601, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:07.782645: predicting Ischemia_15633 
+2026-11-17 01:15:07.797692: Ischemia_15633, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:07.935188: predicting Ischemia_15689 
+2026-11-17 01:15:07.952152: Ischemia_15689, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:08.086356: predicting Ischemia_15771 
+2026-11-17 01:15:08.099874: Ischemia_15771, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:08.238167: predicting Ischemia_15832 
+2026-11-17 01:15:08.253695: Ischemia_15832, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:08.398833: predicting Ischemia_15835 
+2026-11-17 01:15:08.416860: Ischemia_15835, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:08.554590: predicting Ischemia_15848 
+2026-11-17 01:15:08.567608: Ischemia_15848, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:08.706105: predicting Ischemia_15850 
+2026-11-17 01:15:08.721623: Ischemia_15850, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:08.862414: predicting Ischemia_15853 
+2026-11-17 01:15:08.877009: Ischemia_15853, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:09.009416: predicting Ischemia_15886 
+2026-11-17 01:15:09.023926: Ischemia_15886, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:09.165334: predicting Ischemia_15949 
+2026-11-17 01:15:09.180862: Ischemia_15949, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:09.313486: predicting Ischemia_15996 
+2026-11-17 01:15:09.332525: Ischemia_15996, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:09.469871: predicting Ischemia_16032 
+2026-11-17 01:15:09.485900: Ischemia_16032, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:09.621583: predicting Ischemia_16104 
+2026-11-17 01:15:09.634101: Ischemia_16104, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:09.780386: predicting Ischemia_16117 
+2026-11-17 01:15:09.797925: Ischemia_16117, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:09.940417: predicting Ischemia_16140 
+2026-11-17 01:15:09.953929: Ischemia_16140, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:10.089061: predicting Ischemia_16158 
+2026-11-17 01:15:10.106613: Ischemia_16158, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:10.247781: predicting Ischemia_16193 
+2026-11-17 01:15:10.265309: Ischemia_16193, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:10.401801: predicting Ischemia_16214 
+2026-11-17 01:15:10.420995: Ischemia_16214, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:10.558691: predicting Ischemia_16287 
+2026-11-17 01:15:10.575709: Ischemia_16287, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:10.708701: predicting Ischemia_16288 
+2026-11-17 01:15:10.724214: Ischemia_16288, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:10.854576: predicting Ischemia_16319 
+2026-11-17 01:15:10.867605: Ischemia_16319, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:10.996408: predicting Ischemia_16322 
+2026-11-17 01:15:11.013437: Ischemia_16322, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:11.156741: predicting Ischemia_16327 
+2026-11-17 01:15:11.171255: Ischemia_16327, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:11.305568: predicting Ischemia_16349 
+2026-11-17 01:15:11.319594: Ischemia_16349, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:11.458485: predicting Ischemia_16352 
+2026-11-17 01:15:11.473997: Ischemia_16352, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:11.616214: predicting Ischemia_16496 
+2026-11-17 01:15:11.630268: Ischemia_16496, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:11.768974: predicting Ischemia_16536 
+2026-11-17 01:15:11.781495: Ischemia_16536, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:11.914217: predicting Ischemia_16567 
+2026-11-17 01:15:11.926245: Ischemia_16567, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:12.062907: predicting Ischemia_16573 
+2026-11-17 01:15:12.075428: Ischemia_16573, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:12.213268: predicting Ischemia_16631 
+2026-11-17 01:15:12.226308: Ischemia_16631, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:12.357445: predicting Ischemia_16635 
+2026-11-17 01:15:12.376495: Ischemia_16635, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:12.535535: predicting Ischemia_16748 
+2026-11-17 01:15:12.551140: Ischemia_16748, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:12.685419: predicting Ischemia_16772 
+2026-11-17 01:15:12.701455: Ischemia_16772, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:12.852023: predicting Ischemia_16883 
+2026-11-17 01:15:12.867062: Ischemia_16883, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:13.012792: predicting Ischemia_16917 
+2026-11-17 01:15:13.028821: Ischemia_16917, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:13.175711: predicting Ischemia_16931 
+2026-11-17 01:15:13.188232: Ischemia_16931, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:13.320863: predicting Ischemia_16978 
+2026-11-17 01:15:13.335887: Ischemia_16978, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:13.480916: predicting Normal_10001 
+2026-11-17 01:15:13.498947: Normal_10001, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:13.631631: predicting Normal_10004 
+2026-11-17 01:15:13.651213: Normal_10004, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:13.792489: predicting Normal_10005 
+2026-11-17 01:15:13.805506: Normal_10005, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:13.933019: predicting Normal_10023 
+2026-11-17 01:15:13.946015: Normal_10023, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:14.078329: predicting Normal_10030 
+2026-11-17 01:15:14.092844: Normal_10030, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:14.225537: predicting Normal_10041 
+2026-11-17 01:15:14.242608: Normal_10041, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:14.377997: predicting Normal_10042 
+2026-11-17 01:15:14.393510: Normal_10042, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:14.522587: predicting Normal_10055 
+2026-11-17 01:15:14.537097: Normal_10055, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:14.670632: predicting Normal_10090 
+2026-11-17 01:15:14.690423: Normal_10090, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:14.831544: predicting Normal_10106 
+2026-11-17 01:15:14.846048: Normal_10106, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:14.990558: predicting Normal_10133 
+2026-11-17 01:15:15.005885: Normal_10133, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:15.148711: predicting Normal_10136 
+2026-11-17 01:15:15.163236: Normal_10136, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:15.318839: predicting Normal_10138 
+2026-11-17 01:15:15.333356: Normal_10138, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:15.465562: predicting Normal_10171 
+2026-11-17 01:15:15.479102: Normal_10171, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:15.609323: predicting Normal_10186 
+2026-11-17 01:15:15.625493: Normal_10186, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:15.769689: predicting Normal_10195 
+2026-11-17 01:15:15.787723: Normal_10195, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:15.921139: predicting Normal_10212 
+2026-11-17 01:15:15.938174: Normal_10212, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:16.080899: predicting Normal_10218 
+2026-11-17 01:15:16.096925: Normal_10218, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:16.229606: predicting Normal_10221 
+2026-11-17 01:15:16.243627: Normal_10221, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:16.382334: predicting Normal_10224 
+2026-11-17 01:15:16.395361: Normal_10224, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:16.524026: predicting Normal_10232 
+2026-11-17 01:15:16.542057: Normal_10232, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:16.674051: predicting Normal_10235 
+2026-11-17 01:15:16.691082: Normal_10235, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:16.829505: predicting Normal_10252 
+2026-11-17 01:15:16.846555: Normal_10252, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:16.982548: predicting Normal_10259 
+2026-11-17 01:15:17.000219: Normal_10259, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:17.151133: predicting Normal_10266 
+2026-11-17 01:15:17.169165: Normal_10266, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:17.308340: predicting Normal_10277 
+2026-11-17 01:15:17.325358: Normal_10277, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:17.475631: predicting Normal_10282 
+2026-11-17 01:15:17.492662: Normal_10282, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:17.639504: predicting Normal_10304 
+2026-11-17 01:15:17.653084: Normal_10304, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:17.785826: predicting Normal_10314 
+2026-11-17 01:15:17.798355: Normal_10314, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:17.936643: predicting Normal_10325 
+2026-11-17 01:15:17.953171: Normal_10325, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:18.090494: predicting Normal_10338 
+2026-11-17 01:15:18.104012: Normal_10338, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:18.238864: predicting Normal_10341 
+2026-11-17 01:15:18.255913: Normal_10341, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:18.392960: predicting Normal_10342 
+2026-11-17 01:15:18.410493: Normal_10342, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:18.544282: predicting Normal_10347 
+2026-11-17 01:15:18.559287: Normal_10347, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:18.696528: predicting Normal_10348 
+2026-11-17 01:15:18.714647: Normal_10348, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:18.853318: predicting Normal_10357 
+2026-11-17 01:15:18.869356: Normal_10357, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:19.006139: predicting Normal_10358 
+2026-11-17 01:15:19.021975: Normal_10358, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:19.152881: predicting Normal_10373 
+2026-11-17 01:15:19.170709: Normal_10373, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:19.317217: predicting Normal_10407 
+2026-11-17 01:15:19.336292: Normal_10407, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:19.479821: predicting Normal_10413 
+2026-11-17 01:15:19.496853: Normal_10413, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:19.635436: predicting Normal_10431 
+2026-11-17 01:15:19.651469: Normal_10431, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:19.788211: predicting Normal_10439 
+2026-11-17 01:15:19.803723: Normal_10439, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:19.941686: predicting Normal_10454 
+2026-11-17 01:15:19.955716: Normal_10454, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:20.102990: predicting Normal_10474 
+2026-11-17 01:15:20.119535: Normal_10474, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:20.256041: predicting Normal_10478 
+2026-11-17 01:15:20.272710: Normal_10478, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:20.408414: predicting Normal_10482 
+2026-11-17 01:15:20.421454: Normal_10482, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:20.560337: predicting Normal_10495 
+2026-11-17 01:15:20.576365: Normal_10495, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:20.703783: predicting Normal_10503 
+2026-11-17 01:15:20.717330: Normal_10503, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:20.852577: predicting Normal_10504 
+2026-11-17 01:15:20.871118: Normal_10504, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:21.009328: predicting Normal_10506 
+2026-11-17 01:15:21.029885: Normal_10506, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:21.166134: predicting Normal_10512 
+2026-11-17 01:15:21.179682: Normal_10512, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:21.317876: predicting Normal_10534 
+2026-11-17 01:15:21.335387: Normal_10534, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:21.473988: predicting Normal_10536 
+2026-11-17 01:15:21.489554: Normal_10536, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:21.624456: predicting Normal_10541 
+2026-11-17 01:15:21.641006: Normal_10541, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:21.781873: predicting Normal_10544 
+2026-11-17 01:15:21.797923: Normal_10544, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:21.930034: predicting Normal_10557 
+2026-11-17 01:15:21.943559: Normal_10557, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:22.081420: predicting Normal_10566 
+2026-11-17 01:15:22.101458: Normal_10566, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:22.240648: predicting Normal_10607 
+2026-11-17 01:15:22.255167: Normal_10607, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:22.395377: predicting Normal_10612 
+2026-11-17 01:15:22.410985: Normal_10612, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:22.549799: predicting Normal_10614 
+2026-11-17 01:15:22.563317: Normal_10614, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:22.692684: predicting Normal_10615 
+2026-11-17 01:15:22.710250: Normal_10615, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:22.843545: predicting Normal_10621 
+2026-11-17 01:15:22.858580: Normal_10621, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:22.994128: predicting Normal_10625 
+2026-11-17 01:15:23.009163: Normal_10625, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:23.139934: predicting Normal_10634 
+2026-11-17 01:15:23.153450: Normal_10634, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:23.288966: predicting Normal_10639 
+2026-11-17 01:15:23.300479: Normal_10639, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:23.433751: predicting Normal_10653 
+2026-11-17 01:15:23.445777: Normal_10653, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:23.575795: predicting Normal_10665 
+2026-11-17 01:15:23.592324: Normal_10665, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:23.737453: predicting Normal_10680 
+2026-11-17 01:15:23.752101: Normal_10680, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:23.889155: predicting Normal_10681 
+2026-11-17 01:15:23.907211: Normal_10681, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:24.053999: predicting Normal_10718 
+2026-11-17 01:15:24.068032: Normal_10718, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:24.203715: predicting Normal_10727 
+2026-11-17 01:15:24.216776: Normal_10727, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:24.347996: predicting Normal_10735 
+2026-11-17 01:15:24.364509: Normal_10735, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:24.499197: predicting Normal_10746 
+2026-11-17 01:15:24.514243: Normal_10746, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:24.648854: predicting Normal_10748 
+2026-11-17 01:15:24.662373: Normal_10748, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:24.800278: predicting Normal_10756 
+2026-11-17 01:15:24.815299: Normal_10756, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:24.951015: predicting Normal_10799 
+2026-11-17 01:15:24.970064: Normal_10799, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:25.105776: predicting Normal_10807 
+2026-11-17 01:15:25.125306: Normal_10807, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:25.261934: predicting Normal_10825 
+2026-11-17 01:15:25.275994: Normal_10825, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:25.411638: predicting Normal_10827 
+2026-11-17 01:15:25.427168: Normal_10827, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:25.563642: predicting Normal_10843 
+2026-11-17 01:15:25.575660: Normal_10843, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:25.705944: predicting Normal_10847 
+2026-11-17 01:15:25.720482: Normal_10847, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:25.858799: predicting Normal_10856 
+2026-11-17 01:15:25.876845: Normal_10856, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:26.015656: predicting Normal_10863 
+2026-11-17 01:15:26.033695: Normal_10863, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:26.175395: predicting Normal_10869 
+2026-11-17 01:15:26.193432: Normal_10869, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:26.328435: predicting Normal_10881 
+2026-11-17 01:15:26.341952: Normal_10881, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:26.480668: predicting Normal_10904 
+2026-11-17 01:15:26.497252: Normal_10904, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:26.632774: predicting Normal_10913 
+2026-11-17 01:15:26.645907: Normal_10913, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:26.777596: predicting Normal_10935 
+2026-11-17 01:15:26.791626: Normal_10935, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:26.931888: predicting Normal_10939 
+2026-11-17 01:15:26.944409: Normal_10939, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:27.076124: predicting Normal_10953 
+2026-11-17 01:15:27.091652: Normal_10953, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:27.222178: predicting Normal_10969 
+2026-11-17 01:15:27.234699: Normal_10969, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:27.371642: predicting Normal_10973 
+2026-11-17 01:15:27.384157: Normal_10973, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:27.520906: predicting Normal_10983 
+2026-11-17 01:15:27.539809: Normal_10983, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:27.684163: predicting Normal_11038 
+2026-11-17 01:15:27.698220: Normal_11038, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:27.831007: predicting Normal_11042 
+2026-11-17 01:15:27.843530: Normal_11042, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:27.982917: predicting Normal_11051 
+2026-11-17 01:15:27.997947: Normal_11051, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:28.135756: predicting Normal_11060 
+2026-11-17 01:15:28.154273: Normal_11060, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:28.300911: predicting Normal_11071 
+2026-11-17 01:15:28.317962: Normal_11071, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:28.455369: predicting Normal_11077 
+2026-11-17 01:15:28.469410: Normal_11077, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:28.607187: predicting Normal_11095 
+2026-11-17 01:15:28.619700: Normal_11095, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:28.750161: predicting Normal_11097 
+2026-11-17 01:15:28.763672: Normal_11097, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:28.897900: predicting Normal_11098 
+2026-11-17 01:15:28.911417: Normal_11098, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:29.048663: predicting Normal_11099 
+2026-11-17 01:15:29.066215: Normal_11099, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:29.203713: predicting Normal_11120 
+2026-11-17 01:15:29.218752: Normal_11120, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:29.351625: predicting Normal_11130 
+2026-11-17 01:15:29.365650: Normal_11130, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:29.499941: predicting Normal_11135 
+2026-11-17 01:15:29.514459: Normal_11135, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:29.646508: predicting Normal_11140 
+2026-11-17 01:15:29.661073: Normal_11140, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:29.793380: predicting Normal_11176 
+2026-11-17 01:15:29.807417: Normal_11176, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:29.942991: predicting Normal_11185 
+2026-11-17 01:15:29.957059: Normal_11185, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:30.095282: predicting Normal_11189 
+2026-11-17 01:15:30.108816: Normal_11189, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:30.239383: predicting Normal_11191 
+2026-11-17 01:15:30.255439: Normal_11191, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:30.393370: predicting Normal_11201 
+2026-11-17 01:15:30.409631: Normal_11201, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:30.546733: predicting Normal_11213 
+2026-11-17 01:15:30.563249: Normal_11213, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:30.704045: predicting Normal_11218 
+2026-11-17 01:15:30.719079: Normal_11218, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:30.849331: predicting Normal_11240 
+2026-11-17 01:15:30.867363: Normal_11240, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:30.997055: predicting Normal_11291 
+2026-11-17 01:15:31.009574: Normal_11291, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:31.141805: predicting Normal_11317 
+2026-11-17 01:15:31.156354: Normal_11317, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:31.288570: predicting Normal_11341 
+2026-11-17 01:15:31.305594: Normal_11341, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:31.443753: predicting Normal_11348 
+2026-11-17 01:15:31.460825: Normal_11348, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:31.588648: predicting Normal_11354 
+2026-11-17 01:15:31.605169: Normal_11354, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:31.737426: predicting Normal_11361 
+2026-11-17 01:15:31.753451: Normal_11361, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:31.886544: predicting Normal_11387 
+2026-11-17 01:15:31.902213: Normal_11387, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:32.037418: predicting Normal_11404 
+2026-11-17 01:15:32.052930: Normal_11404, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:32.189687: predicting Normal_11405 
+2026-11-17 01:15:32.203201: Normal_11405, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:32.333932: predicting Normal_11422 
+2026-11-17 01:15:32.350980: Normal_11422, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:32.486679: predicting Normal_11434 
+2026-11-17 01:15:32.500192: Normal_11434, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:32.640082: predicting Normal_11444 
+2026-11-17 01:15:32.658747: Normal_11444, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:32.793010: predicting Normal_11463 
+2026-11-17 01:15:32.811050: Normal_11463, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:32.945794: predicting Normal_11529 
+2026-11-17 01:15:32.963380: Normal_11529, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:33.111251: predicting Normal_11537 
+2026-11-17 01:15:33.123754: Normal_11537, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:33.260824: predicting Normal_11539 
+2026-11-17 01:15:33.275848: Normal_11539, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:33.412062: predicting Normal_11550 
+2026-11-17 01:15:33.429614: Normal_11550, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:33.561039: predicting Normal_11555 
+2026-11-17 01:15:33.573562: Normal_11555, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:33.706501: predicting Normal_11566 
+2026-11-17 01:15:33.720016: Normal_11566, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:33.856221: predicting Normal_11578 
+2026-11-17 01:15:33.872731: Normal_11578, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:34.028098: predicting Normal_11589 
+2026-11-17 01:15:34.041120: Normal_11589, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:34.171299: predicting Normal_11590 
+2026-11-17 01:15:34.186345: Normal_11590, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:34.329822: predicting Normal_11618 
+2026-11-17 01:15:34.343345: Normal_11618, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:34.473848: predicting Normal_11643 
+2026-11-17 01:15:34.491883: Normal_11643, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:34.644284: predicting Normal_11647 
+2026-11-17 01:15:34.657883: Normal_11647, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:34.788039: predicting Normal_11661 
+2026-11-17 01:15:34.804372: Normal_11661, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:34.949870: predicting Normal_11672 
+2026-11-17 01:15:34.968911: Normal_11672, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:35.108720: predicting Normal_11676 
+2026-11-17 01:15:35.125748: Normal_11676, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:35.273237: predicting Normal_11684 
+2026-11-17 01:15:35.287270: Normal_11684, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:35.424278: predicting Normal_11702 
+2026-11-17 01:15:35.437819: Normal_11702, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:35.567998: predicting Normal_11707 
+2026-11-17 01:15:35.583525: Normal_11707, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:35.719298: predicting Normal_11712 
+2026-11-17 01:15:35.731329: Normal_11712, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:35.872453: predicting Normal_11719 
+2026-11-17 01:15:35.885474: Normal_11719, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:36.019785: predicting Normal_11724 
+2026-11-17 01:15:36.033818: Normal_11724, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:36.180053: predicting Normal_11727 
+2026-11-17 01:15:36.197523: Normal_11727, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:36.339274: predicting Normal_11731 
+2026-11-17 01:15:36.356120: Normal_11731, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:36.487442: predicting Normal_11740 
+2026-11-17 01:15:36.502954: Normal_11740, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:36.643379: predicting Normal_11763 
+2026-11-17 01:15:36.656411: Normal_11763, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:36.803117: predicting Normal_11771 
+2026-11-17 01:15:36.816154: Normal_11771, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:36.950444: predicting Normal_11777 
+2026-11-17 01:15:36.966439: Normal_11777, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:37.099314: predicting Normal_11779 
+2026-11-17 01:15:37.118629: Normal_11779, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:37.264590: predicting Normal_11785 
+2026-11-17 01:15:37.280141: Normal_11785, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:37.418744: predicting Normal_11788 
+2026-11-17 01:15:37.433781: Normal_11788, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:37.568127: predicting Normal_11808 
+2026-11-17 01:15:37.581644: Normal_11808, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:37.711718: predicting Normal_11819 
+2026-11-17 01:15:37.727751: Normal_11819, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:37.860170: predicting Normal_11824 
+2026-11-17 01:15:37.873694: Normal_11824, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:38.006980: predicting Normal_11843 
+2026-11-17 01:15:38.024511: Normal_11843, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:38.160082: predicting Normal_11854 
+2026-11-17 01:15:38.172599: Normal_11854, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:38.305572: predicting Normal_11878 
+2026-11-17 01:15:38.320104: Normal_11878, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:38.449354: predicting Normal_11904 
+2026-11-17 01:15:38.462873: Normal_11904, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:38.593706: predicting Normal_11917 
+2026-11-17 01:15:38.608248: Normal_11917, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:38.749891: predicting Normal_11922 
+2026-11-17 01:15:38.765921: Normal_11922, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:38.899223: predicting Normal_11927 
+2026-11-17 01:15:38.912738: Normal_11927, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:39.051703: predicting Normal_11931 
+2026-11-17 01:15:39.065792: Normal_11931, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:39.200996: predicting Normal_11951 
+2026-11-17 01:15:39.215542: Normal_11951, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:39.355310: predicting Normal_11954 
+2026-11-17 01:15:39.372607: Normal_11954, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:39.514457: predicting Normal_11969 
+2026-11-17 01:15:39.532284: Normal_11969, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:39.674477: predicting Normal_11970 
+2026-11-17 01:15:39.692513: Normal_11970, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:39.832799: predicting Normal_11976 
+2026-11-17 01:15:39.845829: Normal_11976, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:39.979687: predicting Normal_11978 
+2026-11-17 01:15:39.992206: Normal_11978, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:40.125346: predicting Normal_11988 
+2026-11-17 01:15:40.139870: Normal_11988, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:40.281288: predicting Normal_11991 
+2026-11-17 01:15:40.295320: Normal_11991, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:40.431046: predicting Normal_12005 
+2026-11-17 01:15:40.448720: Normal_12005, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:40.584422: predicting Normal_12008 
+2026-11-17 01:15:40.598461: Normal_12008, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:40.728400: predicting Normal_12013 
+2026-11-17 01:15:40.746432: Normal_12013, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:40.877161: predicting Normal_12022 
+2026-11-17 01:15:40.890683: Normal_12022, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:41.029413: predicting Normal_12031 
+2026-11-17 01:15:41.044433: Normal_12031, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:41.180773: predicting Normal_12039 
+2026-11-17 01:15:41.196815: Normal_12039, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:41.336926: predicting Normal_12052 
+2026-11-17 01:15:41.353584: Normal_12052, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:41.491204: predicting Normal_12066 
+2026-11-17 01:15:41.503715: Normal_12066, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:41.634718: predicting Normal_12071 
+2026-11-17 01:15:41.652622: Normal_12071, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:41.789040: predicting Normal_12074 
+2026-11-17 01:15:41.804564: Normal_12074, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:41.941172: predicting Normal_12088 
+2026-11-17 01:15:41.955195: Normal_12088, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:42.091390: predicting Normal_12091 
+2026-11-17 01:15:42.107426: Normal_12091, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:42.240938: predicting Normal_12104 
+2026-11-17 01:15:42.254461: Normal_12104, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:42.383441: predicting Normal_12108 
+2026-11-17 01:15:42.399471: Normal_12108, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:42.529206: predicting Normal_12109 
+2026-11-17 01:15:42.542225: Normal_12109, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:42.672603: predicting Normal_12110 
+2026-11-17 01:15:42.686645: Normal_12110, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:42.815665: predicting Normal_12117 
+2026-11-17 01:15:42.829207: Normal_12117, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:42.963375: predicting Normal_12120 
+2026-11-17 01:15:42.978400: Normal_12120, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:43.112557: predicting Normal_12121 
+2026-11-17 01:15:43.128584: Normal_12121, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:43.262831: predicting Normal_12129 
+2026-11-17 01:15:43.279867: Normal_12129, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:43.409047: predicting Normal_12138 
+2026-11-17 01:15:43.426523: Normal_12138, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:43.561892: predicting Normal_12139 
+2026-11-17 01:15:43.576921: Normal_12139, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:43.707721: predicting Normal_12143 
+2026-11-17 01:15:43.723240: Normal_12143, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:43.864999: predicting Normal_12151 
+2026-11-17 01:15:43.882318: Normal_12151, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:44.023064: predicting Normal_12155 
+2026-11-17 01:15:44.041628: Normal_12155, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:44.182113: predicting Normal_12182 
+2026-11-17 01:15:44.196150: Normal_12182, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:44.338413: predicting Normal_12201 
+2026-11-17 01:15:44.349455: Normal_12201, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:44.481898: predicting Normal_12202 
+2026-11-17 01:15:44.494421: Normal_12202, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:44.629165: predicting Normal_12205 
+2026-11-17 01:15:44.647586: Normal_12205, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:44.785402: predicting Normal_12209 
+2026-11-17 01:15:44.800930: Normal_12209, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:44.930416: predicting Normal_12220 
+2026-11-17 01:15:44.945950: Normal_12220, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:45.082176: predicting Normal_12221 
+2026-11-17 01:15:45.100820: Normal_12221, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:45.235643: predicting Normal_12246 
+2026-11-17 01:15:45.249680: Normal_12246, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:45.384651: predicting Normal_12253 
+2026-11-17 01:15:45.398598: Normal_12253, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:45.536559: predicting Normal_12286 
+2026-11-17 01:15:45.549593: Normal_12286, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:45.685225: predicting Normal_12305 
+2026-11-17 01:15:45.701257: Normal_12305, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:45.837782: predicting Normal_12342 
+2026-11-17 01:15:45.852829: Normal_12342, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:45.992628: predicting Normal_12345 
+2026-11-17 01:15:46.007667: Normal_12345, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:46.146949: predicting Normal_12349 
+2026-11-17 01:15:46.166207: Normal_12349, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:46.310659: predicting Normal_12354 
+2026-11-17 01:15:46.326694: Normal_12354, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:46.463797: predicting Normal_12397 
+2026-11-17 01:15:46.480241: Normal_12397, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:46.616700: predicting Normal_12401 
+2026-11-17 01:15:46.629226: Normal_12401, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:46.769285: predicting Normal_12411 
+2026-11-17 01:15:46.781803: Normal_12411, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:46.916296: predicting Normal_12416 
+2026-11-17 01:15:46.931804: Normal_12416, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:47.062095: predicting Normal_12424 
+2026-11-17 01:15:47.077164: Normal_12424, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:47.211581: predicting Normal_12429 
+2026-11-17 01:15:47.229624: Normal_12429, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:47.362084: predicting Normal_12437 
+2026-11-17 01:15:47.376113: Normal_12437, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:47.506430: predicting Normal_12438 
+2026-11-17 01:15:47.520944: Normal_12438, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:47.660156: predicting Normal_12441 
+2026-11-17 01:15:47.677238: Normal_12441, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:47.811320: predicting Normal_12450 
+2026-11-17 01:15:47.829368: Normal_12450, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:47.961845: predicting Normal_12458 
+2026-11-17 01:15:47.975875: Normal_12458, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:48.105709: predicting Normal_12460 
+2026-11-17 01:15:48.120255: Normal_12460, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:48.254571: predicting Normal_12464 
+2026-11-17 01:15:48.269602: Normal_12464, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:48.414545: predicting Normal_12504 
+2026-11-17 01:15:48.430593: Normal_12504, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:48.571351: predicting Normal_12506 
+2026-11-17 01:15:48.588397: Normal_12506, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:48.736253: predicting Normal_12514 
+2026-11-17 01:15:48.752776: Normal_12514, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:48.890119: predicting Normal_12536 
+2026-11-17 01:15:48.905145: Normal_12536, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:49.041390: predicting Normal_12540 
+2026-11-17 01:15:49.055413: Normal_12540, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:49.192290: predicting Normal_12558 
+2026-11-17 01:15:49.208330: Normal_12558, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:49.339319: predicting Normal_12566 
+2026-11-17 01:15:49.355347: Normal_12566, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:49.488530: predicting Normal_12569 
+2026-11-17 01:15:49.507577: Normal_12569, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:49.642330: predicting Normal_12577 
+2026-11-17 01:15:49.661377: Normal_12577, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:49.798652: predicting Normal_12597 
+2026-11-17 01:15:49.814169: Normal_12597, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:49.951100: predicting Normal_12636 
+2026-11-17 01:15:49.967141: Normal_12636, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:50.097414: predicting Normal_12640 
+2026-11-17 01:15:50.115439: Normal_12640, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:50.252928: predicting Normal_12644 
+2026-11-17 01:15:50.266965: Normal_12644, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:50.398714: predicting Normal_12661 
+2026-11-17 01:15:50.412234: Normal_12661, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:50.539968: predicting Normal_12663 
+2026-11-17 01:15:50.557516: Normal_12663, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:50.713958: predicting Normal_12671 
+2026-11-17 01:15:50.729665: Normal_12671, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:50.865684: predicting Normal_12676 
+2026-11-17 01:15:50.882718: Normal_12676, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:51.022616: predicting Normal_12686 
+2026-11-17 01:15:51.036648: Normal_12686, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:51.174523: predicting Normal_12718 
+2026-11-17 01:15:51.193408: Normal_12718, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:51.336177: predicting Normal_12738 
+2026-11-17 01:15:51.350213: Normal_12738, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:51.488491: predicting Normal_12753 
+2026-11-17 01:15:51.503958: Normal_12753, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:51.637732: predicting Normal_12754 
+2026-11-17 01:15:51.651769: Normal_12754, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:51.786615: predicting Normal_12767 
+2026-11-17 01:15:51.800126: Normal_12767, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:51.931523: predicting Normal_12775 
+2026-11-17 01:15:51.951087: Normal_12775, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:52.091811: predicting Normal_12776 
+2026-11-17 01:15:52.107766: Normal_12776, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:52.236502: predicting Normal_12778 
+2026-11-17 01:15:52.252531: Normal_12778, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:52.400712: predicting Normal_12779 
+2026-11-17 01:15:52.415733: Normal_12779, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:52.546412: predicting Normal_12783 
+2026-11-17 01:15:52.560458: Normal_12783, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:52.699610: predicting Normal_12793 
+2026-11-17 01:15:52.717661: Normal_12793, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:52.853444: predicting Normal_12802 
+2026-11-17 01:15:52.872279: Normal_12802, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:53.011894: predicting Normal_12805 
+2026-11-17 01:15:53.028943: Normal_12805, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:53.162180: predicting Normal_12812 
+2026-11-17 01:15:53.179220: Normal_12812, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:53.314461: predicting Normal_12815 
+2026-11-17 01:15:53.327078: Normal_12815, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:53.462789: predicting Normal_12816 
+2026-11-17 01:15:53.478821: Normal_12816, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:53.618586: predicting Normal_12826 
+2026-11-17 01:15:53.633086: Normal_12826, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:53.773618: predicting Normal_12827 
+2026-11-17 01:15:53.786655: Normal_12827, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:53.924201: predicting Normal_12828 
+2026-11-17 01:15:53.938234: Normal_12828, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:54.076082: predicting Normal_12830 
+2026-11-17 01:15:54.092599: Normal_12830, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:54.229318: predicting Normal_12849 
+2026-11-17 01:15:54.245330: Normal_12849, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:54.374307: predicting Normal_12855 
+2026-11-17 01:15:54.393343: Normal_12855, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:54.524621: predicting Normal_12872 
+2026-11-17 01:15:54.538659: Normal_12872, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:54.669412: predicting Normal_12879 
+2026-11-17 01:15:54.685428: Normal_12879, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:54.825685: predicting Normal_12886 
+2026-11-17 01:15:54.839721: Normal_12886, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:54.968429: predicting Normal_12889 
+2026-11-17 01:15:54.985444: Normal_12889, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:55.123917: predicting Normal_12924 
+2026-11-17 01:15:55.143031: Normal_12924, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:55.279207: predicting Normal_12935 
+2026-11-17 01:15:55.297235: Normal_12935, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:55.433554: predicting Normal_12936 
+2026-11-17 01:15:55.452591: Normal_12936, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:55.601193: predicting Normal_12941 
+2026-11-17 01:15:55.617226: Normal_12941, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:55.751308: predicting Normal_12949 
+2026-11-17 01:15:55.765892: Normal_12949, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:55.907855: predicting Normal_12956 
+2026-11-17 01:15:55.920466: Normal_12956, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:56.050580: predicting Normal_12957 
+2026-11-17 01:15:56.068161: Normal_12957, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:56.199347: predicting Normal_12961 
+2026-11-17 01:15:56.213858: Normal_12961, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:56.355416: predicting Normal_12999 
+2026-11-17 01:15:56.370929: Normal_12999, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:56.502120: predicting Normal_13000 
+2026-11-17 01:15:56.518207: Normal_13000, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:56.939931: predicting Normal_13012 
+2026-11-17 01:15:56.951406: Normal_13012, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:57.078609: predicting Normal_13014 
+2026-11-17 01:15:57.094121: Normal_13014, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:57.226203: predicting Normal_13024 
+2026-11-17 01:15:57.241712: Normal_13024, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:57.384297: predicting Normal_13028 
+2026-11-17 01:15:57.399340: Normal_13028, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:57.547795: predicting Normal_13035 
+2026-11-17 01:15:57.562824: Normal_13035, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:57.702587: predicting Normal_13048 
+2026-11-17 01:15:57.721132: Normal_13048, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:57.857812: predicting Normal_13052 
+2026-11-17 01:15:57.875824: Normal_13052, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:58.012867: predicting Normal_13068 
+2026-11-17 01:15:58.026903: Normal_13068, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:58.155989: predicting Normal_13069 
+2026-11-17 01:15:58.169525: Normal_13069, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:58.308249: predicting Normal_13102 
+2026-11-17 01:15:58.320761: Normal_13102, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:58.453923: predicting Normal_13103 
+2026-11-17 01:15:58.470467: Normal_13103, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:58.608345: predicting Normal_13109 
+2026-11-17 01:15:58.625366: Normal_13109, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:58.767351: predicting Normal_13120 
+2026-11-17 01:15:58.780865: Normal_13120, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:58.910722: predicting Normal_13123 
+2026-11-17 01:15:58.928073: Normal_13123, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:59.059800: predicting Normal_13130 
+2026-11-17 01:15:59.075822: Normal_13130, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:59.212979: predicting Normal_13143 
+2026-11-17 01:15:59.230011: Normal_13143, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:59.361740: predicting Normal_13144 
+2026-11-17 01:15:59.379778: Normal_13144, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:59.519767: predicting Normal_13147 
+2026-11-17 01:15:59.538810: Normal_13147, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:59.680182: predicting Normal_13157 
+2026-11-17 01:15:59.698289: Normal_13157, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:15:59.842499: predicting Normal_13215 
+2026-11-17 01:15:59.862074: Normal_13215, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:00.003556: predicting Normal_13218 
+2026-11-17 01:16:00.019587: Normal_13218, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:00.159018: predicting Normal_13235 
+2026-11-17 01:16:00.171045: Normal_13235, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:00.311376: predicting Normal_13238 
+2026-11-17 01:16:00.328429: Normal_13238, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:00.466177: predicting Normal_13245 
+2026-11-17 01:16:00.479692: Normal_13245, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:00.613398: predicting Normal_13258 
+2026-11-17 01:16:00.626424: Normal_13258, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:00.761375: predicting Normal_13272 
+2026-11-17 01:16:00.776977: Normal_13272, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:00.915243: predicting Normal_13273 
+2026-11-17 01:16:00.928336: Normal_13273, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:01.057091: predicting Normal_13282 
+2026-11-17 01:16:01.073118: Normal_13282, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:01.212478: predicting Normal_13292 
+2026-11-17 01:16:01.227516: Normal_13292, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:01.359184: predicting Normal_13295 
+2026-11-17 01:16:01.373737: Normal_13295, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:01.514511: predicting Normal_13305 
+2026-11-17 01:16:01.531546: Normal_13305, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:01.660261: predicting Normal_13310 
+2026-11-17 01:16:01.674293: Normal_13310, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:01.816009: predicting Normal_13326 
+2026-11-17 01:16:01.836689: Normal_13326, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:01.977466: predicting Normal_13341 
+2026-11-17 01:16:01.996012: Normal_13341, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:02.137315: predicting Normal_13363 
+2026-11-17 01:16:02.157351: Normal_13363, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:02.292633: predicting Normal_13366 
+2026-11-17 01:16:02.309667: Normal_13366, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:02.448991: predicting Normal_13369 
+2026-11-17 01:16:02.466494: Normal_13369, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:02.620751: predicting Normal_13396 
+2026-11-17 01:16:02.637779: Normal_13396, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:02.770830: predicting Normal_13418 
+2026-11-17 01:16:02.790874: Normal_13418, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:02.922464: predicting Normal_13431 
+2026-11-17 01:16:02.936517: Normal_13431, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:03.082260: predicting Normal_13435 
+2026-11-17 01:16:03.099294: Normal_13435, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:03.228074: predicting Normal_13437 
+2026-11-17 01:16:03.244587: Normal_13437, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:03.378397: predicting Normal_13455 
+2026-11-17 01:16:03.395412: Normal_13455, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:03.527623: predicting Normal_13464 
+2026-11-17 01:16:03.545652: Normal_13464, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:03.686333: predicting Normal_13470 
+2026-11-17 01:16:03.699354: Normal_13470, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:03.843482: predicting Normal_13482 
+2026-11-17 01:16:03.859504: Normal_13482, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:03.989657: predicting Normal_13502 
+2026-11-17 01:16:04.003166: Normal_13502, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:04.141931: predicting Normal_13512 
+2026-11-17 01:16:04.155960: Normal_13512, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:04.295352: predicting Normal_13529 
+2026-11-17 01:16:04.315895: Normal_13529, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:04.451247: predicting Normal_13532 
+2026-11-17 01:16:04.467280: Normal_13532, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:04.609321: predicting Normal_13536 
+2026-11-17 01:16:04.622834: Normal_13536, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:04.754038: predicting Normal_13537 
+2026-11-17 01:16:04.771066: Normal_13537, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:04.908707: predicting Normal_13559 
+2026-11-17 01:16:04.927759: Normal_13559, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:05.064485: predicting Normal_13568 
+2026-11-17 01:16:05.080522: Normal_13568, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:05.215240: predicting Normal_13589 
+2026-11-17 01:16:05.232772: Normal_13589, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:05.367939: predicting Normal_13630 
+2026-11-17 01:16:05.382518: Normal_13630, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:05.511856: predicting Normal_13633 
+2026-11-17 01:16:05.526899: Normal_13633, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:05.668128: predicting Normal_13634 
+2026-11-17 01:16:05.685648: Normal_13634, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:05.818846: predicting Normal_13654 
+2026-11-17 01:16:05.835906: Normal_13654, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:05.973459: predicting Normal_13665 
+2026-11-17 01:16:05.988528: Normal_13665, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:06.122735: predicting Normal_13691 
+2026-11-17 01:16:06.136760: Normal_13691, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:06.273211: predicting Normal_13693 
+2026-11-17 01:16:06.292250: Normal_13693, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:06.433935: predicting Normal_13697 
+2026-11-17 01:16:06.451975: Normal_13697, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:06.593775: predicting Normal_13699 
+2026-11-17 01:16:06.611809: Normal_13699, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:06.751055: predicting Normal_13744 
+2026-11-17 01:16:06.764571: Normal_13744, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:06.906429: predicting Normal_13758 
+2026-11-17 01:16:06.922892: Normal_13758, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:07.056615: predicting Normal_13778 
+2026-11-17 01:16:07.070219: Normal_13778, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:07.201702: predicting Normal_13783 
+2026-11-17 01:16:07.214220: Normal_13783, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:07.346529: predicting Normal_13784 
+2026-11-17 01:16:07.360050: Normal_13784, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:07.492042: predicting Normal_13792 
+2026-11-17 01:16:07.504558: Normal_13792, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:07.634573: predicting Normal_13812 
+2026-11-17 01:16:07.654608: Normal_13812, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:07.791080: predicting Normal_13820 
+2026-11-17 01:16:07.804116: Normal_13820, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:07.939683: predicting Normal_13824 
+2026-11-17 01:16:07.955708: Normal_13824, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:08.094014: predicting Normal_13850 
+2026-11-17 01:16:08.108063: Normal_13850, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:08.239777: predicting Normal_13856 
+2026-11-17 01:16:08.253327: Normal_13856, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:08.397475: predicting Normal_13884 
+2026-11-17 01:16:08.412992: Normal_13884, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:08.554008: predicting Normal_13886 
+2026-11-17 01:16:08.571651: Normal_13886, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:08.714257: predicting Normal_13906 
+2026-11-17 01:16:08.732362: Normal_13906, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:08.874193: predicting Normal_13921 
+2026-11-17 01:16:08.893227: Normal_13921, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:09.030331: predicting Normal_13933 
+2026-11-17 01:16:09.046360: Normal_13933, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:09.184411: predicting Normal_13936 
+2026-11-17 01:16:09.203135: Normal_13936, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:09.337925: predicting Normal_13939 
+2026-11-17 01:16:09.351444: Normal_13939, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:09.484017: predicting Normal_13942 
+2026-11-17 01:16:09.501046: Normal_13942, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:09.639296: predicting Normal_13948 
+2026-11-17 01:16:09.653809: Normal_13948, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:09.795614: predicting Normal_13954 
+2026-11-17 01:16:09.808655: Normal_13954, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:09.942627: predicting Normal_13972 
+2026-11-17 01:16:09.959697: Normal_13972, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:10.106443: predicting Normal_13990 
+2026-11-17 01:16:10.122960: Normal_13990, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:10.257307: predicting Normal_13993 
+2026-11-17 01:16:10.270817: Normal_13993, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:10.404645: predicting Normal_13998 
+2026-11-17 01:16:10.420684: Normal_13998, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:10.555889: predicting Normal_14008 
+2026-11-17 01:16:10.569411: Normal_14008, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:10.701879: predicting Normal_14024 
+2026-11-17 01:16:10.718987: Normal_14024, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:10.866124: predicting Normal_14048 
+2026-11-17 01:16:10.886688: Normal_14048, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:11.035872: predicting Normal_14084 
+2026-11-17 01:16:11.052401: Normal_14084, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:11.187940: predicting Normal_14086 
+2026-11-17 01:16:11.203455: Normal_14086, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:11.340166: predicting Normal_14090 
+2026-11-17 01:16:11.357940: Normal_14090, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:11.492864: predicting Normal_14091 
+2026-11-17 01:16:11.510908: Normal_14091, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:11.650672: predicting Normal_14107 
+2026-11-17 01:16:11.666694: Normal_14107, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:11.807605: predicting Normal_14117 
+2026-11-17 01:16:11.823184: Normal_14117, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:11.953117: predicting Normal_14121 
+2026-11-17 01:16:11.966114: Normal_14121, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:12.104525: predicting Normal_14144 
+2026-11-17 01:16:12.120563: Normal_14144, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:12.259163: predicting Normal_14149 
+2026-11-17 01:16:12.271680: Normal_14149, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:12.405527: predicting Normal_14155 
+2026-11-17 01:16:12.421051: Normal_14155, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:12.554284: predicting Normal_14157 
+2026-11-17 01:16:12.566315: Normal_14157, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:12.701625: predicting Normal_14158 
+2026-11-17 01:16:12.716658: Normal_14158, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:12.855656: predicting Normal_14162 
+2026-11-17 01:16:12.868681: Normal_14162, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:13.001691: predicting Normal_14164 
+2026-11-17 01:16:13.020487: Normal_14164, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:13.165659: predicting Normal_14167 
+2026-11-17 01:16:13.183202: Normal_14167, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:13.320430: predicting Normal_14186 
+2026-11-17 01:16:13.333942: Normal_14186, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:13.469433: predicting Normal_14188 
+2026-11-17 01:16:13.484457: Normal_14188, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:13.613793: predicting Normal_14206 
+2026-11-17 01:16:13.635340: Normal_14206, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:13.780328: predicting Normal_14209 
+2026-11-17 01:16:13.800370: Normal_14209, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:13.945565: predicting Normal_14210 
+2026-11-17 01:16:13.966112: Normal_14210, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:14.104461: predicting Normal_14223 
+2026-11-17 01:16:14.121503: Normal_14223, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:14.261040: predicting Normal_14234 
+2026-11-17 01:16:14.278621: Normal_14234, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:14.415654: predicting Normal_14237 
+2026-11-17 01:16:14.429192: Normal_14237, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:14.564032: predicting Normal_14261 
+2026-11-17 01:16:14.583602: Normal_14261, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:14.728655: predicting Normal_14294 
+2026-11-17 01:16:14.749201: Normal_14294, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:14.890625: predicting Normal_14314 
+2026-11-17 01:16:14.909667: Normal_14314, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:15.051061: predicting Normal_14315 
+2026-11-17 01:16:15.069112: Normal_14315, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:15.219420: predicting Normal_14336 
+2026-11-17 01:16:15.236443: Normal_14336, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:15.381841: predicting Normal_14337 
+2026-11-17 01:16:15.399398: Normal_14337, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:15.545292: predicting Normal_14339 
+2026-11-17 01:16:15.563332: Normal_14339, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:15.704637: predicting Normal_14395 
+2026-11-17 01:16:15.723677: Normal_14395, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:15.867408: predicting Normal_14412 
+2026-11-17 01:16:15.887451: Normal_14412, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:16.027326: predicting Normal_14421 
+2026-11-17 01:16:16.047369: Normal_14421, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:16.199266: predicting Normal_14439 
+2026-11-17 01:16:16.215919: Normal_14439, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:16.358927: predicting Normal_14443 
+2026-11-17 01:16:16.375951: Normal_14443, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:16.513820: predicting Normal_14448 
+2026-11-17 01:16:16.533401: Normal_14448, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:16.680622: predicting Normal_14454 
+2026-11-17 01:16:16.702280: Normal_14454, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:16.850454: predicting Normal_14460 
+2026-11-17 01:16:16.871282: Normal_14460, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:17.017933: predicting Normal_14461 
+2026-11-17 01:16:17.037625: Normal_14461, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:17.185334: predicting Normal_14477 
+2026-11-17 01:16:17.203377: Normal_14477, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:17.347643: predicting Normal_14482 
+2026-11-17 01:16:17.362159: Normal_14482, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:17.501896: predicting Normal_14500 
+2026-11-17 01:16:17.518938: Normal_14500, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:17.662609: predicting Normal_14519 
+2026-11-17 01:16:17.678705: Normal_14519, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:17.822410: predicting Normal_14521 
+2026-11-17 01:16:17.841445: Normal_14521, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:17.983848: predicting Normal_14573 
+2026-11-17 01:16:18.003891: Normal_14573, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:18.137774: predicting Normal_14580 
+2026-11-17 01:16:18.156803: Normal_14580, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:18.292920: predicting Normal_14594 
+2026-11-17 01:16:18.307963: Normal_14594, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:18.450033: predicting Normal_14596 
+2026-11-17 01:16:18.469160: Normal_14596, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:18.611999: predicting Normal_14607 
+2026-11-17 01:16:18.629042: Normal_14607, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:18.769880: predicting Normal_14612 
+2026-11-17 01:16:18.787422: Normal_14612, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:18.924685: predicting Normal_14613 
+2026-11-17 01:16:18.941731: Normal_14613, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:19.080884: predicting Normal_14622 
+2026-11-17 01:16:19.098942: Normal_14622, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:19.241446: predicting Normal_14637 
+2026-11-17 01:16:19.259485: Normal_14637, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:19.397318: predicting Normal_14639 
+2026-11-17 01:16:19.416348: Normal_14639, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:19.561040: predicting Normal_14641 
+2026-11-17 01:16:19.577076: Normal_14641, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:19.714230: predicting Normal_14661 
+2026-11-17 01:16:19.731266: Normal_14661, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:19.881225: predicting Normal_14703 
+2026-11-17 01:16:19.901764: Normal_14703, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:20.073720: predicting Normal_14704 
+2026-11-17 01:16:20.091272: Normal_14704, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:20.231569: predicting Normal_14711 
+2026-11-17 01:16:20.246602: Normal_14711, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:20.385378: predicting Normal_14728 
+2026-11-17 01:16:20.401908: Normal_14728, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:20.539778: predicting Normal_14730 
+2026-11-17 01:16:20.557822: Normal_14730, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:20.695570: predicting Normal_14733 
+2026-11-17 01:16:20.714101: Normal_14733, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:20.850592: predicting Normal_14763 
+2026-11-17 01:16:20.868632: Normal_14763, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:21.005157: predicting Normal_14780 
+2026-11-17 01:16:21.022683: Normal_14780, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:21.159480: predicting Normal_14786 
+2026-11-17 01:16:21.176512: Normal_14786, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:21.317664: predicting Normal_14817 
+2026-11-17 01:16:21.330151: Normal_14817, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:21.470330: predicting Normal_14828 
+2026-11-17 01:16:21.482151: Normal_14828, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:21.630458: predicting Normal_14874 
+2026-11-17 01:16:21.643976: Normal_14874, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:21.778629: predicting Normal_14880 
+2026-11-17 01:16:21.795669: Normal_14880, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:21.942679: predicting Normal_14888 
+2026-11-17 01:16:21.962190: Normal_14888, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:22.091910: predicting Normal_14893 
+2026-11-17 01:16:22.111975: Normal_14893, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:22.252116: predicting Normal_14894 
+2026-11-17 01:16:22.266143: Normal_14894, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:22.404468: predicting Normal_14897 
+2026-11-17 01:16:22.419510: Normal_14897, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:22.556586: predicting Normal_14918 
+2026-11-17 01:16:22.570101: Normal_14918, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:22.707962: predicting Normal_14939 
+2026-11-17 01:16:22.720478: Normal_14939, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:22.850837: predicting Normal_14943 
+2026-11-17 01:16:22.866870: Normal_14943, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:23.000970: predicting Normal_14974 
+2026-11-17 01:16:23.018014: Normal_14974, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:23.147714: predicting Normal_14981 
+2026-11-17 01:16:23.160235: Normal_14981, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:23.302996: predicting Normal_15032 
+2026-11-17 01:16:23.317034: Normal_15032, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:23.451875: predicting Normal_15036 
+2026-11-17 01:16:23.467917: Normal_15036, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:23.599021: predicting Normal_15041 
+2026-11-17 01:16:23.615561: Normal_15041, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:23.753329: predicting Normal_15044 
+2026-11-17 01:16:23.766354: Normal_15044, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:23.904621: predicting Normal_15061 
+2026-11-17 01:16:23.918660: Normal_15061, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:24.059128: predicting Normal_15062 
+2026-11-17 01:16:24.076160: Normal_15062, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:24.211326: predicting Normal_15081 
+2026-11-17 01:16:24.228366: Normal_15081, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:24.367630: predicting Normal_15084 
+2026-11-17 01:16:24.387180: Normal_15084, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:24.527620: predicting Normal_15087 
+2026-11-17 01:16:24.544135: Normal_15087, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:24.685171: predicting Normal_15093 
+2026-11-17 01:16:24.701241: Normal_15093, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:24.838506: predicting Normal_15094 
+2026-11-17 01:16:24.851684: Normal_15094, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:24.987489: predicting Normal_15098 
+2026-11-17 01:16:25.003013: Normal_15098, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:25.136331: predicting Normal_15102 
+2026-11-17 01:16:25.155986: Normal_15102, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:25.298227: predicting Normal_15107 
+2026-11-17 01:16:25.312744: Normal_15107, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:25.447288: predicting Normal_15108 
+2026-11-17 01:16:25.459810: Normal_15108, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:25.597669: predicting Normal_15122 
+2026-11-17 01:16:25.610184: Normal_15122, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:25.749955: predicting Normal_15129 
+2026-11-17 01:16:25.765474: Normal_15129, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:25.895290: predicting Normal_15132 
+2026-11-17 01:16:25.909813: Normal_15132, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:26.040033: predicting Normal_15138 
+2026-11-17 01:16:26.055553: Normal_15138, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:26.189270: predicting Normal_15141 
+2026-11-17 01:16:26.206411: Normal_15141, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:26.343936: predicting Normal_15151 
+2026-11-17 01:16:26.360965: Normal_15151, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:26.513071: predicting Normal_15155 
+2026-11-17 01:16:26.530092: Normal_15155, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:26.673743: predicting Normal_15181 
+2026-11-17 01:16:26.691287: Normal_15181, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:26.829072: predicting Normal_15185 
+2026-11-17 01:16:26.844102: Normal_15185, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:26.989178: predicting Normal_15207 
+2026-11-17 01:16:27.003207: Normal_15207, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:27.149525: predicting Normal_15220 
+2026-11-17 01:16:27.165553: Normal_15220, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:27.299901: predicting Normal_15230 
+2026-11-17 01:16:27.312427: Normal_15230, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:27.453332: predicting Normal_15259 
+2026-11-17 01:16:27.467361: Normal_15259, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:27.606958: predicting Normal_15261 
+2026-11-17 01:16:27.622472: Normal_15261, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:27.757848: predicting Normal_15274 
+2026-11-17 01:16:27.774362: Normal_15274, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:27.917200: predicting Normal_15276 
+2026-11-17 01:16:27.931719: Normal_15276, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:28.064038: predicting Normal_15280 
+2026-11-17 01:16:28.080012: Normal_15280, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:28.211272: predicting Normal_15289 
+2026-11-17 01:16:28.226293: Normal_15289, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:28.362222: predicting Normal_15293 
+2026-11-17 01:16:28.378265: Normal_15293, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:28.512952: predicting Normal_15294 
+2026-11-17 01:16:28.525477: Normal_15294, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:28.660370: predicting Normal_15303 
+2026-11-17 01:16:28.675389: Normal_15303, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:28.816132: predicting Normal_15307 
+2026-11-17 01:16:28.832535: Normal_15307, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:28.983828: predicting Normal_15308 
+2026-11-17 01:16:29.000387: Normal_15308, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:29.145261: predicting Normal_15309 
+2026-11-17 01:16:29.163290: Normal_15309, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:29.299205: predicting Normal_15319 
+2026-11-17 01:16:29.313727: Normal_15319, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:29.453557: predicting Normal_15322 
+2026-11-17 01:16:29.470596: Normal_15322, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:29.600108: predicting Normal_15326 
+2026-11-17 01:16:29.615624: Normal_15326, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:29.752047: predicting Normal_15339 
+2026-11-17 01:16:29.768077: Normal_15339, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:29.904370: predicting Normal_15340 
+2026-11-17 01:16:29.919405: Normal_15340, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:30.059208: predicting Normal_15350 
+2026-11-17 01:16:30.073716: Normal_15350, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:30.210250: predicting Normal_15369 
+2026-11-17 01:16:30.223765: Normal_15369, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:30.358208: predicting Normal_15377 
+2026-11-17 01:16:30.373730: Normal_15377, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:30.507757: predicting Normal_15399 
+2026-11-17 01:16:30.523274: Normal_15399, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:30.657079: predicting Normal_15402 
+2026-11-17 01:16:30.671600: Normal_15402, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:30.805856: predicting Normal_15404 
+2026-11-17 01:16:30.820375: Normal_15404, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:30.955544: predicting Normal_15409 
+2026-11-17 01:16:30.973577: Normal_15409, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:31.118633: predicting Normal_15446 
+2026-11-17 01:16:31.134152: Normal_15446, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:31.272601: predicting Normal_15447 
+2026-11-17 01:16:31.288641: Normal_15447, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:31.430866: predicting Normal_15451 
+2026-11-17 01:16:31.443381: Normal_15451, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:31.578012: predicting Normal_15453 
+2026-11-17 01:16:31.595034: Normal_15453, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:31.730915: predicting Normal_15457 
+2026-11-17 01:16:31.745933: Normal_15457, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:31.886233: predicting Normal_15460 
+2026-11-17 01:16:31.898749: Normal_15460, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:32.030846: predicting Normal_15466 
+2026-11-17 01:16:32.044363: Normal_15466, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:32.184154: predicting Normal_15472 
+2026-11-17 01:16:32.202712: Normal_15472, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:32.337899: predicting Normal_15476 
+2026-11-17 01:16:32.353408: Normal_15476, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:32.485660: predicting Normal_15484 
+2026-11-17 01:16:32.502680: Normal_15484, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:32.637252: predicting Normal_15487 
+2026-11-17 01:16:32.650765: Normal_15487, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:32.780741: predicting Normal_15492 
+2026-11-17 01:16:32.796269: Normal_15492, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:32.932451: predicting Normal_15503 
+2026-11-17 01:16:32.945462: Normal_15503, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:33.080817: predicting Normal_15508 
+2026-11-17 01:16:33.095330: Normal_15508, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:33.229878: predicting Normal_15534 
+2026-11-17 01:16:33.247916: Normal_15534, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:33.389635: predicting Normal_15552 
+2026-11-17 01:16:33.408698: Normal_15552, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:33.550647: predicting Normal_15576 
+2026-11-17 01:16:33.569730: Normal_15576, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:33.705455: predicting Normal_15589 
+2026-11-17 01:16:33.719606: Normal_15589, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:33.851394: predicting Normal_15592 
+2026-11-17 01:16:33.868441: Normal_15592, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:34.001299: predicting Normal_15602 
+2026-11-17 01:16:34.017966: Normal_15602, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:34.155190: predicting Normal_15605 
+2026-11-17 01:16:34.173272: Normal_15605, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:34.306537: predicting Normal_15616 
+2026-11-17 01:16:34.322054: Normal_15616, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:34.456756: predicting Normal_15629 
+2026-11-17 01:16:34.472275: Normal_15629, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:34.612420: predicting Normal_15639 
+2026-11-17 01:16:34.623935: Normal_15639, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:34.754117: predicting Normal_15641 
+2026-11-17 01:16:34.768594: Normal_15641, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:34.898363: predicting Normal_15643 
+2026-11-17 01:16:34.915386: Normal_15643, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:35.045666: predicting Normal_15644 
+2026-11-17 01:16:35.063189: Normal_15644, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:35.196749: predicting Normal_15656 
+2026-11-17 01:16:35.213790: Normal_15656, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:35.355248: predicting Normal_15664 
+2026-11-17 01:16:35.373276: Normal_15664, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:35.510345: predicting Normal_15666 
+2026-11-17 01:16:35.530387: Normal_15666, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:35.671151: predicting Normal_15691 
+2026-11-17 01:16:35.687742: Normal_15691, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:35.833686: predicting Normal_15723 
+2026-11-17 01:16:35.853722: Normal_15723, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:35.991120: predicting Normal_15744 
+2026-11-17 01:16:36.009684: Normal_15744, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:36.146407: predicting Normal_15745 
+2026-11-17 01:16:36.163916: Normal_15745, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:36.314239: predicting Normal_15758 
+2026-11-17 01:16:36.328274: Normal_15758, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:36.460716: predicting Normal_15784 
+2026-11-17 01:16:36.480283: Normal_15784, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:36.621238: predicting Normal_15800 
+2026-11-17 01:16:36.636270: Normal_15800, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:36.770002: predicting Normal_15810 
+2026-11-17 01:16:36.784523: Normal_15810, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:36.922434: predicting Normal_15831 
+2026-11-17 01:16:36.936467: Normal_15831, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:37.069265: predicting Normal_15847 
+2026-11-17 01:16:37.083776: Normal_15847, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:37.221573: predicting Normal_15855 
+2026-11-17 01:16:37.237614: Normal_15855, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:37.376318: predicting Normal_15874 
+2026-11-17 01:16:37.389832: Normal_15874, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:37.528273: predicting Normal_15908 
+2026-11-17 01:16:37.543784: Normal_15908, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:37.677341: predicting Normal_15911 
+2026-11-17 01:16:37.695364: Normal_15911, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:37.829238: predicting Normal_15912 
+2026-11-17 01:16:37.848415: Normal_15912, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:37.999049: predicting Normal_15913 
+2026-11-17 01:16:38.017600: Normal_15913, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:38.152305: predicting Normal_15918 
+2026-11-17 01:16:38.169332: Normal_15918, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:38.303034: predicting Normal_15924 
+2026-11-17 01:16:38.316574: Normal_15924, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:38.453115: predicting Normal_15925 
+2026-11-17 01:16:38.466151: Normal_15925, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:38.603845: predicting Normal_15933 
+2026-11-17 01:16:38.617197: Normal_15933, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:38.755839: predicting Normal_15937 
+2026-11-17 01:16:38.769370: Normal_15937, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:38.910667: predicting Normal_15955 
+2026-11-17 01:16:38.926718: Normal_15955, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:39.060444: predicting Normal_15962 
+2026-11-17 01:16:39.073956: Normal_15962, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:39.204296: predicting Normal_15979 
+2026-11-17 01:16:39.220291: Normal_15979, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:39.353462: predicting Normal_15998 
+2026-11-17 01:16:39.368506: Normal_15998, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:39.507704: predicting Normal_16007 
+2026-11-17 01:16:39.521180: Normal_16007, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:39.657453: predicting Normal_16015 
+2026-11-17 01:16:39.675375: Normal_16015, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:39.803889: predicting Normal_16027 
+2026-11-17 01:16:39.817608: Normal_16027, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:39.955338: predicting Normal_16029 
+2026-11-17 01:16:39.973454: Normal_16029, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:40.118096: predicting Normal_16034 
+2026-11-17 01:16:40.137292: Normal_16034, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:40.275662: predicting Normal_16054 
+2026-11-17 01:16:40.294202: Normal_16054, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:40.427052: predicting Normal_16060 
+2026-11-17 01:16:40.442571: Normal_16060, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:40.573882: predicting Normal_16106 
+2026-11-17 01:16:40.590909: Normal_16106, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:40.731151: predicting Normal_16108 
+2026-11-17 01:16:40.748182: Normal_16108, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:40.878342: predicting Normal_16118 
+2026-11-17 01:16:40.893850: Normal_16118, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:41.031087: predicting Normal_16132 
+2026-11-17 01:16:41.045610: Normal_16132, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:41.178671: predicting Normal_16157 
+2026-11-17 01:16:41.194186: Normal_16157, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:41.327552: predicting Normal_16178 
+2026-11-17 01:16:41.348601: Normal_16178, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:41.500289: predicting Normal_16186 
+2026-11-17 01:16:41.519832: Normal_16186, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:41.668015: predicting Normal_16201 
+2026-11-17 01:16:41.687048: Normal_16201, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:41.827828: predicting Normal_16233 
+2026-11-17 01:16:41.845858: Normal_16233, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:41.988360: predicting Normal_16271 
+2026-11-17 01:16:42.006904: Normal_16271, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:42.139239: predicting Normal_16293 
+2026-11-17 01:16:42.158279: Normal_16293, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:42.298490: predicting Normal_16303 
+2026-11-17 01:16:42.318325: Normal_16303, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:42.456847: predicting Normal_16306 
+2026-11-17 01:16:42.474366: Normal_16306, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:42.615505: predicting Normal_16307 
+2026-11-17 01:16:42.633126: Normal_16307, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:42.773414: predicting Normal_16318 
+2026-11-17 01:16:42.790952: Normal_16318, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:42.932346: predicting Normal_16321 
+2026-11-17 01:16:42.951377: Normal_16321, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:43.091067: predicting Normal_16325 
+2026-11-17 01:16:43.109613: Normal_16325, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:43.248853: predicting Normal_16328 
+2026-11-17 01:16:43.265890: Normal_16328, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:43.399336: predicting Normal_16331 
+2026-11-17 01:16:43.413363: Normal_16331, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:43.553562: predicting Normal_16348 
+2026-11-17 01:16:43.570593: Normal_16348, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:43.705524: predicting Normal_16353 
+2026-11-17 01:16:43.722486: Normal_16353, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:43.856266: predicting Normal_16357 
+2026-11-17 01:16:43.872774: Normal_16357, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:44.003575: predicting Normal_16396 
+2026-11-17 01:16:44.020164: Normal_16396, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:44.152846: predicting Normal_16402 
+2026-11-17 01:16:44.169887: Normal_16402, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:44.307896: predicting Normal_16404 
+2026-11-17 01:16:44.321928: Normal_16404, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:44.453892: predicting Normal_16405 
+2026-11-17 01:16:44.471575: Normal_16405, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:44.612229: predicting Normal_16410 
+2026-11-17 01:16:44.629369: Normal_16410, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:44.774011: predicting Normal_16413 
+2026-11-17 01:16:44.792618: Normal_16413, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:44.926560: predicting Normal_16414 
+2026-11-17 01:16:44.939976: Normal_16414, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:45.068679: predicting Normal_16423 
+2026-11-17 01:16:45.082192: Normal_16423, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:45.213929: predicting Normal_16442 
+2026-11-17 01:16:45.228966: Normal_16442, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:45.368694: predicting Normal_16447 
+2026-11-17 01:16:45.383209: Normal_16447, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:45.519423: predicting Normal_16451 
+2026-11-17 01:16:45.537465: Normal_16451, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:45.674525: predicting Normal_16466 
+2026-11-17 01:16:45.690553: Normal_16466, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:45.825454: predicting Normal_16472 
+2026-11-17 01:16:45.842044: Normal_16472, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:45.972859: predicting Normal_16477 
+2026-11-17 01:16:45.987423: Normal_16477, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:46.120419: predicting Normal_16480 
+2026-11-17 01:16:46.137458: Normal_16480, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:46.271135: predicting Normal_16502 
+2026-11-17 01:16:46.289181: Normal_16502, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:46.426071: predicting Normal_16509 
+2026-11-17 01:16:46.439588: Normal_16509, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:46.580810: predicting Normal_16517 
+2026-11-17 01:16:46.597850: Normal_16517, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:46.729023: predicting Normal_16534 
+2026-11-17 01:16:46.746595: Normal_16534, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:46.885265: predicting Normal_16548 
+2026-11-17 01:16:46.903359: Normal_16548, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:47.045645: predicting Normal_16555 
+2026-11-17 01:16:47.063731: Normal_16555, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:47.210160: predicting Normal_16560 
+2026-11-17 01:16:47.226185: Normal_16560, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:47.355707: predicting Normal_16568 
+2026-11-17 01:16:47.370229: Normal_16568, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:47.513297: predicting Normal_16579 
+2026-11-17 01:16:47.527846: Normal_16579, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:47.675626: predicting Normal_16604 
+2026-11-17 01:16:47.692159: Normal_16604, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:47.837395: predicting Normal_16612 
+2026-11-17 01:16:47.853952: Normal_16612, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:47.987267: predicting Normal_16616 
+2026-11-17 01:16:48.002782: Normal_16616, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:48.142764: predicting Normal_16623 
+2026-11-17 01:16:48.156805: Normal_16623, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:48.297376: predicting Normal_16633 
+2026-11-17 01:16:48.311531: Normal_16633, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:48.443781: predicting Normal_16636 
+2026-11-17 01:16:48.461836: Normal_16636, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:48.594054: predicting Normal_16637 
+2026-11-17 01:16:48.608090: Normal_16637, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:48.742259: predicting Normal_16641 
+2026-11-17 01:16:48.758292: Normal_16641, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:48.898872: predicting Normal_16670 
+2026-11-17 01:16:48.912385: Normal_16670, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:49.049012: predicting Normal_16688 
+2026-11-17 01:16:49.069003: Normal_16688, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:49.216506: predicting Normal_16689 
+2026-11-17 01:16:49.234154: Normal_16689, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:49.375993: predicting Normal_16690 
+2026-11-17 01:16:49.394527: Normal_16690, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:49.538134: predicting Normal_16693 
+2026-11-17 01:16:49.554654: Normal_16693, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:49.692896: predicting Normal_16700 
+2026-11-17 01:16:49.708927: Normal_16700, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:49.845418: predicting Normal_16717 
+2026-11-17 01:16:49.861966: Normal_16717, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:50.002707: predicting Normal_16724 
+2026-11-17 01:16:50.017274: Normal_16724, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:50.151514: predicting Normal_16745 
+2026-11-17 01:16:50.170542: Normal_16745, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:50.306088: predicting Normal_16755 
+2026-11-17 01:16:50.319123: Normal_16755, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:50.454016: predicting Normal_16785 
+2026-11-17 01:16:50.471574: Normal_16785, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:50.601758: predicting Normal_16786 
+2026-11-17 01:16:50.618304: Normal_16786, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:50.748423: predicting Normal_16795 
+2026-11-17 01:16:50.767462: Normal_16795, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:50.903257: predicting Normal_16805 
+2026-11-17 01:16:50.917294: Normal_16805, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:51.051474: predicting Normal_16809 
+2026-11-17 01:16:51.063992: Normal_16809, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:51.194486: predicting Normal_16816 
+2026-11-17 01:16:51.209519: Normal_16816, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:51.353375: predicting Normal_16833 
+2026-11-17 01:16:51.372759: Normal_16833, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:51.512350: predicting Normal_16858 
+2026-11-17 01:16:51.532546: Normal_16858, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:51.669315: predicting Normal_16865 
+2026-11-17 01:16:51.689660: Normal_16865, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:51.827415: predicting Normal_16877 
+2026-11-17 01:16:51.840987: Normal_16877, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:51.970523: predicting Normal_16885 
+2026-11-17 01:16:51.987549: Normal_16885, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:52.119848: predicting Normal_16887 
+2026-11-17 01:16:52.137401: Normal_16887, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:52.277353: predicting Normal_16900 
+2026-11-17 01:16:52.293871: Normal_16900, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:52.432525: predicting Normal_16901 
+2026-11-17 01:16:52.448691: Normal_16901, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:52.583280: predicting Normal_16903 
+2026-11-17 01:16:52.597311: Normal_16903, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:52.731435: predicting Normal_16908 
+2026-11-17 01:16:52.745452: Normal_16908, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:52.883930: predicting Normal_16926 
+2026-11-17 01:16:52.901958: Normal_16926, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:53.035183: predicting Normal_16933 
+2026-11-17 01:16:53.051318: Normal_16933, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:53.183046: predicting Normal_16941 
+2026-11-17 01:16:53.201087: Normal_16941, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:53.346447: predicting Normal_16945 
+2026-11-17 01:16:53.358963: Normal_16945, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:53.493929: predicting Normal_16946 
+2026-11-17 01:16:53.515910: Normal_16946, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:53.663227: predicting Normal_16964 
+2026-11-17 01:16:53.681300: Normal_16964, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:53.825396: predicting Normal_16974 
+2026-11-17 01:16:53.842929: Normal_16974, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:53.981860: predicting Normal_16983 
+2026-11-17 01:16:53.995902: Normal_16983, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:54.124141: predicting Normal_16987 
+2026-11-17 01:16:54.138164: Normal_16987, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:54.269376: predicting Normal_16988 
+2026-11-17 01:16:54.285354: Normal_16988, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:54.417186: predicting Normal_16998 
+2026-11-17 01:16:54.431226: Normal_16998, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:54.562715: predicting Normal_17001 
+2026-11-17 01:16:54.577748: Normal_17001, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:54.715497: predicting Normal_17003 
+2026-11-17 01:16:54.736129: Normal_17003, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:54.875933: predicting Normal_17004 
+2026-11-17 01:16:54.891962: Normal_17004, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:55.023838: predicting Normal_17010 
+2026-11-17 01:16:55.041891: Normal_17010, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:55.181112: predicting Normal_17021 
+2026-11-17 01:16:55.196862: Normal_17021, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:16:55.331516: predicting Normal_17029 
+2026-11-17 01:16:55.348546: Normal_17029, shape torch.Size([1, 1, 512, 512]), rank 0 
+2026-11-17 01:17:07.505346: Validation complete 
+2026-11-17 01:17:07.514355: Mean Validation Dice:  0.3924684584904568 
