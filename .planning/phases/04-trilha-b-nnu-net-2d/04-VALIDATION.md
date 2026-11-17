@@ -158,7 +158,7 @@ desta fase importa `nnunetv2`**.
 | Behavior | Requirement | Why Manual | Test Instructions |
 |---|---|---|---|
 | Curva de treino plausível | SEG-03 | Julgamento visual; uma curva que não sai do chão é sinal de normalização errada (typo em `channel_names` caindo em z-score) | Abrir `progress.png` da execução de referência (checkpoint do 04-03) |
-| Dice do nnU-Net na faixa do da U-Net | SEG-03 | **Sanidade, nunca resultado** (P5): os números do artigo saem todos da Phase 5 | Comparar `summary_validacao_nnunet.json` com o 0,8432 de `tcc-runs/unet-base-20261114-193853/` |
+| Dice do nnU-Net na faixa do da U-Net | SEG-03 | **Sanidade, nunca resultado** (P5): os números do artigo saem todos da Phase 5 | Comparar `summary_validacao_nnunet.json` com o 0,8487 de `tcc-runs/unet-base-20261115-202130/` |
 | Máscaras das duas arquiteturas na mesma grade | SEG-03 | Inspeção visual lado a lado | Abrir 3-4 `.npy` de `predicoes/validacao/mascara/Bleeding/` das duas execuções |
 | `C:\dev\uvv\tcc-runs` excluído do Defender | — | Ação da usuária no SO; antivírus segurando handle num `.b2nd` é modo conhecido de queda (§8.5) | Cobrado no `checkpoint:decision` do 04-02 |
 | Orçamento de épocas à luz do tempo medido | SEG-03 / D-53 | Decisão de protocolo (muda uma frase do artigo), não de implementação | `checkpoint:decision` do 04-02, com a extrapolação na mão |

@@ -219,8 +219,9 @@ Ver `<deferred>` — o todo da guarda declarativa foi revisto e **não** foi dob
 - `.planning/REQUIREMENTS.md` — SEG-03 (esta fase); SEG-04b e AVAL-* (Phase 5, não aqui).
 
 ### Artefatos da Phase 3 com que o nnU-Net será comparado
-- `C:/dev/uvv/tcc-runs/unet-base-20261114-193853/` — execução de referência da U-Net: melhor
-  Dice de validação 0,8432 (época 50 de 65), limiar calibrado 0,30, taxa de FP 0,0437.
+- `C:/dev/uvv/tcc-runs/unet-base-20261115-202130/` — execução de referência da U-Net: melhor
+  Dice de validação 0,8487 (época 64 de 79), limiar calibrado 0,45, taxa de FP 0,0331.
+  (Substitui a execução de 14/11, perdida; ver `04-RECUPERACAO.md`.)
   `predicoes/validacao/` já tem as 997 máscaras e os mapas de probabilidade.
 - `04-experimentos/configuracoes/unet-base.yaml` — a configuração citável da U-Net; o
   equivalente do nnU-Net é o `plans.json` que a D-50 manda versionar.
