@@ -25,6 +25,21 @@ ONDE O ARQUIVO É GRAVADO, E POR QUE NOS DOIS LUGARES
   é pequeno, e é o artefato que prova o critério 2 do ROADMAP para quem lê o
   repositório sem ter `tcc-runs`.
 
+MESMA SELEÇÃO, MESMOS PARÂMETROS, E CONFERÊNCIA CONTRA O ÍNDICE (WR-01)
+-----------------------------------------------------------------------
+A seleção dos casos é a MESMA função da conversão (`selecionar_casos`) e com os
+MESMOS parâmetros: semente e CSV saem da configuração versionada
+(`--config`/`--set`), como em `conversao.py`. Antes, este módulo chamava a
+seleção com a semente padrão e o CSV padrão, e um `--set semente=...` na
+conversão produziria um `imagesTr` que este arquivo não descreve.
+
+No modo raw (padrão), o `conversao.csv` gravado pela conversão é a fonte
+auditável: o `{case_id: split}` derivado do `splits_final.json` é conferido
+contra ele ANTES de gravar qualquer destino, e qualquer divergência — ou o
+índice ausente — é erro, sem nada escrito (D-18, falha fechada). No modo
+`--sem-raw` a conferência não roda: é o uso do 04-01, em que o dataset pode
+ainda não existir.
+
 O QUE ESTE MÓDULO **NÃO** GARANTE
 ----------------------------------
 Que o treino usou esta partição. Os três modos de falha conhecidos —
@@ -40,6 +55,7 @@ redundante.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from collections.abc import Sequence
@@ -51,7 +67,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from nnunet_trilha_b import caminhos  # noqa: E402
-from nnunet_trilha_b.conversao import case_id_de, selecionar_casos  # noqa: E402
+from nnunet_trilha_b.conversao import (  # noqa: E402
+    CONFIGURACAO_PADRAO,
+    case_id_de,
+    selecionar_casos,
+)
+from treinamento.configuracao import carregar_configuracao  # noqa: E402
 from treinamento.dados import RegistroSplit, carregar_split  # noqa: E402
 
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
@@ -117,6 +138,51 @@ def escrever_splits(destino: Path, splits: list[dict[str, list[str]]]) -> None:
         fh.write(texto)
 
 
+_SPLIT_DA_CHAVE = {"train": "treino", "val": "validacao"}
+
+
+def conferir_contra_conversao(
+    pasta_dataset: Path, splits: list[dict[str, list[str]]]
+) -> None:
+    """Falha fechado se o `splits_final.json` divergir do `conversao.csv` (WR-01).
+
+    O `conversao.csv` descreve o que de fato está em `imagesTr`; um
+    `splits_final.json` que discorde dele treinaria numa partição que nenhum
+    artefato registra.
+    """
+    indice = Path(pasta_dataset) / caminhos.ARQUIVO_INDICE_CONVERSAO
+    if not indice.is_file():
+        raise ValueError(
+            f"conversao.csv ausente em {indice}: sem o índice da conversão não há "
+            "contra o que conferir o splits_final.json. Converta o dataset antes, "
+            "ou use --sem-raw para gerar só a cópia versionada."
+        )
+    with indice.open(encoding="utf-8", newline="") as fh:
+        do_indice = {linha["case_id"]: linha["split"] for linha in csv.DictReader(fh)}
+
+    dos_splits: dict[str, str] = {}
+    for chave, nome_split in _SPLIT_DA_CHAVE.items():
+        for case_id in splits[0][chave]:
+            dos_splits[case_id] = nome_split
+
+    divergentes = sorted(
+        case_id
+        for case_id in set(do_indice) | set(dos_splits)
+        if do_indice.get(case_id) != dos_splits.get(case_id)
+    )
+    if divergentes:
+        exemplos = [
+            f"{case_id}: conversao.csv={do_indice.get(case_id)!r}, "
+            f"splits={dos_splits.get(case_id)!r}"
+            for case_id in divergentes[:3]
+        ]
+        raise ValueError(
+            f"splits_final.json diverge do conversao.csv em {indice}: "
+            f"{len(divergentes)} case_id divergentes, por exemplo {exemplos}. "
+            "Conversão e splits precisam da mesma semente e do mesmo CSV."
+        )
+
+
 def construir_parser() -> argparse.ArgumentParser:
     """Parser da CLI, exposto para que o teste o exercite sem subprocesso."""
     parser = argparse.ArgumentParser(
@@ -126,9 +192,18 @@ def construir_parser() -> argparse.ArgumentParser:
         )
     )
     parser.add_argument(
+        "--config",
+        default=CONFIGURACAO_PADRAO,
+        help="YAML do experimento; dele saem a semente e o CSV, como na conversão",
+    )
+    parser.add_argument(
         "--csv",
-        default=str(CAMINHO_SPLIT_PADRAO),
-        help="split interno congelado (D-22); o split `teste` é inalcançável daqui",
+        default=None,
+        help=(
+            "split interno congelado (D-22); por padrão, o declarado em "
+            "preprocessamento.caminho_split_interno. O split `teste` é "
+            "inalcançável daqui"
+        ),
     )
     parser.add_argument(
         "--destino-raw",
@@ -145,8 +220,17 @@ def construir_parser() -> argparse.ArgumentParser:
         help=(
             "gerar apenas a cópia versionada em 02-dados/splits/nnunet/. Existe "
             "para que o artefato do critério 2 possa ser produzido antes de o "
-            "dataset ser convertido, numa máquina sem as raízes do nnU-Net."
+            "dataset ser convertido, numa máquina sem as raízes do nnU-Net. "
+            "Neste modo a conferência contra o conversao.csv não roda."
         ),
+    )
+    parser.add_argument(
+        "--set",
+        dest="overrides",
+        action="append",
+        default=[],
+        metavar="CHAVE=VALOR",
+        help="override de configuração, repetível. Chave inexistente é erro.",
     )
     return parser
 
@@ -155,17 +239,19 @@ def principal(argumentos: list[str] | None = None) -> int:
     parser = construir_parser()
     opcoes = parser.parse_args(argumentos)
 
-    caminho_csv = Path(opcoes.csv)
+    config = carregar_configuracao(opcoes.config, opcoes.overrides)
+    caminho_csv = Path(opcoes.csv or config.preprocessamento.caminho_split_interno)
     if not caminho_csv.is_absolute():
         caminho_csv = (RAIZ_REPOSITORIO / caminho_csv).resolve()
 
     # `carregar_split`, nunca `ler_registros`: a guarda da D-22 mora na
     # primeira. A seleção é a MESMA função da conversão, e não uma cópia — um
     # splits_final.json que discordasse do conteúdo de `imagesTr` quebraria o
-    # treino com um KeyError no melhor caso.
+    # treino com um KeyError no melhor caso. E com a MESMA semente (WR-01).
     selecionados = selecionar_casos(
         carregar_split(caminho_csv, "treino"),
         carregar_split(caminho_csv, "validacao"),
+        semente=config.semente,
     )
     splits = gerar_splits(
         [r for r in selecionados if r.split == "treino"],
@@ -179,6 +265,8 @@ def principal(argumentos: list[str] | None = None) -> int:
             if opcoes.destino_raw
             else caminhos.pasta_dataset(caminhos.raiz_raw())
         )
+        # Antes do laço de escrita: se diverge, nada é gravado.
+        conferir_contra_conversao(pasta, splits)
         destinos.append(pasta / caminhos.ARQUIVO_SPLITS)
 
     for destino in destinos:
