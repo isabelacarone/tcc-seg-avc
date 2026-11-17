@@ -197,26 +197,34 @@ def _epoca_do_checkpoint(fold: Path) -> int:
     registra o que foi pedido (`num_epochs`) e entra só como segunda opção.
     Nenhuma das duas presentes é erro: um número inventado aqui seria
     proveniência falsa, que é pior que exportação recusada.
+
+    TODOS os logs são lidos, e vale o maior `Epoch` (WR-03). Escolher "o
+    último log" por nome não serve: o nnU-Net 2.8.1 nomeia o arquivo
+    `training_log_%d_%d_%d_...` com mês/dia SEM zero à esquerda, então
+    `..._11_9_...` ordena depois de `..._11_16_...`; e cada retomada com `--c`
+    abre um log novo, espalhando as épocas por vários arquivos — a rodada do
+    04-03 deixou quatro. Um log sem nenhuma linha `Epoch` (reexecução `--val`)
+    simplesmente não contribui.
     """
-    logs = sorted(fold.glob(PADRAO_LOG_TREINO))
-    if logs:
+    numeros: list[int] = []
+    for log in fold.glob(PADRAO_LOG_TREINO):
         # A linha real tem CARIMBO DE TEMPO e espaço à direita
         # (`2026-11-15 20:11:16.573020: Epoch 0 `), e não `Epoch 0` sozinho —
         # conferido sobre a saída real da rodada de 1 época, não suposto. Uma
         # âncora `^Epoch` nunca casaria, e o módulo cairia sempre no
         # `debug.json`, que registra o que foi PEDIDO e não o que correu.
-        numeros = [
+        numeros.extend(
             int(achado)
             for achado in re.findall(
                 r"Epoch (\d+)\s*$",
-                logs[-1].read_text(encoding="utf-8", errors="replace"),
+                log.read_text(encoding="utf-8", errors="replace"),
                 flags=re.MULTILINE,
             )
-        ]
-        if numeros:
-            # O nnU-Net numera a partir de zero: a última linha `Epoch 249` são
-            # 250 épocas executadas.
-            return max(numeros) + 1
+        )
+    if numeros:
+        # O nnU-Net numera a partir de zero: a última linha `Epoch 249` são
+        # 250 épocas executadas.
+        return max(numeros) + 1
 
     caminho_debug = fold / ARQUIVO_DEBUG
     if caminho_debug.is_file():
@@ -232,20 +240,32 @@ def _epoca_do_checkpoint(fold: Path) -> int:
 
 
 def _device_do_treino(fold: Path) -> str:
-    """Dispositivo da RODADA, do `debug.json` ou do log. Ausência é erro."""
+    """Dispositivo da RODADA, do `debug.json` ou dos logs. Ausência é erro.
+
+    Os logs são lidos TODOS, sem depender da ordem dos nomes (mesmo motivo da
+    `_epoca_do_checkpoint`, WR-03). Dois devices diferentes entre retomadas
+    também é erro: o artefato só tem lugar para um.
+    """
     caminho_debug = fold / ARQUIVO_DEBUG
     if caminho_debug.is_file():
         debug = json.loads(caminho_debug.read_text(encoding="utf-8"))
         if debug.get("device"):
             return str(debug["device"])
 
-    logs = sorted(fold.glob(PADRAO_LOG_TREINO))
-    for log in reversed(logs):
-        achado = re.search(
-            r"Using device:\s*(\S+)", log.read_text(encoding="utf-8", errors="replace")
+    devices = {
+        achado
+        for log in fold.glob(PADRAO_LOG_TREINO)
+        for achado in re.findall(
+            r"Using device:\s*(\S+)",
+            log.read_text(encoding="utf-8", errors="replace"),
         )
-        if achado:
-            return achado.group(1)
+    }
+    if len(devices) == 1:
+        return devices.pop()
+    if len(devices) > 1:
+        raise ValueError(
+            f"os logs de {fold} registram devices diferentes: {sorted(devices)}"
+        )
 
     raise ValueError(
         f"não foi possível ler o device da rodada em {fold} (nem "
