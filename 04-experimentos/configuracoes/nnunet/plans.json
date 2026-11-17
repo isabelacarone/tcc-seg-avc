@@ -195,13 +195,13 @@
     "label_manager": "LabelManager",
     "foreground_intensity_properties_per_channel": {
         "0": {
-            "max": 1622.0,
-            "mean": 47.516798931771255,
-            "median": 47.0,
+            "max": 1356.0,
+            "mean": 51.46570313540418,
+            "median": 51.0,
             "min": -146.0,
-            "percentile_00_5": 9.0,
-            "percentile_99_5": 88.0,
-            "std": 20.055613030624706
+            "percentile_00_5": 15.0,
+            "percentile_99_5": 89.0,
+            "std": 18.675936920049523
         }
     }
 }
