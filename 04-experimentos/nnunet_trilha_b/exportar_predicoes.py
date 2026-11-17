@@ -51,9 +51,14 @@ exportador e não a rodada, e é a rodada que a Phase 5 precisa saber como foi
 produzida. Pela mesma razão `epoca_do_checkpoint`, `patch_size`, `batch_size` e
 `device` são **lidos** dos artefatos do treino, nunca digitados.
 
-Falha fechada (D-18): nenhum `try/except` largo. `.npz` ausente, `case_id` fora
-do `conversao.csv`, dtype ou forma inesperados **param** a exportação, com o
-valor recebido na mensagem.
+Falha fechada (D-18): nenhum `try/except` largo. **Param** a exportação, com o
+valor recebido na mensagem: `.npz` ausente; `case_id` fora do `conversao.csv`;
+caso cujo split no índice não é `validacao` (WR-04); conjunto exportado
+diferente do conjunto de validação do índice — validação interrompida ou
+sobrando caso (WR-04), conferido ANTES de gravar qualquer arquivo;
+`checkpoint_final.pth` ausente (WR-05); `torch_version` ausente do
+`debug.json` (IN-01); dtype ou forma inesperados; e máscara que não é
+`probabilidade > 0,5` (IN-02).
 """
 
 from __future__ import annotations
@@ -69,7 +74,6 @@ from typing import Any
 
 import numpy as np
 import SimpleITK as sitk
-import torch
 
 # Rodado como script, o Python põe `04-experimentos/nnunet_trilha_b/` em
 # sys.path[0] e `from treinamento...` não resolve. Mesma consequência da D-16
@@ -273,6 +277,55 @@ def _device_do_treino(fold: Path) -> str:
     )
 
 
+def _torch_da_rodada(fold: Path) -> str:
+    """Versão do torch da RODADA, do `debug.json["torch_version"]` (IN-01).
+
+    `torch.__version__` deste processo descreveria o exportador, não o treino.
+    Ausência é erro: proveniência inventada é pior que exportação recusada.
+    """
+    caminho_debug = fold / ARQUIVO_DEBUG
+    if caminho_debug.is_file():
+        debug = json.loads(caminho_debug.read_text(encoding="utf-8"))
+        if debug.get("torch_version"):
+            return str(debug["torch_version"])
+    raise ValueError(
+        f"não foi possível ler 'torch_version' de {caminho_debug}; o "
+        f"{ARQUIVO_DEBUG} da rodada é a única fonte da versão do torch do treino"
+    )
+
+
+def _exigir_checkpoint(fold: Path) -> Path:
+    """`fold/checkpoint_final.pth` existe, ou a rodada não terminou (WR-05, D-56)."""
+    caminho = fold / NOME_CHECKPOINT
+    if not caminho.is_file():
+        raise FileNotFoundError(
+            f"checkpoint ausente em {caminho}; o nnUNetTrainer só o grava ao "
+            "fim do treino, e a D-56 fixa o checkpoint final como o avaliado"
+        )
+    return caminho
+
+
+def _exigir_coerencia(
+    mascara: np.ndarray, probabilidade: np.ndarray, case_id: str
+) -> None:
+    """Máscara == `probabilidade > 0,5`, salvo empate exato em 0,5 (IN-02).
+
+    Com duas classes, o `argmax` do nnU-Net é `p1 > 0,5` exceto em `p1 == 0,5`,
+    onde qualquer lado é legítimo. Guarda contra probabilidade transposta ou de
+    outro caso, que passa na checagem de forma em 512×512.
+    """
+    divergentes = ((probabilidade > 0.5) != mascara.astype(bool)) & (
+        probabilidade != 0.5
+    )
+    quantidade = int(divergentes.sum())
+    if quantidade:
+        raise ValueError(
+            f"o caso {case_id!r} tem {quantidade} pixels em que a máscara "
+            "exportada não é probabilidade > 0,5; máscara e .npz não descrevem "
+            "a mesma predição"
+        )
+
+
 def _ler_mascara(caminho: Path) -> np.ndarray:
     """NIfTI do nnU-Net → `uint8` 2D em {0,1}, com validação fechada."""
     arranjo = sitk.GetArrayFromImage(sitk.ReadImage(str(caminho)))
@@ -326,7 +379,11 @@ def _gravar_npy(caminho: Path, arranjo: np.ndarray) -> None:
 
 
 def _metadados(
-    raiz_validacao: Path, *, n_imagens: int, caminho_split: Path
+    raiz_validacao: Path,
+    *,
+    n_imagens: int,
+    caminho_split: Path,
+    caminho_checkpoint: Path,
 ) -> dict[str, Any]:
     """As 14 chaves da U-Net, na ordem, mais as onze do nnU-Net."""
     fold, base = _pasta_execucao(raiz_validacao)
@@ -336,10 +393,11 @@ def _metadados(
     herdadas = {
         # NUNCA 0,5: ver o bloco em caixa alta da docstring do módulo.
         "limiar": None,
-        "checkpoint": NOME_CHECKPOINT,
+        # Caminho COMPLETO, mesma semântica da U-Net (WR-05).
+        "checkpoint": str(caminho_checkpoint),
         "epoca_do_checkpoint": _epoca_do_checkpoint(fold),
         "commit_git": commit_git(RAIZ_REPOSITORIO)["commit"],
-        "versao_torch": str(torch.__version__),
+        "versao_torch": _torch_da_rodada(fold),
         "split": inferencia.SPLIT_COM_PROBABILIDADE,
         "n_imagens": n_imagens,
         "device": _device_do_treino(fold),
@@ -401,9 +459,17 @@ def exportar(
     split = inferencia.SPLIT_COM_PROBABILIDADE
     raiz_split = destino / inferencia.SUBPASTA_PREDICOES / split
     inferencia.exigir_predicoes_ausentes(raiz_split, forcar)
+    # Antes do laço: falhar cedo, sem nenhum `.npy` gravado.
+    caminho_checkpoint = _exigir_checkpoint(_pasta_execucao(raiz_validacao)[0])
+    _torch_da_rodada(_pasta_execucao(raiz_validacao)[0])
 
-    linhas: list[dict[str, str]] = []
-    for caminho_nifti in sorted(raiz_validacao.glob("*.nii.gz")):
+    niftis = sorted(raiz_validacao.glob("*.nii.gz"))
+    if not niftis:
+        raise ValueError(
+            f"nenhum .nii.gz encontrado em {raiz_validacao}; não há o que exportar"
+        )
+    preditos: dict[str, Path] = {}
+    for caminho_nifti in niftis:
         case_id = caminho_nifti.name.removesuffix(".nii.gz")
         registro = indice.get(case_id)
         if registro is None:
@@ -412,6 +478,34 @@ def exportar(
                 f"no índice de conversão {conversao_csv}. A costura entre o nome "
                 "do arquivo e o par (grupo, id) do split congelado está rompida."
             )
+        # WR-04: gravar `split=validacao` para um caso de treino seria rotular
+        # como validação uma imagem que o modelo viu.
+        if registro["split"] != split:
+            raise ValueError(
+                f"o case_id {case_id!r}, predito em {caminho_nifti}, está no "
+                f"split {registro['split']!r} do índice {conversao_csv}; só "
+                f"casos de {split!r} podem ser exportados"
+            )
+        preditos[case_id] = caminho_nifti
+
+    # WR-04: a exportação é a validação INTEIRA do índice, ou nada. Conferido
+    # antes de gravar qualquer arquivo, para que nenhum índice/JSON descreva
+    # uma validação interrompida como se fosse a rodada.
+    esperados = {
+        case_id for case_id, linha in indice.items() if linha["split"] == split
+    }
+    faltam = sorted(esperados - set(preditos))
+    sobram = sorted(set(preditos) - esperados)
+    if faltam or sobram:
+        raise ValueError(
+            f"a validação em {raiz_validacao} não é a do índice {conversao_csv}: "
+            f"faltam {len(faltam)} casos (ex.: {faltam[:5]}) e sobram "
+            f"{len(sobram)} (ex.: {sobram[:5]}), de {len(esperados)} esperados"
+        )
+
+    linhas: list[dict[str, str]] = []
+    for case_id, caminho_nifti in preditos.items():
+        registro = indice[case_id]
         grupo, identificador = par_do_case_id(case_id)
         if (grupo, identificador) != (registro["grupo"], registro["id"]):
             raise ValueError(
@@ -423,6 +517,7 @@ def exportar(
         probabilidade = _ler_probabilidade(
             caminho_nifti.with_name(f"{case_id}.npz"), mascara.shape
         )
+        _exigir_coerencia(mascara, probabilidade, case_id)
 
         # Barra LITERAL, nunca `os.path.join`: no Windows ele gravaria `\` no
         # índice e a Phase 5 não abriria o arquivo.
@@ -465,11 +560,6 @@ def exportar(
             }
         )
 
-    if not linhas:
-        raise ValueError(
-            f"nenhum .nii.gz encontrado em {raiz_validacao}; não há o que exportar"
-        )
-
     config = carregar_configuracao(str(RAIZ_REPOSITORIO / CONFIGURACAO_PADRAO), [])
     caminho_split = Path(config.preprocessamento.caminho_split_interno)
     if not caminho_split.is_absolute():
@@ -482,7 +572,10 @@ def exportar(
         linhas,
     )
     metadados = _metadados(
-        raiz_validacao, n_imagens=len(linhas), caminho_split=caminho_split
+        raiz_validacao,
+        n_imagens=len(linhas),
+        caminho_split=caminho_split,
+        caminho_checkpoint=caminho_checkpoint,
     )
     # `newline="\n"` explícito: no Windows o padrão gravaria `\r\n` e o
     # artefato de proveniência ficaria sujo para diff.
