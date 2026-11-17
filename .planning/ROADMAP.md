@@ -117,7 +117,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 04-02-PLAN.md — Conversão da base real, planejamento sob 5,5 GB, artefatos citáveis e medição de 1 época (wave 2)
-- [ ] 04-07-PLAN.md — [lacuna] Quarentena da rodada contaminada, reconversão, replanejamento com equivalência provada e proveniência/D-58 corrigidas (wave 2)
+- [x] 04-07-PLAN.md — [lacuna] Quarentena da rodada contaminada, reconversão, replanejamento com equivalência provada e proveniência/D-58 corrigidas (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -196,7 +196,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
 | 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
-| 4. Trilha B — nnU-Net 2D | 6/9 | In Progress|  |
+| 4. Trilha B — nnU-Net 2D | 7/9 | In Progress|  |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |
 | 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
 | 7. Análises Exploratórias | 0/2 | Not started | - |

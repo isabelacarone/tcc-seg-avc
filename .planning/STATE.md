@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-06-PLAN.md
-last_updated: "2026-11-17T13:50:15.351Z"
+stopped_at: Completed 04-07-PLAN.md
+last_updated: "2026-11-17T14:11:14.750Z"
 last_activity: 2026-11-17
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 31
-  completed_plans: 21
+  completed_plans: 22
   percent: 43
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
-Plan: 04-06 concluido (6 de 9 planos com SUMMARY)
+Plan: 04-07 concluido (7 de 9 planos com SUMMARY) — CR-01 em quarentena, base reconvertida, plano equivalente provado, janela HU [15, 89]; proximo: 04-08 (checkpoint da noite de GPU)
 Status: Ready to execute
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
@@ -97,7 +97,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [███████░░░] 68%
+Progress: [███████░░░] 71%
 
 ## Performance Metrics
 
@@ -137,6 +137,7 @@ Progress: [███████░░░] 68%
 | Phase 04 P04 | ~15min | 3 tasks | 5 files |
 | Phase 04 P05 | 25min | 2 tasks | 3 files |
 | Phase 04 P06 | ~35min | 2 tasks | 5 files |
+| Phase 04 P07 | 22min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -178,6 +179,8 @@ Recent decisions affecting current work:
 - [04-04] CR-01 corrigido zerando o label de classe != Bleeding, com a validacao inteira (pareamento 997:997 com a U-Net); test_artefatos_conversao_nnunet.py, rodado so leitura contra o dataset atual, falha citando 171 Ischemia
 - [Phase 04]: 04-05: exportador nnU-Net recusa caso de treino e validacao incompleta antes de gravar qualquer arquivo; epoca = maior Epoch de todos os training_log; versao_torch do debug.json; checkpoint com caminho completo
 - [Phase 04]: 04-06: janela de GPU 18:30-08:00 imposta pelo lancador `rodada_noturna_nnunet.sh` (codigo 3 fora dela; TCC_AGORA_HHMM so com --simular); agendamento one-shot TCC-nnUNet-rodada/parar por `agendar_rodada_nnunet.ps1`, sem StartWhenAvailable e sem sobrescrita; nenhuma tarefa registrada ate a aprovacao do 04-08
+- [Phase 04]: 04-07: janela HU efetiva do nnU-Net após o CR-01 é [15, 89] HU (mean 51,4657, std 18,6759), lida do fingerprint novo; a [9, 88] HU é inválida
+- [Phase 04]: 04-07: plano nnUNetPlans_6GB refeito com --clean é igual ao de 61a246b exceto intensidades; a medição de VRAM do 04-MEDICAO segue válida, sem remedição
 
 ### Pending Todos
 
@@ -226,6 +229,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-17T13:50:15.334Z
-Stopped at: Completed 04-06-PLAN.md
+Last session: 2026-11-17T14:11:00.562Z
+Stopped at: Completed 04-07-PLAN.md
 Resume file: None
