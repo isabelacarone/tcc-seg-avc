@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: Planos 04-01 e 04-02 concluídos; próximo é o 04-03 — a rodada longa.
-stopped_at: Phase 6 context gathered
-last_updated: "2026-11-17T02:10:37.217Z"
+stopped_at: Phase 5 context gathered
+last_updated: "2026-11-17T02:17:09.358Z"
 last_activity: 2026-11-15
 progress:
   total_phases: 7
@@ -215,6 +215,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-17T02:10:37.163Z
-Stopped at: Phase 6 context gathered
-Resume file: .planning/phases/06-trilha-a-classifica-o-resnet-50/06-CONTEXT.md
+Last session: 2026-11-17T02:17:09.336Z
+Stopped at: Phase 5 context gathered
+Resume file: .planning/phases/05-avalia-o-de-segmenta-o/05-CONTEXT.md
