@@ -114,6 +114,8 @@ def execucao_sintetica(dataset_nnunet_sintetico, tmp_path):
     # teste das chaves herdadas falha (WR-06).
     _escrever_debug(fold)
     _escrever_log(fold, "training_log_2026_11_16_0_0_0.txt", range(EPOCAS))
+    # Bytes arbitrários: o exportador só confere que o checkpoint existe (WR-05).
+    (fold / "checkpoint_final.pth").write_bytes(b"checkpoint sintetico")
 
     return {
         "validacao": validacao,
@@ -312,7 +314,6 @@ def test_predicoes_json_declara_as_assimetrias(exportado):
     metadados = _metadados(exportado[0])
     assert metadados["pos_processamento"] is False
     assert metadados["tta_espelhamento"] is True
-    assert metadados["checkpoint"] == "checkpoint_final.pth"
     assert metadados["determinismo"] is False
     assert metadados["cudnn_benchmark"] is True
     assert metadados["cudnn_deterministic"] is False
@@ -436,6 +437,122 @@ def test_epoca_sem_fonte_falha(tmp_path):
         exportar_predicoes._epoca_do_checkpoint(fold)
     assert exportar_predicoes.PADRAO_LOG_TREINO in str(erro.value)
     assert exportar_predicoes.ARQUIVO_DEBUG in str(erro.value)
+
+
+def _exportar(execucao_sintetica, destino: Path) -> int:
+    return exportar_predicoes.exportar(
+        execucao_sintetica["validacao"],
+        destino,
+        conversao_csv=execucao_sintetica["conversao_csv"],
+    )
+
+
+def _nada_indexado(destino: Path) -> bool:
+    raiz = _raiz_split(destino)
+    return not (raiz / inferencia.ARQUIVO_INDICE_PREDICOES).exists() and not (
+        raiz / inferencia.ARQUIVO_METADADOS_PREDICOES
+    ).exists()
+
+
+def test_caso_de_treino_na_validacao_falha(execucao_sintetica, tmp_path):
+    """WR-04: um caso de TREINO em `validation/` não vira 'validacao' no artefato."""
+    with execucao_sintetica["conversao_csv"].open(
+        encoding="utf-8", newline=""
+    ) as fh:
+        treino = next(
+            linha["case_id"]
+            for linha in csv.DictReader(fh)
+            if linha["split"] == "treino"
+        )
+    _escrever_caso(execucao_sintetica["validacao"], treino, 777)
+    destino = tmp_path / "saida-treino"
+    with pytest.raises(ValueError, match=treino) as erro:
+        _exportar(execucao_sintetica, destino)
+    assert "treino" in str(erro.value).replace(treino, "")
+    assert _nada_indexado(destino)
+
+
+def test_validacao_incompleta_falha(execucao_sintetica, tmp_path):
+    """WR-04: validação interrompida não é exportada como se fosse a rodada inteira."""
+    ausente = execucao_sintetica["linhas"][0]["case_id"]
+    (execucao_sintetica["validacao"] / f"{ausente}.nii.gz").unlink()
+    (execucao_sintetica["validacao"] / f"{ausente}.npz").unlink()
+    destino = tmp_path / "saida-incompleta"
+    with pytest.raises(ValueError, match=ausente) as erro:
+        _exportar(execucao_sintetica, destino)
+    assert "faltam 1" in str(erro.value)
+    assert _nada_indexado(destino)
+
+
+def test_checkpoint_ausente_falha(execucao_sintetica, tmp_path):
+    """WR-05: sem `checkpoint_final.pth`, a rodada não terminou."""
+    caminho = execucao_sintetica["validacao"].parent / "checkpoint_final.pth"
+    caminho.unlink()
+    destino = tmp_path / "saida-sem-checkpoint"
+    with pytest.raises(FileNotFoundError) as erro:
+        _exportar(execucao_sintetica, destino)
+    assert str(caminho) in str(erro.value)
+    assert _nada_indexado(destino)
+
+
+def test_checkpoint_e_caminho_completo(exportado, execucao_sintetica):
+    """WR-05: mesma semântica da U-Net, que grava o caminho completo na chave."""
+    esperado = execucao_sintetica["validacao"].parent / "checkpoint_final.pth"
+    assert _metadados(exportado[0])["checkpoint"] == str(esperado)
+
+
+def test_versao_torch_vem_do_debug(exportado, execucao_sintetica, tmp_path):
+    """IN-01: o torch da RODADA, não o do processo exportador.
+
+    O valor da fixture coincide com o torch do ambiente do projeto; por isso a
+    segunda metade grava uma versão que nenhum processo daqui tem.
+    """
+    assert _metadados(exportado[0])["versao_torch"] == TORCH_DA_RODADA
+    _escrever_debug(
+        execucao_sintetica["validacao"].parent, torch_version="0.0.0+rodada"
+    )
+    destino = tmp_path / "saida-outro-torch"
+    _exportar(execucao_sintetica, destino)
+    assert _metadados(destino)["versao_torch"] == "0.0.0+rodada"
+
+
+def test_versao_torch_ausente_falha(execucao_sintetica, tmp_path):
+    _escrever_debug(execucao_sintetica["validacao"].parent, torch_version=None)
+    with pytest.raises(ValueError, match=exportar_predicoes.ARQUIVO_DEBUG):
+        _exportar(execucao_sintetica, tmp_path / "saida-sem-torch")
+
+
+def _regravar_probabilidade(validacao: Path, case_id: str, canal1: np.ndarray):
+    probabilidades = np.zeros((2, 1, LADO, LADO), dtype=np.float32)
+    probabilidades[1, 0] = canal1
+    probabilidades[0, 0] = 1.0 - canal1
+    np.savez_compressed(validacao / f"{case_id}.npz", probabilities=probabilidades)
+
+
+def test_probabilidade_incoerente_com_mascara_falha(execucao_sintetica, tmp_path):
+    """IN-02: probabilidade transposta passa na checagem de forma em 512×512."""
+    case_id, mascara = next(iter(execucao_sintetica["mascaras"].items()))
+    assert not np.array_equal(mascara, mascara.T)
+    canal1 = (mascara.astype(np.float32) * 0.9 + 0.05).T
+    _regravar_probabilidade(execucao_sintetica["validacao"], case_id, canal1)
+    divergentes = int(((canal1 > 0.5) != mascara.astype(bool)).sum())
+    destino = tmp_path / "saida-transposta"
+    with pytest.raises(ValueError, match=case_id) as erro:
+        _exportar(execucao_sintetica, destino)
+    assert str(divergentes) in str(erro.value)
+    assert _nada_indexado(destino)
+
+
+def test_empate_exato_em_meio_e_tolerado(execucao_sintetica, tmp_path):
+    """Com p == 0,5 o argmax pode cair em qualquer classe: não é divergência."""
+    case_id, mascara = next(iter(execucao_sintetica["mascaras"].items()))
+    canal1 = mascara.astype(np.float32) * 0.9 + 0.05
+    canal1[:8, :] = 0.5  # empate sobre pixels de fundo e de lesão
+    canal1[mascara.astype(bool)] = 0.5
+    _regravar_probabilidade(execucao_sintetica["validacao"], case_id, canal1)
+    assert _exportar(execucao_sintetica, tmp_path / "saida-empate") == len(
+        execucao_sintetica["mascaras"]
+    )
 
 
 def test_cli_responde(execucao_sintetica, tmp_path, capsys):

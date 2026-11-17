@@ -249,7 +249,6 @@ def test_exigir_execucao_transforma_skip_em_erro(tmp_path):
     ambiente = {
         **os.environ,
         caminhos.VAR_EXECUCAO: str(inexistente),
-        "TCC_PYTEST_FILHO": "1",
     }
     processo = subprocess.run(
         [
@@ -265,6 +264,7 @@ def test_exigir_execucao_transforma_skip_em_erro(tmp_path):
         env=ambiente,
         capture_output=True,
         text=True,
+        timeout=300,
     )
     saida = processo.stdout + processo.stderr
     # `returncode != 0` sozinho não distingue "o modo estrito funcionou" de "o
