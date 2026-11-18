@@ -342,3 +342,45 @@ só mostrava `dwm.exe` e `explorer.exe`, e não havia processo `uv`/`nnUNet`.
 **Próximo passo:** o 04-09 começa na manhã de 2026-11-18. Ele lê o log em
 `$TCC_RAIZ_SAIDA/nnunet/rodada-noturna/`, decide entre resultado final e retomada com `--c`, e
 remove as duas tarefas com `-Remover`.
+
+## Rodada pós-CR-01 (noite de 2026-11-17 → 2026-11-18)
+
+Conferida em 2026-11-18 pelo plano 04-09, Tarefa 1. **Desfecho: (A) COMPLETA, numa única noite,
+sem queda, sem parada das 08:00 e sem retomada com `--c`.**
+
+```text
+Log do lançador: $TCC_RAIZ_SAIDA/nnunet/rodada-noturna/rodada-inicio-20261117-183002.log
+  início: 2026-11-17 18:30:02 | modo: inicio | commit: d322d721166018f6ff44804fb04067ff96f9ebf4
+  comando: uv run nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz
+  ...
+  2026-11-18 04:32:32  Validation complete
+  fim: código 0 às 04:32
+  última época: 2026-11-18 04:29:06  Epoch time: 141.68 s
+fold_0: training_log_2026_11_17_18_30_36.txt (único), checkpoint_final.pth e checkpoint_best.pth
+  (04:29), debug.json, progress.png; validation/: 997 .nii.gz + 997 .npz + summary.json (04:32)
+Épocas no log: 250 linhas "Epoch time" (Epoch 0 às 18:30:53, Epoch 249 concluída às 04:29:06)
+Traceback no log: nenhum
+```
+
+| Medida | Valor |
+| --- | --- |
+| Início (lançador) | 2026-11-17 18:30:02 |
+| Fim do treino | 2026-11-18 04:29:06 |
+| Fim da validação | 2026-11-18 04:32:32 |
+| Total | ≈ 10 h 02 min (estimativa do pré-voo: ≈ 9 h 53 min esperado, ≈ 11 h 21 min pior caso) |
+| s/época, trecho final | 141,6–141,7 s (primeiras épocas: 142–151 s) |
+| Noites usadas / retomadas / épocas refeitas | 1 / 0 / 0 |
+| Dentro da janela 18:30–08:00 | sim (folga ≈ 3 h 28 min) |
+| Melhor EMA pseudo Dice (checkpoint_best, não usado — D-56) | 0,8731 |
+
+Encerramento (2026-11-18, manhã):
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente/agendar_rodada_nnunet.ps1 -Remover
+  agendar_rodada: TCC-nnUNet-rodada removida
+  agendar_rodada: TCC-nnUNet-parar removida
+  agendar_rodada: tarefas removidas e ausentes
+Get-ScheduledTask -TaskName "TCC-nnUNet-*"   -> (nada)
+nvidia-smi --query-compute-apps              -> 23800 (dwm.exe), 12412 explorer.exe; nenhum treino
+Get-Process python*                          -> só o LSP do Black do VS Code (sem GPU)
+```
