@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-08-PLAN.md
-last_updated: "2026-11-17T15:48:47.378Z"
-last_activity: 2026-11-17
+stopped_at: Completed 04-09-PLAN.md
+last_updated: "2026-11-18T14:13:54.678Z"
+last_activity: 2026-11-18
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 31
-  completed_plans: 23
+  completed_plans: 24
   percent: 43
 ---
 
@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
-Plan: 04-08 concluido (8 de 9 planos com SUMMARY) — pre-voo OK, Windows Update pausado ate 2026-12-01, rodada de 250 epocas agendada: TCC-nnUNet-rodada 2026-11-17 18:30 (inicio), TCC-nnUNet-parar 2026-11-18 08:00; proximo: 04-09 na manha de 2026-11-18
-Status: 04-09 em checkpoint human-verify (rodada pós-CR-01 completa e exportada; aguarda conferência da pesquisadora; arquivamento em D: pendente e autorizado)
+Plan: 04-09 concluido (9 de 9 planos com SUMMARY) — rodada pos-CR-01 completa (1 noite, 0 retomadas), 997 predicoes em tcc-runs/nnunet/execucao-referencia, testes estritos 16/0 skips, aprovada pela pesquisadora ("Aprovado, pode prosseguir."); proximo: arquivar em D: (pendente, bloqueia a fase) e depois /gsd-verify-work 4
+Status: Phase 4 com 9/9 planos; fechamento bloqueado pelo arquivamento em D: (adiado com autorizacao da pesquisadora em 2026-11-18)
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
         e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
@@ -97,7 +97,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [███████░░░] 74%
+Progress: [████████░░] 77%
 
 ## Performance Metrics
 
@@ -231,6 +231,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-17T15:48:47.362Z
+Last session: 2026-11-18T14:13:54.654Z
 Stopped at: Completed 04-08-PLAN.md
 Resume file: None
