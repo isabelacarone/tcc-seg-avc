@@ -168,3 +168,34 @@ def test_preenchimento_em_hu_minimo_nao_vira_tecido():
     pad_em_zero = np.zeros((8, 8), dtype=np.float32)
     ampla_com_zero = aplicar_janela(pad_em_zero, 80, 200)
     assert float(ampla_com_zero.max()) > 0.0
+
+
+def test_canais_regressao_trilha_b():
+    """A Trilha B continua em 2 canais, com os mesmos números (D-28)."""
+    from pathlib import Path
+
+    from treinamento.configuracao import carregar_configuracao
+
+    yaml_unet = Path(__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
+    janelas = carregar_configuracao(yaml_unet).janela
+    hu = np.linspace(-200, 300, 64, dtype=np.float32).reshape(8, 8)
+    canais = montar_canais(hu, janelas)
+    assert canais.shape == (2, 8, 8)
+    np.testing.assert_array_equal(canais[0], aplicar_janela(hu, 40, 80))
+
+
+def test_canais_tres_janelas():
+    """Ordem `[parenquima, ampla, terceira]` é contrato (D-62)."""
+    terceira = Janela(centro=100, largura=50)
+    janelas = ConfiguracaoJanelas(
+        parenquima=JANELAS_DO_PROTOCOLO.parenquima,
+        ampla=JANELAS_DO_PROTOCOLO.ampla,
+        terceira=terceira,
+    )
+    hu = np.linspace(-200, 300, 64, dtype=np.float32).reshape(8, 8)
+    tres = montar_canais(hu, janelas)
+    dois = montar_canais(hu, JANELAS_DO_PROTOCOLO)
+    assert tres.shape == (3, 8, 8)
+    assert tres.dtype == np.float32
+    np.testing.assert_array_equal(tres[:2], dois)
+    np.testing.assert_array_equal(tres[2], aplicar_janela(hu, 100, 50))
