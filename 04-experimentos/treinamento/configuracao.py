@@ -127,6 +127,10 @@ class Janela:
 class ConfiguracaoJanelas:
     parenquima: Janela
     ampla: Janela
+    # `None` = 2 canais (Trilha B, D-28); preenchida = 3 canais (Trilha A,
+    # D-62). Sem default de valor: a terceira janela é escolha de protocolo
+    # (D-63/D-65A), e um valor aqui seria hiperparâmetro escondido no código.
+    terceira: Janela | None = None
 
 
 @dataclass(frozen=True)
@@ -574,7 +578,37 @@ def _construir(classe: type, dados: Any, prefixo: str) -> Any:
             continue
         tipo = declarados[campo.name]
         valor = dados[campo.name]
-        if isinstance(tipo, type) and is_dataclass(tipo):
+        # `_converter_valor` já desembrulhava `Union`; esta função não, e a
+        # assimetria deixava `Janela | None` (D-62) chegar como `dict` cru. O
+        # mesmo buraco valia para `list[Dataclass]`, a forma do cronograma de
+        # descongelamento da D-64 (plano 06-02). Optional antes de lista, para
+        # que `list[X] | None` também funcione.
+        if get_origin(tipo) in (Union, UnionType):
+            alternativas = [arg for arg in get_args(tipo) if arg is not type(None)]
+            if len(alternativas) == 1:
+                tipo = alternativas[0]
+        if valor is None:
+            argumentos[campo.name] = valor
+            continue
+        if get_origin(tipo) is list:
+            argumentos_lista = get_args(tipo)
+            if (
+                len(argumentos_lista) == 1
+                and isinstance(argumentos_lista[0], type)
+                and is_dataclass(argumentos_lista[0])
+            ):
+                if not isinstance(valor, list):
+                    raise ValueError(
+                        f"{prefixo}{campo.name} deve ser uma lista; "
+                        f"recebido {type(valor).__name__}"
+                    )
+                valor = [
+                    _construir(
+                        argumentos_lista[0], item, f"{prefixo}{campo.name}[{indice}]."
+                    )
+                    for indice, item in enumerate(valor)
+                ]
+        elif isinstance(tipo, type) and is_dataclass(tipo):
             valor = _construir(tipo, valor, f"{prefixo}{campo.name}.")
         argumentos[campo.name] = valor
     return classe(**argumentos)
