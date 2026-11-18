@@ -384,3 +384,52 @@ Get-ScheduledTask -TaskName "TCC-nnUNet-*"   -> (nada)
 nvidia-smi --query-compute-apps              -> 23800 (dwm.exe), 12412 explorer.exe; nenhum treino
 Get-Process python*                          -> só o LSP do Black do VS Code (sem GPU)
 ```
+
+### Sanidade da validação embutida (P5 — nunca resultado)
+
+`04-experimentos/configuracoes/nnunet/treino/summary_validacao_nnunet.json`, chave
+`foreground_mean.Dice`: **0,6839** (rodada pós-CR-01), contra **0,3925** da rodada invalidada
+(medido contra 171 isquêmicas rotuladas como hemorragia). **É sanidade, com as convenções próprias
+do nnU-Net, nunca resultado; o único número do artigo sai da Phase 5.** Mudou na direção esperada:
+as 171 Ischemia agora têm GT vazio.
+
+Decomposição por caso (997 casos da validação):
+
+| Grupo | n | GT | Contribuição para a média do nnU-Net |
+| --- | --- | --- | --- |
+| Bleeding | 162 | com lesão | Dice médio 0,8359; mediana 0,9161; Dice global (pooled) 0,8891; 4 casos sem nenhuma predição (Dice 0) |
+| Ischemia | 171 | vazio | 151 NaN (TN, excluídos da média); 20 com falso positivo (Dice 0) |
+| Normal | 664 | vazio | 648 NaN (excluídos); 16 com falso positivo (Dice 0) |
+
+Os 36 falsos positivos em GT vazio têm em média ≈ 238 px. Logo
+0,684 = (162 × 0,836 + 36 × 0) / 198: o número mistura a qualidade nas Bleeding com a taxa de FP
+em imagens sem lesão, e não é comparável ao 0,8487 da U-Net (outra convenção). A comparação entre
+arquiteturas é da Phase 5 (AVAL-02).
+
+Exportação para a Phase 5: `$TCC_EXECUCAO_NNUNET` = `C:\dev\uvv\tcc-runs\nnunet\execucao-referencia`,
+`predicoes.csv` com 997 linhas; `predicoes.json` com `checkpoint` = caminho completo do
+`checkpoint_final.pth`, `epoca_do_checkpoint` 250, `versao_torch` 2.14.1+cu130,
+`plans_identifier` nnUNetPlans_6GB, `fold` 0, `limiar` null, `pos_processamento` false.
+
+Conferências do log (único `training_log_2026_11_17_18_30_36.txt`): "Using splits from existing
+split file" e "This split has 1500 training and 997 validation cases." presentes (no início e na
+validação final); nenhuma ocorrência de "Creating new 5-fold", "I am now creating a random",
+"Some validation cases are also in the training set" nem "old nnU-Net default plans". Nenhum
+`postprocessing.pkl`/`postprocessing.json`/`inference_instructions.txt` sob
+`$nnUNet_results/Dataset501_AVCTC2D` (D-45).
+
+Testes (2026-11-18):
+
+```text
+source 01-ambiente/guarda_nnunet.sh && TCC_EXECUCAO_UNET="C:/dev/uvv/tcc-runs/unet-base-20261115-202130" \
+  uv run pytest -vv -k "artefatos_treino_nnunet or artefatos_conversao_nnunet" --exigir-execucao -rs
+  -> 16 passed, 405 deselected   (0 falhas, 0 skips)
+source 01-ambiente/guarda_ambiente.sh && uv run pytest
+  -> 407 passed, 14 skipped      (0 falhas; skips = opt-in de --exigir-execucao)
+```
+
+### Arquivamento em D: — PENDENTE
+
+Em 2026-11-18 o SSD externo **não estava montado** (`/d/` inexistente). Pela regra do plano, o
+arquivamento em `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\` e a marca
+`INVALIDADO-CR01.txt` na pasta da rodada invalidada aguardam a pesquisadora conectar o disco.
