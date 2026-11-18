@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 
 Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
 Plan: 04-08 concluido (8 de 9 planos com SUMMARY) — pre-voo OK, Windows Update pausado ate 2026-12-01, rodada de 250 epocas agendada: TCC-nnUNet-rodada 2026-11-17 18:30 (inicio), TCC-nnUNet-parar 2026-11-18 08:00; proximo: 04-09 na manha de 2026-11-18
-Status: Ready to execute
+Status: 04-09 em checkpoint human-verify (rodada pós-CR-01 completa e exportada; aguarda conferência da pesquisadora; arquivamento em D: pendente e autorizado)
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
         e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
@@ -189,6 +189,7 @@ None yet.
 
 ### Blockers/Concerns
 
+- [04-09 — PENDENTE, adiado com autorização da pesquisadora em 2026-11-18] **Arquivamento da rodada pós-CR-01 em D:** (SSD externo ausente). Copiar para `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\` os checkpoints final e best, o training_log, debug.json, progress.png, summary_validacao_nnunet.json, a pasta `tcc-runs\nnunet\execucao-referencia` inteira e o log do lançador (sem os .npz); conferir md5 arquivo a arquivo; criar `INVALIDADO-CR01.txt` na pasta antiga (pendência do 04-07). Até lá a rodada só existe em `C:\dev\uvv\tcc-runs`; **a Phase 4 não fecha antes disso**. Lista completa no 04-MEDICAO.
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
 - [02-02 — INVESTIGADO E RESOLVIDO pelo orquestrador] `Normal/DICOM/14113.dcm` foi inicialmente registrado como candidato a exclusão por HU implausível (moda do parênquima 3,0 HU). **Não é.** Medição: mediana de tecido 145 HU, p75 857 HU, e apenas **3,8%** dos pixels na faixa de parênquima contra ~20% de uma fatia típica — é fatia dominada por **osso** (base de crânio ou vértice). O ar está em −969 HU, dentro da faixa, logo a **conversão está correta**; o que não se aplica é a medida. **Não excluir**: descartá-la seria jogar fora dado válido por limitação da heurística, a armadilha que o veredito `indeterminado` (D-30, plano 02-05) existe para evitar. O teste de âncoras passou a usar critério de aplicabilidade (≥5% de parênquima) em vez de cota de divergência, e a exigência dentro dessa condição voltou a ser integral — commit `e34c13c`

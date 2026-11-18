@@ -428,8 +428,24 @@ source 01-ambiente/guarda_ambiente.sh && uv run pytest
   -> 407 passed, 14 skipped      (0 falhas; skips = opt-in de --exigir-execucao)
 ```
 
-### Arquivamento em D: — PENDENTE
+### Arquivamento em D: — PENDENTE (adiado com autorização da pesquisadora, 2026-11-18)
 
-Em 2026-11-18 o SSD externo **não estava montado** (`/d/` inexistente). Pela regra do plano, o
-arquivamento em `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\` e a marca
-`INVALIDADO-CR01.txt` na pasta da rodada invalidada aguardam a pesquisadora conectar o disco.
+Em 2026-11-18 o SSD externo **não estava montado** (`/d/` inexistente). A pesquisadora autorizou
+**adiar** o arquivamento nessa data. **Até ele ser feito, a rodada pós-CR-01 só existe em
+`C:\dev\uvv\tcc-runs`** (um único disco), e **a Phase 4 não fecha antes disso**.
+
+O que copiar para `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\` (pasta nova; nunca
+sobrescrever `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\`, da rodada invalidada):
+
+| Origem | Item |
+| --- | --- |
+| `$nnUNet_results/Dataset501_AVCTC2D/nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d/fold_0/` | `checkpoint_final.pth`, `checkpoint_best.pth`, `training_log_2026_11_17_18_30_36.txt`, `debug.json`, `progress.png` |
+| `fold_0/validation/summary.json` | copiado como `summary_validacao_nnunet.json` |
+| `C:\dev\uvv\tcc-runs\nnunet\execucao-referencia\` | a pasta inteira |
+| `C:\dev\uvv\tcc-runs\nnunet\rodada-noturna\` | `rodada-inicio-20261117-183002.log` |
+| (fica de fora) | os `.npz` crus de `validation/`, regeneráveis a partir do checkpoint |
+
+Conferência: md5 arquivo a arquivo, origem contra destino; registrar aqui a contagem e o resultado.
+
+Pendência herdada do 04-07: criar `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\INVALIDADO-CR01.txt`,
+marcando a rodada antiga como invalidada pelo CR-01.
