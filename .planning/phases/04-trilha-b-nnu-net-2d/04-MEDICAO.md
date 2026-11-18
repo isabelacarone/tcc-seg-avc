@@ -449,3 +449,10 @@ Conferência: md5 arquivo a arquivo, origem contra destino; registrar aqui a con
 
 Pendência herdada do 04-07: criar `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\INVALIDADO-CR01.txt`,
 marcando a rodada antiga como invalidada pelo CR-01.
+
+### Conferência da pesquisadora (checkpoint do 04-09, 2026-11-18)
+
+**Resposta literal:** `Aprovado, pode prosseguir.` Conferidos: progress.png, Dice de sanidade
+0,6839 (P5), figura `04-checkpoint-mascaras-pos-cr01.png` (Ischemia com referência vazia), tempos da
+rodada, janela HU [15, 89] do PROVENIENCIA.md, tarefas ausentes. O arquivamento em D: continua
+PENDENTE e bloqueia o fechamento da Phase 4.
