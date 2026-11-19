@@ -1,0 +1,110 @@
+# Trilha A — CLS-01: detecção binária AVC vs. normal (ResNet-50, D-60 a D-65A).
+#
+# Um YAML por experimento (CLAIM 2024, item 25): este arquivo é o que o artigo
+# cita. Os blocos `dados`, `preprocessamento` e as duas primeiras janelas são
+# idênticos aos de `unet-base.yaml` — mesmo cache de HU, mesmo split congelado
+# da Phase 2.
+#
+# Desbalanceamento: ponderação inversa à frequência calculada SÓ sobre o split
+# de treino (`pesos_de_classe`), e não reamostragem. A D-36 fixou 1:1 para a
+# Trilha B porque lá o problema era segmentação com 0,7% de área positiva; aqui
+# a razão mais severa é 4,12:1 em imagem inteira, toda época vê todas as
+# classes, e reamostrar criaria uma terceira definição de "época" no projeto.
+
+nome_experimento: resnet50-binaria
+
+semente: 42
+
+dados:
+  raiz_dataset: 02-dados/dataset
+
+janela:
+  parenquima:
+    centro: 40
+    largura: 80
+  ampla:
+    centro: 80
+    largura: 200
+  # D-65A: stroke window. Lev MH, Farkas J, Gemmete JJ, et al. Acute stroke:
+  # improved nonenhanced CT detection — benefits of soft-copy interpretation by
+  # using variable window width and center level settings. Radiology
+  # 1999;213(1):150-155. Protocolo, não hiperparâmetro: idêntica nos 3 YAMLs.
+  terceira:
+    centro: 32
+    largura: 8
+
+modelo:
+  arquitetura: resnet50
+  canais_entrada: 3 # D-62: uma janela por canal.
+  n_classes: 2
+
+treino:
+  epocas: 50
+  # Medido em 04-experimentos/medicoes/vram_resnet50_512.md (512 px, AMP, tudo
+  # descongelado): 12 → 3.050 MiB alocados / 3.276 MiB reservados. O 16 cabe
+  # (4.462 MiB reservados), mas com ~0,7 GiB de folga numa rodada noturna sem
+  # supervisão; 12 deixa ~1,9 GiB. Fixo entre as fases do descongelamento.
+  batch_size: 12
+  # Taxa base declarada pelo schema; as taxas efetivas são as de
+  # `classificacao.taxas_por_grupo` (discriminativas).
+  taxa_aprendizado: 1.0e-4
+  otimizador: adam
+  usar_amp: true # Tensor Cores FP16 (sm_75).
+  n_workers: 4
+  paciencia_parada: 12 # Épocas sem ganho de AUC de validação.
+  device: cuda
+
+  augmentacao: # Mesma D-39 da Trilha B, aplicada sobre HU.
+    p_flip: 0.5
+    p_rotacao: 0.5
+    graus_max: 10
+    p_escala: 0.5
+    escala_max: 0.1
+
+  agendador:
+    tipo: reduce_lr_on_plateau
+    fator: 0.5
+    paciencia: 5 # < paciencia_parada; monitora a AUC de validação.
+
+classificacao:
+  tarefa: binaria
+  pesos: IMAGENET1K_V1
+  n_classes: 2
+  # BN dos grupos congelados em eval(): sem isso as estatísticas correntes
+  # derivariam mesmo com requires_grad=False (06-RESEARCH, armadilha 2).
+  congelar_bn: true
+  # D-64, cumulativo; época contada a partir de 0.
+  descongelamento:
+    - { epoca: 0, grupos: [fc] }
+    - { epoca: 5, grupos: [layer4] }
+    - { epoca: 10, grupos: [layer3] }
+  # Discriminativas; todos os grupos nascem no otimizador (que nunca é
+  # reconstruído). conv1/layer1/layer2 nunca são liberados neste cronograma.
+  taxas_por_grupo:
+    conv1: 1.0e-5
+    layer1: 1.0e-5
+    layer2: 1.0e-5
+    layer3: 1.0e-5
+    layer4: 1.0e-4
+    fc: 1.0e-3
+  pesos_classe: inversa # 4.426 Normal : 2.204 AVC (2,01:1), calculado no treino.
+  # Limiar calibrado na validação (Youden), análogo à D-44.
+  grade_limiares:
+    inicio: 0.05
+    fim: 0.95
+    passo: 0.01
+  # Declarativas, espelhadas de modelo_classificacao.MEDIA/DESVIO_IMAGENET.
+  normalizacao_media: [0.485, 0.456, 0.406]
+  normalizacao_desvio: [0.229, 0.224, 0.225]
+
+saida:
+  raiz: null # Delega a TCC_RAIZ_SAIDA (D-12).
+
+preprocessamento:
+  versao_cache: v1
+  lado_alvo: 512
+  limiar_diferenca: 32
+  hu_minimo: -1024
+  hu_maximo: 3071
+  caminho_exclusoes: 02-dados/splits/exclusoes.csv
+  caminho_split_interno: 02-dados/splits/split_interno.csv
