@@ -164,7 +164,7 @@ Plans:
 Plans:
 
 - [x] 06-01: Fundações — terceira janela no YAML tipado, PENDENTE-06A e VRAM medida
-- [ ] 06-02: Infra de classificação — modelo, rótulos por tarefa, métricas e laço irmão
+- [x] 06-02: Infra de classificação — modelo, rótulos por tarefa, métricas e laço irmão
 - [ ] 06-03: Três configurações versionadas e os três treinos (binária, ternária, subtipo)
 - [ ] 06-04: Avaliação das três tarefas com ICs no teste congelado e externo da binária
 

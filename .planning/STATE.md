@@ -10,7 +10,7 @@ progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 31
-  completed_plans: 25
+  completed_plans: 26
   percent: 43
 ---
 
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 
 Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
 Plan: 04-09 concluido (9 de 9 planos com SUMMARY) — rodada pos-CR-01 completa (1 noite, 0 retomadas), 997 predicoes em tcc-runs/nnunet/execucao-referencia, testes estritos 16/0 skips, aprovada pela pesquisadora ("Aprovado, pode prosseguir."); arquivado em D: em 2026-11-18 (2003 arquivos, md5 0 divergencias); proximo: /gsd-verify-work 4
-Phase 6 (paralela, branch feature/fase-06-...): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); proximo: 06-02
+Phase 6 (paralela, branch feature/fase-06-...): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); proximo: 06-03 (treinos na GPU)
 Status: Phase 4 com 9/9 planos e arquivamento em D: concluido (2026-11-18); aguardando /gsd-verify-work 4
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
