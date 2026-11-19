@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
-Plan: 04-09 concluido (9 de 9 planos com SUMMARY) — rodada pos-CR-01 completa (1 noite, 0 retomadas), 997 predicoes em tcc-runs/nnunet/execucao-referencia, testes estritos 16/0 skips, aprovada pela pesquisadora ("Aprovado, pode prosseguir."); proximo: arquivar em D: (pendente, bloqueia a fase) e depois /gsd-verify-work 4
-Status: Phase 4 com 9/9 planos; fechamento bloqueado pelo arquivamento em D: (adiado com autorizacao da pesquisadora em 2026-11-18)
+Plan: 04-09 concluido (9 de 9 planos com SUMMARY) — rodada pos-CR-01 completa (1 noite, 0 retomadas), 997 predicoes em tcc-runs/nnunet/execucao-referencia, testes estritos 16/0 skips, aprovada pela pesquisadora ("Aprovado, pode prosseguir."); arquivado em D: em 2026-11-18 (2003 arquivos, md5 0 divergencias); proximo: /gsd-verify-work 4
+Status: Phase 4 com 9/9 planos e arquivamento em D: concluido (2026-11-18); aguardando /gsd-verify-work 4
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
         e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
@@ -189,7 +189,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- [04-09 — PENDENTE, adiado com autorização da pesquisadora em 2026-11-18] **Arquivamento da rodada pós-CR-01 em D:** (SSD externo ausente). Copiar para `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\` os checkpoints final e best, o training_log, debug.json, progress.png, summary_validacao_nnunet.json, a pasta `tcc-runs\nnunet\execucao-referencia` inteira e o log do lançador (sem os .npz); conferir md5 arquivo a arquivo; criar `INVALIDADO-CR01.txt` na pasta antiga (pendência do 04-07). Até lá a rodada só existe em `C:\dev\uvv\tcc-runs`; **a Phase 4 não fecha antes disso**. Lista completa no 04-MEDICAO.
+- [04-09] Arquivamento da rodada pós-CR-01 em D: **concluído em 2026-11-18** (adiado mais cedo no mesmo dia por SSD ausente): `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\`, 2003 arquivos conferidos por md5, 0 divergências; `INVALIDADO-CR01.txt` da rodada antiga já existia (04-07). Tabela no 04-MEDICAO.
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
 - [02-02 — INVESTIGADO E RESOLVIDO pelo orquestrador] `Normal/DICOM/14113.dcm` foi inicialmente registrado como candidato a exclusão por HU implausível (moda do parênquima 3,0 HU). **Não é.** Medição: mediana de tecido 145 HU, p75 857 HU, e apenas **3,8%** dos pixels na faixa de parênquima contra ~20% de uma fatia típica — é fatia dominada por **osso** (base de crânio ou vértice). O ar está em −969 HU, dentro da faixa, logo a **conversão está correta**; o que não se aplica é a medida. **Não excluir**: descartá-la seria jogar fora dado válido por limitação da heurística, a armadilha que o veredito `indeterminado` (D-30, plano 02-05) existe para evitar. O teste de âncoras passou a usar critério de aplicabilidade (≥5% de parênquima) em vez de cota de divergência, e a exigência dentro dessa condição voltou a ser integral — commit `e34c13c`

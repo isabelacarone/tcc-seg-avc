@@ -12,7 +12,7 @@ provides:
   - "figura 04-checkpoint-mascaras-pos-cr01.png"
 affects:
   - "Phase 5 (AVAL-01/AVAL-02 consomem $TCC_EXECUCAO_NNUNET)"
-  - "fechamento da Phase 4 (bloqueado pelo arquivamento em D:)"
+  - "fechamento da Phase 4 (arquivamento em D: concluído em 2026-11-18; falta /gsd-verify-work 4)"
 tech-stack:
   added: []
   patterns:
@@ -28,7 +28,7 @@ key-files:
     - .planning/phases/04-trilha-b-nnu-net-2d/04-MEDICAO.md
     - .planning/STATE.md
 decisions:
-  - "Arquivamento em D: adiado com autorização da pesquisadora (2026-11-18, SSD ausente); bloqueia o fechamento da Phase 4"
+  - "Arquivamento em D: adiado (SSD ausente) e concluído no mesmo dia, 2026-11-18: 2003 arquivos, md5 sem divergências"
   - "Dice 0,6839 do summary.json é sanidade (P5), decomposto: Bleeding 0,836 em 162 casos + 36 falsos positivos em GT vazio contados como 0"
 metrics:
   duration: "manhã de 2026-11-18 (treino: 2026-11-17 18:30 → 2026-11-18 04:32, ≈ 10 h 02 min)"
@@ -41,7 +41,7 @@ metrics:
 nnU-Net 2D (nnUNetTrainer_250epochs, nnUNetPlans_6GB, fold 0) retreinado 250 épocas sobre o dataset
 sem CR-01 numa única noite, sem retomada; 997 predições de validação reexportadas no formato da
 U-Net, testes de artefato estritos com 0 skips, e rodada aprovada pela pesquisadora. Arquivamento
-em D: pendente.
+em D: concluído em 2026-11-18 (2003 arquivos, md5 sem divergências).
 
 ## Tarefas
 
@@ -65,11 +65,13 @@ em D: pendente.
   Bleeding n=162: média 0,8359, mediana 0,9161, pooled 0,8891, 4 sem predição. Ischemia 171 e
   Normal 664 com GT vazio: 799 NaN excluídos, 36 FP (≈ 238 px) contados como 0.
 
-## Arquivamento em D: — PENDENTE
+## Arquivamento em D: — CONCLUÍDO (2026-11-18)
 
-SSD externo ausente em 2026-11-18; adiamento autorizado pela pesquisadora. Lista do que copiar,
-md5 e marca `INVALIDADO-CR01.txt` (pendência do 04-07) no 04-MEDICAO. Até lá a rodada só existe em
-`C:\dev\uvv\tcc-runs`; **a Phase 4 não fecha antes disso.**
+Adiado de manhã (SSD externo ausente, com autorização da pesquisadora) e concluído no mesmo dia com
+o SSD montado: `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\`, 2003 arquivos (checkpoints, logs, debug.json, progress.png,
+summary_validacao_nnunet.json, log do lançador e `execucao-referencia/` inteira; sem `.npz`), md5
+origem contra destino com 0 divergências. `INVALIDADO-CR01.txt` na pasta antiga já existia desde o
+04-07. Tabela de md5 no 04-MEDICAO.
 
 ## As seis assimetrias deliberadas (atualizadas)
 
