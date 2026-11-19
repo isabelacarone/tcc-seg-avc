@@ -29,7 +29,10 @@ from torchvision.models import ResNet50_Weights, resnet50
 BATCH_SIZES: tuple[int, ...] = (4, 8, 12, 16)
 LADO: int = 512
 PASSOS: int = 10
-LIVRE_MINIMO_GIB: float = 5.0
+# mem_get_info() só responde depois de criar o contexto CUDA deste processo (~0,8 GiB no
+# Windows/WDDM), então a RTX 2060 ociosa mostra ~4,99 GiB livres e 5,0 nunca passaria.
+# 4,5 GiB ainda barra o nnU-Net da Phase 4 rodando junto (~4,5 GiB de pico).
+LIVRE_MINIMO_GIB: float = 4.5
 MIB: int = 1024**2
 
 
