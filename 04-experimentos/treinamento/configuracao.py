@@ -416,6 +416,127 @@ class ConfiguracaoSaida:
     raiz: str | None = None
 
 
+TAREFAS_CLASSIFICACAO: tuple[str, ...] = ("binaria", "ternaria", "subtipo")
+# Número de classes que cada tarefa da Trilha A define (D-60): a de subtipo é
+# isquemia vs. hemorragia, sem Normal, e por isso tem 2 classes, não 3.
+N_CLASSES_POR_TAREFA: dict[str, int] = {"binaria": 2, "ternaria": 3, "subtipo": 2}
+
+
+@dataclass(frozen=True)
+class ConfiguracaoDescongelamento:
+    """Um degrau do cronograma de descongelamento progressivo (D-64).
+
+    `epoca` conta a partir de 0 e é a época em que `grupos` passam a treinar;
+    o cronograma é CUMULATIVO — um grupo liberado nunca volta a congelar.
+    """
+
+    epoca: int
+    grupos: list[str]
+
+    def __post_init__(self) -> None:
+        if self.epoca < 0:
+            raise ValueError(
+                f"classificacao.descongelamento.epoca deve ser >= 0; recebido {self.epoca}"
+            )
+        if not self.grupos:
+            raise ValueError(
+                "classificacao.descongelamento.grupos deve ter ao menos um grupo; "
+                f"recebido {self.grupos!r}"
+            )
+
+
+@dataclass(frozen=True)
+class ConfiguracaoClassificacao:
+    """Bloco da Trilha A (D-60 a D-65A). Ausente na Trilha B.
+
+    `normalizacao_media`/`normalizacao_desvio` são DECLARATIVAS, no molde das
+    chaves de `preprocessamento`: a fonte de verdade operacional é
+    `modelo_classificacao.MEDIA_IMAGENET`/`DESVIO_IMAGENET`, e um teste de
+    espelho exige igualdade.
+
+    `grade_limiares` só tem significado nas tarefas de DUAS classes (binária,
+    subtipo), cuja decisão é um limiar sobre a probabilidade da positiva. Na
+    ternária a decisão é `argmax`; declarar uma grade ali seria um número sem
+    semântica viajando até o artigo, e por isso é erro.
+
+    `pesos_classe`: `"inversa"` (inversa da frequência, calculada só sobre o
+    treino), lista explícita de `n_classes` pesos, ou `None` (sem ponderação,
+    declarada e não esquecida).
+    """
+
+    tarefa: str
+    pesos: str | None
+    n_classes: int
+    congelar_bn: bool
+    descongelamento: list[ConfiguracaoDescongelamento]
+    taxas_por_grupo: dict[str, float]
+    pesos_classe: str | list[float] | None = None
+    grade_limiares: ConfiguracaoGradeLimiares | None = None
+    normalizacao_media: tuple[float, ...] = (0.485, 0.456, 0.406)
+    normalizacao_desvio: tuple[float, ...] = (0.229, 0.224, 0.225)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "normalizacao_media", tuple(self.normalizacao_media))
+        object.__setattr__(self, "normalizacao_desvio", tuple(self.normalizacao_desvio))
+        if self.tarefa not in TAREFAS_CLASSIFICACAO:
+            raise ValueError(
+                f"classificacao.tarefa deve ser uma de {list(TAREFAS_CLASSIFICACAO)}; "
+                f"recebido {self.tarefa!r}"
+            )
+        esperado = N_CLASSES_POR_TAREFA[self.tarefa]
+        if self.n_classes != esperado:
+            raise ValueError(
+                f"classificacao.n_classes da tarefa {self.tarefa!r} deve ser {esperado}; "
+                f"recebido {self.n_classes}"
+            )
+        if self.tarefa == "ternaria" and self.grade_limiares is not None:
+            raise ValueError(
+                "classificacao.grade_limiares não se aplica à tarefa 'ternaria' "
+                "(decisão por argmax, sem limiar); recebido "
+                f"{self.grade_limiares!r}"
+            )
+        if self.tarefa != "ternaria" and self.grade_limiares is None:
+            raise ValueError(
+                f"classificacao.grade_limiares é obrigatória na tarefa {self.tarefa!r}: "
+                "o limiar de decisão é calibrado na validação, nunca 0,5 implícito; "
+                "recebido None"
+            )
+        if isinstance(self.pesos_classe, str):
+            if self.pesos_classe != "inversa":
+                raise ValueError(
+                    "classificacao.pesos_classe deve ser 'inversa', lista ou null; "
+                    f"recebido {self.pesos_classe!r}"
+                )
+        elif self.pesos_classe is not None:
+            pesos = [float(p) for p in self.pesos_classe]
+            if len(pesos) != self.n_classes or any(p <= 0 for p in pesos):
+                raise ValueError(
+                    f"classificacao.pesos_classe deve ter {self.n_classes} pesos > 0; "
+                    f"recebido {self.pesos_classe!r}"
+                )
+        if not self.descongelamento:
+            raise ValueError(
+                "classificacao.descongelamento deve ter ao menos um degrau; recebido []"
+            )
+        epocas = [degrau.epoca for degrau in self.descongelamento]
+        if epocas[0] != 0 or epocas != sorted(set(epocas)):
+            raise ValueError(
+                "classificacao.descongelamento deve começar na época 0 e ter épocas "
+                f"estritamente crescentes; recebido {epocas}"
+            )
+        for grupo, taxa in self.taxas_por_grupo.items():
+            if not 0.0 < float(taxa) < 1.0:
+                raise ValueError(
+                    f"classificacao.taxas_por_grupo.{grupo} deve estar em (0, 1); "
+                    f"recebido {taxa}"
+                )
+        for nome in ("normalizacao_media", "normalizacao_desvio"):
+            if len(getattr(self, nome)) != 3:
+                raise ValueError(
+                    f"classificacao.{nome} deve ter 3 valores; recebido {getattr(self, nome)!r}"
+                )
+
+
 @dataclass(frozen=True)
 class ConfiguracaoExperimento:
     nome_experimento: str
@@ -429,8 +550,18 @@ class ConfiguracaoExperimento:
     # nos testes e nos scripts da Phase 1 não precisam declarar o bloco novo
     # para continuarem válidas.
     preprocessamento: ConfiguracaoPreprocessamento = ConfiguracaoPreprocessamento()
+    # Trilha A (D-60): `None` na Trilha B, que continua válida sem declarar nada.
+    classificacao: ConfiguracaoClassificacao | None = None
 
     def __post_init__(self) -> None:
+        if (
+            self.classificacao is not None
+            and self.classificacao.n_classes != self.modelo.n_classes
+        ):
+            raise ValueError(
+                "classificacao.n_classes deve ser igual a modelo.n_classes; recebido "
+                f"{self.classificacao.n_classes} e {self.modelo.n_classes}"
+            )
         if not str(self.nome_experimento).strip():
             raise ValueError(
                 f"nome_experimento deve ser não vazio; recebido {self.nome_experimento!r}"
@@ -464,6 +595,12 @@ def _tipo_do_campo(classe: type, partes: Sequence[str], expressao: str) -> Any:
                 f"chaves válidas neste nível: {sorted(nomes)}"
             )
         atual = declarados[parte]
+        # Bloco opcional (ex.: `classificacao`): o override atravessa o
+        # `Optional` para chegar às subchaves, como `_construir` faz na carga.
+        if get_origin(atual) in (Union, UnionType) and indice < len(partes) - 1:
+            alternativas = [arg for arg in get_args(atual) if arg is not type(None)]
+            if len(alternativas) == 1:
+                atual = alternativas[0]
     return atual
 
 
