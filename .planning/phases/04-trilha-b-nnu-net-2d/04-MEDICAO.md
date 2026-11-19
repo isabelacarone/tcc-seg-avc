@@ -428,31 +428,40 @@ source 01-ambiente/guarda_ambiente.sh && uv run pytest
   -> 407 passed, 14 skipped      (0 falhas; skips = opt-in de --exigir-execucao)
 ```
 
-### Arquivamento em D: — PENDENTE (adiado com autorização da pesquisadora, 2026-11-18)
+### Arquivamento em D: — CONCLUÍDO (2026-11-18)
 
-Em 2026-11-18 o SSD externo **não estava montado** (`/d/` inexistente). A pesquisadora autorizou
-**adiar** o arquivamento nessa data. **Até ele ser feito, a rodada pós-CR-01 só existe em
-`C:\dev\uvv\tcc-runs`** (um único disco), e **a Phase 4 não fecha antes disso**.
+Inicialmente adiado (SSD externo não montado; adiamento autorizado pela pesquisadora). Concluído em
+2026-11-18 com o SSD montado como `D:`. A rodada pós-CR-01 passa a existir em dois discos.
 
-O que copiar para `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\` (pasta nova; nunca
-sobrescrever `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\`, da rodada invalidada):
+Destino: `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\` (pasta nova; a pasta da rodada
+invalidada `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\` não foi tocada). Só cópia (`cp -n`, sem
+sobrescrita); nada foi apagado nem movido em `C:\dev\uvv\tcc-runs` nem em `D:`. Os `.npz` crus de
+`validation/` ficaram de fora (regeneráveis a partir do checkpoint).
 
-| Origem | Item |
-| --- | --- |
-| `$nnUNet_results/Dataset501_AVCTC2D/nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d/fold_0/` | `checkpoint_final.pth`, `checkpoint_best.pth`, `training_log_2026_11_17_18_30_36.txt`, `debug.json`, `progress.png` |
-| `fold_0/validation/summary.json` | copiado como `summary_validacao_nnunet.json` |
-| `C:\dev\uvv\tcc-runs\nnunet\execucao-referencia\` | a pasta inteira |
-| `C:\dev\uvv\tcc-runs\nnunet\rodada-noturna\` | `rodada-inicio-20261117-183002.log` |
-| (fica de fora) | os `.npz` crus de `validation/`, regeneráveis a partir do checkpoint |
+Origens: `fold_0/` de `$nnUNet_results/Dataset501_AVCTC2D/nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d/`
+(checkpoints, training_log, debug.json, progress.png; `validation/summary.json` copiado como
+`summary_validacao_nnunet.json`), `tcc-runs\nnunet\rodada-noturna\rodada-inicio-20261117-183002.log`
+e a pasta `tcc-runs\nnunet\execucao-referencia\` inteira.
 
-Conferência: md5 arquivo a arquivo, origem contra destino; registrar aqui a contagem e o resultado.
+| Arquivo | Bytes | md5 (origem = destino) | Resultado |
+| --- | ---: | --- | --- |
+| `checkpoint_final.pth` | 370.835.391 | `b013149ee4a670b8aefe3453c4f435cc` | OK |
+| `checkpoint_best.pth` | 370.835.091 | `b6901a62c377afbb9975ec94ee0aaa3c` | OK |
+| `training_log_2026_11_17_18_30_36.txt` | 237.060 | `45760dfc89e6025e8fd08f72a1d199c4` | OK |
+| `debug.json` | 12.760 | `3d51ad72d78f7b20706251a584cf866f` | OK |
+| `progress.png` | 669.956 | `7a9309d9b630762b1e0167abf358688b` | OK |
+| `summary_validacao_nnunet.json` | 687.561 | `6248c1cf084813d972119875178c81d9` | OK |
+| `rodada-inicio-20261117-183002.log` | 233.845 | `dbd53e1e07315ac963b8b83bc21c9ffd` | OK |
+| `execucao-referencia/` (1996 arquivos) | 1.307.174.839 | conferidos arquivo a arquivo | 1996/1996 OK |
 
-Pendência herdada do 04-07: criar `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\INVALIDADO-CR01.txt`,
-marcando a rodada antiga como invalidada pelo CR-01.
+**Conferência md5, origem contra destino: 2003 arquivos, 2003 idênticos, 0 divergências.**
+
+Pendência herdada do 04-07: `D:\tcc-runs-arquivo\nnunet-250epocas-fold0\INVALIDADO-CR01.txt` **já
+existia** (criado em 2026-11-17 pelo 04-07, 787 bytes, conteúdo conferido); mantido sem alteração.
 
 ### Conferência da pesquisadora (checkpoint do 04-09, 2026-11-18)
 
 **Resposta literal:** `Aprovado, pode prosseguir.` Conferidos: progress.png, Dice de sanidade
 0,6839 (P5), figura `04-checkpoint-mascaras-pos-cr01.png` (Ischemia com referência vazia), tempos da
-rodada, janela HU [15, 89] do PROVENIENCIA.md, tarefas ausentes. O arquivamento em D: continua
-PENDENTE e bloqueia o fechamento da Phase 4.
+rodada, janela HU [15, 89] do PROVENIENCIA.md, tarefas ausentes. O arquivamento em D: foi
+concluído depois, no mesmo dia (seção acima).
