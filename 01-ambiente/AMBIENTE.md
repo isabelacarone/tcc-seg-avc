@@ -141,6 +141,122 @@ quanto executada por `bash`, sem derrubar o shell de quem a chama.
 > arbitrário. Por isso a confirmação visual na configuração do OneDrive continua sendo um
 > passo manual do checklist desta fase.
 
+## A guarda `guarda_nnunet.sh` (Phase 4, D-05)
+
+O nnU-Net **não** recebe caminhos por argumento: ele lê `nnUNet_raw`,
+`nnUNet_preprocessed` e `nnUNet_results` do ambiente. Como estado de shell não
+persiste entre invocações — a mesma regra permanente que criou a
+`guarda_ambiente.sh` —, a forma canônica de qualquer comando do nnU-Net é:
+
+```bash
+source 01-ambiente/guarda_nnunet.sh && uv run --group nnunet nnUNetv2_<comando> ...
+```
+
+`guarda_nnunet.sh` faz `source` da `guarda_ambiente.sh` irmã (resolvida pelo
+caminho do próprio arquivo, nunca pelo diretório de trabalho) e **propaga a
+falha** dela: se `TCC_RAIZ_SAIDA` não resolver, nada é exportado. Ela exporta
+seis variáveis:
+
+| Variável | Valor | Por quê |
+|---|---|---|
+| `nnUNet_raw` | `$TCC_RAIZ_SAIDA/nnunet/raw` | D-12: dezenas de GiB fora do repositório e do sync |
+| `nnUNet_preprocessed` | `$TCC_RAIZ_SAIDA/nnunet/preprocessed` | idem |
+| `nnUNet_results` | `$TCC_RAIZ_SAIDA/nnunet/results` | idem |
+| `TCC_EXECUCAO_NNUNET` | `$TCC_RAIZ_SAIDA/nnunet/execucao-referencia` | **nome fixo**, sem carimbo de tempo: é por ela que os testes de artefato do plano 04-03 acham a execução real. Com nome imprevisível eles pulariam sempre e a suíte ficaria verde sem ter verificado nada. O diretório **não** é criado pela guarda |
+| `nnUNet_n_proc_DA` | `4` | guarda, não afinação (ver abaixo) |
+| `nnUNet_def_n_proc` | `4` | idem |
+
+`get_allowed_n_proc_DA()` do nnU-Net é uma tabela de hostnames do DKFZ:
+qualquer máquina fora daquele cluster cai no default de **12** workers `spawn`,
+cada um recarregando o torch inteiro. Numa RTX 2060 de 6 GiB em Windows (sem
+`fork`) isso sozinho inviabiliza a rodada. Não "otimizar" o valor de volta.
+
+### O idioma de `uv` que de fato funciona (verificado em 2026-11-15)
+
+Com **uv 0.12.23**, as duas formas resolvem os console scripts do nnU-Net:
+
+```bash
+source 01-ambiente/guarda_ambiente.sh && uv run --group nnunet nnUNetv2_train -h   # funciona
+source 01-ambiente/guarda_ambiente.sh && uv run nnUNetv2_train -h                  # também funciona
+```
+
+A segunda funciona porque esta versão do `uv` não poda do ambiente os grupos
+não-default já sincronizados. **A forma canônica dos planos 04-02 e 04-03 é a
+primeira**, com `--group nnunet` explícito: ela não depende desse
+comportamento, que já mudou entre versões do `uv`.
+
+### Antes da rodada longa: Microsoft Defender
+
+**Ação da usuária, não do agente** (cobrada no checkpoint do plano 04-02):
+excluir `C:\dev\uvv\tcc-runs` da verificação em tempo real do Microsoft
+Defender antes do pré-processamento e do treino do nnU-Net. O nnU-Net escreve
+milhares de arquivos `.b2nd`/`.npy` e lê cada um a cada época; com o Defender
+ativo sobre essa pasta, o custo de I/O domina o tempo de rodada.
+
+## Janela de GPU e rodada noturna do nnU-Net
+
+**Regra (decisão da pesquisadora, 2026-11-17):** o treino longo só ocupa a GPU
+das **18:30 às 08:00** do dia seguinte. A regra está no código que dispara o
+treino, não na disciplina de quem roda:
+
+- `01-ambiente/rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular]`
+  recusa `inicio`/`retomada` fora da janela (código 3), roda **só** o comando do
+  04-03 (`nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz`,
+  mais `--c` na retomada) através da `guarda_nnunet.sh`, recusa `inicio` com
+  `fold_0` existente e `retomada` sem `checkpoint_latest.pth` ou com
+  `checkpoint_final.pth` (código 4), e recusa se já há rodada viva (código 5).
+  A hora falsa `TCC_AGORA_HHMM` só vale com `--simular` (sem ele, código 6).
+- `01-ambiente/agendar_rodada_nnunet.ps1` registra duas tarefas **de disparo
+  único** no Agendador do Windows: `TCC-nnUNet-rodada` às 18:30 da data e
+  `TCC-nnUNet-parar` às 08:00 do dia seguinte. Recusa data passada e nunca
+  sobrescreve tarefa existente.
+
+```powershell
+# Conferir sem registrar nada (sempre primeiro).
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente\agendar_rodada_nnunet.ps1 -Data 2026-11-18 -Modo inicio -Simular
+
+# Agendar uma rodada do zero, ou a retomada de uma rodada parcial (--c).
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente\agendar_rodada_nnunet.ps1 -Data 2026-11-18 -Modo inicio
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente\agendar_rodada_nnunet.ps1 -Data 2026-11-18 -Modo retomada
+
+# Remover as duas tarefas e conferir que estão ausentes.
+powershell -NoProfile -ExecutionPolicy Bypass -File 01-ambiente\agendar_rodada_nnunet.ps1 -Remover
+Get-ScheduledTask -TaskName "TCC-nnUNet-*" -ErrorAction SilentlyContinue   # não deve listar nada
+```
+
+```bash
+# O lançador também pode ser simulado à mão (nunca chama o nnU-Net).
+TCC_AGORA_HHMM=1830 bash 01-ambiente/rodada_noturna_nnunet.sh inicio --simular
+```
+
+**Log e PID:** em `$TCC_RAIZ_SAIDA/nnunet/rodada-noturna/`. Cada rodada grava
+`rodada-<modo>-<AAAAMMDD-HHMMSS>.log` com data, modo, commit, número de linhas
+de `git status --porcelain`, o comando, o estado da GPU (`nvidia-smi`), a saída
+inteira do treino e, ao fim, o código de saída e a última linha `Epoch` do
+`training_log`. Enquanto o treino roda, `rodada.winpid` guarda o PID Windows do
+bash do lançador. Se a guarda falhar antes de existir log (sem
+`TCC_RAIZ_SAIDA`), o único rastro é o "Último resultado" da tarefa no
+Agendador (código 2).
+
+**Parada das 08:00:** se o PID ainda está vivo, `taskkill /T /F` encerra a árvore
+inteira (bash → uv → python e workers), anexa ao log "parada pela janela de GPU
+às HH:MM; última época: …" e remove o arquivo de PID. **Custo:** a retomada com
+`--c` volta ao último `checkpoint_latest.pth`, gravado a cada 50 épocas; até 49
+épocas são refeitas na noite seguinte (no 04-03 as retomadas custaram 34 e 8).
+
+**Pré-voo antes de agendar (a rodada leva ~10 h, 141,7 s/época):**
+
+- Windows Update **pausado** para a noite (a rodada do 04-03 caiu na época 208
+  às 23:10, junto com o Windows Update) e **nenhum reinício pendente**.
+- Suspensão/hibernação em **"Nunca"** na tomada.
+- Sessão **logada** com a tela bloqueada — a tarefa usa logon interativo sem
+  senha guardada e não roda com a sessão encerrada.
+- Máquina sem uso durante a janela.
+
+**Depois da rodada:** remover as duas tarefas com `-Remover` e conferir que
+`Get-ScheduledTask -TaskName "TCC-nnUNet-*"` não lista nada. Elas são de
+disparo único, mas uma tarefa esquecida é um gatilho de GPU sem dono.
+
 ## Como recriar o ambiente em outra máquina
 
 ```powershell
@@ -229,7 +345,7 @@ source 01-ambiente/guarda_ambiente.sh && uv sync --frozen
 # Suíte de testes.
 source 01-ambiente/guarda_ambiente.sh && uv run pytest -q
 
-# nnU-Net (D-05): declarado agora, instalado só na Phase 4.
+# nnU-Net (D-05): instalado na Phase 4, plano 04-01.
 source 01-ambiente/guarda_ambiente.sh && uv sync --group nnunet
 
 # Re-exportar requirements.txt (REPRO-01). A flag --no-header e obrigatoria:

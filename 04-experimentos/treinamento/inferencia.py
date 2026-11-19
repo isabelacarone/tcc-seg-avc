@@ -141,6 +141,34 @@ COLUNAS_PREDICOES = (
     "area_predita_px",
 )
 
+# Chaves do `predicoes.json`, NA ORDEM em que `principal` as grava. Extraída do
+# literal inline (plano 04-03) para que o exportador da Trilha B possa afirmar
+# ser SUPERCONJUNTO deste contrato por asserção estrutural, e não por uma
+# segunda lista de 14 strings que envelheceria sozinha do lado errado.
+#
+# O literal de `principal` NÃO foi refatorado para ser construído a partir
+# daqui, de propósito: a refatoração poderia alterar valor ou ordem das chaves,
+# e a execução de referência da U-Net já está em disco com a ordem atual. A
+# invariante é provada DE FORA, por teste que executa o caminho de escrita e
+# compara `list(metadados) == list(CHAVES_PREDICOES_JSON)` — igualdade na
+# ordem, porque é a ordem que o diff do artefato preserva.
+CHAVES_PREDICOES_JSON: tuple[str, ...] = (
+    "limiar",
+    "checkpoint",
+    "epoca_do_checkpoint",
+    "commit_git",
+    "versao_torch",
+    "split",
+    "n_imagens",
+    "device",
+    "determinismo",
+    "cudnn_deterministic",
+    "cudnn_benchmark",
+    "cublas_workspace_config",
+    "caminho_split_interno",
+    "probabilidade_gravada",
+)
+
 # Único split autorizado a receber o mapa de probabilidade. Constante, e não
 # parâmetro: um parâmetro seria a porta pela qual o teste congelado ganharia
 # float32 "só desta vez".

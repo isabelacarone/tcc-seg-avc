@@ -437,3 +437,83 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "gpu" in item.keywords:
             item.add_marker(pular)
+
+
+# --- Phase 4: mini-dataset no formato nnU-Net ---------------------------------
+
+
+@dataclass(frozen=True)
+class DatasetNnunetSintetico:
+    """Dataset nnU-Net convertido a partir do `cache_sintetico`.
+
+    `registros` sao os RegistroSplit EFETIVAMENTE convertidos, devolvidos
+    separados para que um teste possa confrontar o NIfTI gravado com o `.npy`
+    de origem sem reparsear nome de arquivo.
+    """
+
+    cache: CacheSintetico
+    pasta_dataset: Path
+    registros: list
+    convertidos: int
+
+
+@pytest.fixture
+def dataset_nnunet_sintetico(cache_sintetico, tmp_path):
+    """Mini-dataset nnU-Net, sem GPU e sem a base real.
+
+    Mesma regra da `cache_sintetico`: a fixture **compoe** as funcoes reais de
+    caminho e de selecao (`caminhos.pasta_dataset`, `conversao.selecionar_casos`,
+    `conversao.converter`) em vez de escrever o layout a mao. Uma fixture que
+    montasse `imagesTr/` por conta propria poderia discordar do codigo, e o
+    teste passaria descrevendo um layout que a CLI nao produz.
+    """
+    from nnunet_trilha_b import caminhos
+    from nnunet_trilha_b.conversao import converter, selecionar_casos
+    from treinamento.dados import carregar_split
+
+    pasta_dataset = caminhos.pasta_dataset(tmp_path / "nnunet" / "raw")
+    convertidos = converter(
+        caminho_csv=cache_sintetico.caminho_csv,
+        raiz_cache=cache_sintetico.raiz_cache,
+        pasta_dataset=pasta_dataset,
+    )
+    registros = selecionar_casos(
+        carregar_split(cache_sintetico.caminho_csv, "treino"),
+        carregar_split(cache_sintetico.caminho_csv, "validacao"),
+    )
+    return DatasetNnunetSintetico(
+        cache=cache_sintetico,
+        pasta_dataset=pasta_dataset,
+        registros=registros,
+        convertidos=convertidos,
+    )
+
+
+# --- Phase 4: modo estrito dos testes de artefato ----------------------------
+
+
+def pytest_addoption(parser):
+    """`--exigir-execucao`: transforma o pulo dos testes de artefato em ERRO.
+
+    Por que a opção existe: os testes que conferem a execução real do nnU-Net
+    (plano 04-03) precisam pular numa máquina sem `tcc-runs`, senão a suíte
+    ficaria vermelha para quem clona o repositório. Só que um `verify` que não
+    distingue "passou" de "não rodou" **não é verificação** — e uma suíte de
+    100% de skips fica verde. Com esta flag ligada, na máquina da pesquisadora
+    e depois do treino, a ausência do artefato vira falha ruidosa citando a
+    variável de ambiente e o caminho procurado.
+    """
+    parser.addoption(
+        "--exigir-execucao",
+        action="store_true",
+        default=False,
+        help=(
+            "exige que a execução real do nnU-Net exista: o pulo dos testes de "
+            "artefato vira erro (plano 04-03)"
+        ),
+    )
+
+
+@pytest.fixture
+def exigir_execucao(request) -> bool:
+    return bool(request.config.getoption("--exigir-execucao"))

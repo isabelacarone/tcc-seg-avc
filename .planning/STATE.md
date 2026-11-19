@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-stopped_at: Phase 03 complete (7/7) — ready to discuss Phase 4
-last_updated: 2026-11-14T22:02:22.566Z
-last_activity: 2026-11-13
+stopped_at: Phase 4 complete (9/9) — ready to discuss Phase 05
+last_updated: 2026-11-19T01:33:39.230Z
+last_activity: 2026-11-18
 progress:
   total_phases: 7
   completed_phases: 3
-  total_plans: 15
-  completed_plans: 15
+  total_plans: 31
+  completed_plans: 24
   percent: 43
 ---
 
@@ -21,13 +21,24 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-10)
 
 **Core value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
-**Current focus:** Phase 4 — trilha b — nnu net 2d
+**Current focus:** Phase 05 — avalia o de segmenta o
 
 ## Current Position
 
-Phase: 4
+Phase: 05
 Plan: Not started
 Status: Ready to plan
+        **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
+        para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
+        e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
+        `patch_size [512, 512]`, `batch_size 8`; pico de VRAM do **treino**
+        4.587 MiB e da **validação** 1.683 MiB contra o teto de 5.632 MiB;
+        162,8 s/época → **≈ 11h21** para as 250 épocas. Operacionais já
+        confirmados: `tcc-runs` fora do Defender, máquina sem uso e sem sono
+        durante a rodada, 252 GiB livres em `C:`. **Ao fim do run, copiar os
+        artefatos para `D:\tcc-runs-arquivo\`** — arquivamento no SSD externo
+        é no fim, nunca ao vivo (D-12 intacta). Detalhes em `04-MEDICAO.md` e
+        `04-02-SUMMARY.md`.
         **Phase 3 fechada em 2026-11-13.** Os 4 critérios do ROADMAP provados:
         treino fim a fim na RTX 2060 conferido pela pesquisadora (2 épocas,
         Dice de validação 0,5846, 750 positivas por época batendo com as 750
@@ -74,7 +85,7 @@ Status: Ready to plan
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-11-14
+Last activity: 2026-11-19
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -86,13 +97,13 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [██████████] 100%
+Progress: [████████░░] 77%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 7
+- Total plans completed: 16
 - Average duration: -
 - Total execution time: -
 
@@ -121,6 +132,12 @@ Progress: [██████████] 100%
 | Phase 03 P05 | ~50min | 3 tasks | 5 files |
 | Phase 3 P6 | ~65min | 3 tasks | 2 files |
 | Phase 3 P7 | ~175min | 3 tasks | 3 files |
+| Phase 04 P01 | ~55min | 3 tasks | 10 files |
+| Phase 04 P02 | ~95min | 3 tasks | 6 files |
+| Phase 04 P04 | ~15min | 3 tasks | 5 files |
+| Phase 04 P05 | 25min | 2 tasks | 3 files |
+| Phase 04 P06 | ~35min | 2 tasks | 5 files |
+| Phase 04 P07 | 22min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -151,6 +168,20 @@ Recent decisions affecting current work:
 - [Phase 3]: 03-07: o pico de VRAM da RTX 2060 vem da VALIDACAO em fp32 (avaliar roda fora do autocast), nao do passo de treino — a dobra de precisao mais que anula a economia do no_grad. Treino 3,76 GiB alocados / 4,12 reservados; validacao 4,57 / 4,96 contra os 6,00 GiB da placa. Envolver a validacao em autocast dobraria a margem MAS mudaria o Dice por epoca, que escolhe o melhor.pth: e protocolo, nao otimizacao, e por isso nao foi feito
 - [Phase 3]: 03-07: a divergencia 3,76 vs 1,92 GiB previstos e falha da ESTIMATIVA (nao modelava as ativacoes guardadas para o backward), nao do codigo — parametros travados por teste em 20,61 M e pico reproduzivel ao MiB. Nenhuma acao depende da resposta, entao nao virou investigacao
 - [Phase 3]: 03-07: limiar calibrado pousou na borda da grade (0,95) com taxa de FP 1,0 apos 2 epocas. Grade da D-44 NAO foi mexida. Criterio de quando vira problema: se apos o treino completo o limiar continuar na borda E a FP perto de 1,0, a grade esta estreita demais — discussao de protocolo, nao ajuste silencioso
+- [04-01] O splits_final.json e a conversao compartilham UMA selecionar_casos: duas copias da regra produziriam um split que discorda do conteudo de imagesTr
+- [04-01] Com uv 0.12.23 as duas formas resolvem os console scripts do nnU-Net; a canonica e uv run --group nnunet, que nao depende do uv nao podar grupos nao-default
+- [04-01] O pacote chama-se nnunet_trilha_b: com pythonpath=04-experimentos, um pacote nosso chamado nnunet sombrearia o do nnU-Net v1 na sessao inteira
+- [04-02] Checkpoint respondido: manter-250. A rodada longa vai com nnUNetTrainer_250epochs (D-53) — pico de treino medido em 4.587 MiB contra o teto de 5.632 (18,6% de margem) e validacao em so 1.683 MiB; replanejar-vram dispensado. Reduzir o orcamento derrubaria a razao de 2,6x atualizacoes que o artigo usa
+- [04-02] O nome do plano e contrato: nnUNetPlans_6GB se propaga para o -p de todo comando do 04-03 e para os caminhos de nnUNet_results. Nao existe nnUNetPlans.json default de 8 GB no disco, de proposito
+- [04-02] Janela HU efetiva do nnU-Net: clipe em [9, 88] HU lido do dataset_fingerprint.json (D-58). Mais estreita que a de parenquima porque o extrator amostra SO pixels de hemorragia — as 750 Normal contribuem com zero. Citar sempre com essa ressalva
+- [04-02] Runs arquivados no SSD externo D: (D:\tcc-runs-arquivo) DEPOIS que cada run terminar, nunca espelhados ao vivo: o treino segue escrevendo no NVMe interno (D-12 intacta). Espelhar 11h ao vivo num disco externo arriscaria perder o run numa desconexao. Acao do 04-03
+- [04-04] IN-06 nao aplicado de proposito: manter fixar_sementes em selecionar_casos preserva as 750 Normal sorteadas; a reconversao do 04-07 muda SO o label dos nao-Bleeding e o splits_final.json versionado fica byte a byte igual
+- [04-04] CR-01 corrigido zerando o label de classe != Bleeding, com a validacao inteira (pareamento 997:997 com a U-Net); test_artefatos_conversao_nnunet.py, rodado so leitura contra o dataset atual, falha citando 171 Ischemia
+- [Phase 04]: 04-05: exportador nnU-Net recusa caso de treino e validacao incompleta antes de gravar qualquer arquivo; epoca = maior Epoch de todos os training_log; versao_torch do debug.json; checkpoint com caminho completo
+- [Phase 04]: 04-06: janela de GPU 18:30-08:00 imposta pelo lancador `rodada_noturna_nnunet.sh` (codigo 3 fora dela; TCC_AGORA_HHMM so com --simular); agendamento one-shot TCC-nnUNet-rodada/parar por `agendar_rodada_nnunet.ps1`, sem StartWhenAvailable e sem sobrescrita; nenhuma tarefa registrada ate a aprovacao do 04-08
+- [Phase 04]: 04-08: rodada de 250 epocas pos-CR-01 agendada para 2026-11-17 18:30 (parada 2026-11-18 08:00), commit de codigo 03576e1; aprovacao repassada pelo orquestrador como "feito"; estimativa corrigida: pior caso (162,8 s/epoca) termina ~05:51
+- [Phase 04]: 04-07: janela HU efetiva do nnU-Net após o CR-01 é [15, 89] HU (mean 51,4657, std 18,6759), lida do fingerprint novo; a [9, 88] HU é inválida
+- [Phase 04]: 04-07: plano nnUNetPlans_6GB refeito com --clean é igual ao de 61a246b exceto intensidades; a medição de VRAM do 04-MEDICAO segue válida, sem remedição
 
 ### Pending Todos
 
@@ -158,6 +189,7 @@ None yet.
 
 ### Blockers/Concerns
 
+- [04-09] Arquivamento da rodada pós-CR-01 em D: **concluído em 2026-11-18** (adiado mais cedo no mesmo dia por SSD ausente): `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\`, 2003 arquivos conferidos por md5, 0 divergências; `INVALIDADO-CR01.txt` da rodada antiga já existia (04-07). Tabela no 04-MEDICAO.
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
 - [02-02 — INVESTIGADO E RESOLVIDO pelo orquestrador] `Normal/DICOM/14113.dcm` foi inicialmente registrado como candidato a exclusão por HU implausível (moda do parênquima 3,0 HU). **Não é.** Medição: mediana de tecido 145 HU, p75 857 HU, e apenas **3,8%** dos pixels na faixa de parênquima contra ~20% de uma fatia típica — é fatia dominada por **osso** (base de crânio ou vértice). O ar está em −969 HU, dentro da faixa, logo a **conversão está correta**; o que não se aplica é a medida. **Não excluir**: descartá-la seria jogar fora dado válido por limitação da heurística, a armadilha que o veredito `indeterminado` (D-30, plano 02-05) existe para evitar. O teste de âncoras passou a usar critério de aplicabilidade (≥5% de parênquima) em vez de cota de divergência, e a exigência dentro dessa condição voltou a ser integral — commit `e34c13c`
@@ -176,6 +208,12 @@ None yet.
 - [Phase 1] **GPU de treino: RTX 2060, 6144 MiB (verificado por `nvidia-smi`, driver 610.88, Turing sm_75).** 6 GB de VRAM é restrição dura para as Phases 3 e 4: U-Net 2D em 512×512 exige batch pequeno + AMP, e o nnU-Net autoconfigura a partir da VRAM disponível. O schema YAML da Phase 1 já deve prever `batch_size` e `usar_amp` para a Phase 3 não precisar alterar artefato versionado e citável.
 - [Phase 1 — RESOLVIDO] O `.venv` nasceria dentro do repositório (~3,4 GB; a wheel do torch cu130 sozinha tem 1,99 GB). Resolvido por `UV_PROJECT_ENVIRONMENT` → `C:\tcc-venv\venv-tcc` mais a guarda `01-ambiente/guarda_ambiente.sh`, que falha fechado. **Regra permanente:** todo comando `uv` roda como `source 01-ambiente/guarda_ambiente.sh && uv ...` na MESMA invocação de shell — estado de shell não persiste entre chamadas.
 - [Phase 1] **Par torch/torchvision é frágil:** só `cu130` oferece par completo para cp312/win (`torch==2.14.1` + `torchvision==0.29.1`). Pinar com `==`, não `>=` — um `uv lock` posterior subiria para 2.15 e quebraria o par. Revalidar a tabela de índices se a fase não for executada em ~2 semanas.
+- [RESOLVIDO 2026-11-15/16] ~~BLOQUEIO 04-03: o conteudo de C:\dev\uvv\tcc-runs foi perdido (cache da Phase 2, dataset nnU-Net raw/preprocessed, rodada de 1 epoca do 04-02 e a execucao de referencia da U-Net unet-base-20261114-193853).~~ Reconstruido com autorizacao da usuaria: cache (6.830 imagens), dataset nnU-Net (2.497 casos) e **plans.json identico byte a byte ao versionado** — o 04-02 segue valido e nada no artigo muda. U-Net de referencia **retreinada**: Dice 0,8487 (epoca 64 de 79) contra os 0,8432 perdidos, limiar 0,45, FP 0,0331; sao duas amostras do mesmo procedimento, porque a D-15 mantem o treino nao deterministico. Nova execucao em `tcc-runs/unet-base-20261115-202130/`. **Toda referencia a `unet-base-20261114-193853` esta morta**, inclusive no 04-03-PLAN.md e no 04-CONTEXT.md. Detalhes em `04-RECUPERACAO.md`.
+- **BLOQUEIO 04-03 (2026-11-16): a rodada de 250 epocas MORREU na epoca 184**, as 07:24, com `exit=1` e **sem traceback** — o processo nao levantou excecao, foi encerrado. Nao ha `checkpoint_final.pth` nem `validation/`, entao as tarefas 2 e 3 do plano estao paradas. Estado no disco: `checkpoint_latest.pth` da **epoca 150** (salvo de 50 em 50) e `checkpoint_best.pth` (EMA 0,4313). GPU ociosa (0 MiB) e 13,2 GiB de RAM livres depois do fato, ou seja, **sem evidencia de exaustao de recurso agora**. Unica pista temporal: eventos `AppModel-State` as 07:22, dois minutos antes — compativel com a maquina ter sido usada durante a rodada, que e exatamente o que o 04-02 pediu para nao acontecer. **Decisao da usuaria necessaria**: retomar com `nnUNetv2_train ... --c` (parte da epoca 150, ~4h para as 100 restantes mais a validacao) ou investigar a causa antes. O plano 04-03 ja prevê a retomada por `--c` e manda registrar queda e retomada como proveniencia; o que nao se pode e relancar em silencio.
+
+- **LACUNA FASE 4 (2026-11-17): CR-01 da revisao de codigo, confirmado em disco.** A conversao filtra por classe so o treino; as 171 `Ischemia` da validacao foram para `labelsTr` com a lesao isquemica como rotulo 1 (937.290 px, mediana 26 HU contra 52 HU nas `Bleeding`). O fingerprint e a normalizacao do nnU-Net (clipe [9, 88] HU da D-58) foram calculados em parte sobre isquemia, e o `PROVENIENCIA.md` afirma o contrario. Pesos, predicoes exportadas e teste congelado nao foram afetados no treino, mas a normalizacao sim. **Decisao da usuaria: corrigir e retreinar** — label zerado para nao-`Bleeding` (coerente com a D-35), reconverter, replanejar, retreinar 250 epocas e reexportar. Plano de fechamento via `/gsd-plan-phase 4 --gaps` a partir de `04-VERIFICATION.md`.
+
+- **JANELA DE GPU (usuaria, 2026-11-17): treino so das 18:30 as 08:00 do dia seguinte.** Vale para o retreino do fechamento da lacuna da Fase 4 e deve entrar no plano do `/gsd-plan-phase 4 --gaps` como restricao. Preparacao (fix, testes, reconversao, replanejamento) durante o dia; o disparo e uma tarefa unica do Agendador do Windows as 18:30, criada so apos a aprovacao do plano. A ~141 s/epoca as 250 epocas levam ~10h (fim ~04:30 com a validacao), dentro da janela. Se a rodada nao terminar ate 08:00, parar e retomar com `--c` na noite seguinte, registrando como proveniencia; nunca comecar antes das 18:30. Pausar o Windows Update na noite da rodada (a queda da epoca 208 coincidiu com ele).
 
 ## Quick Tasks Completed
 
@@ -193,6 +231,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-13T17:18:50.342Z
-Stopped at: Completed 03-07-PLAN.md
+Last session: 2026-11-18T14:13:54.654Z
+Stopped at: Completed 04-08-PLAN.md
 Resume file: None
