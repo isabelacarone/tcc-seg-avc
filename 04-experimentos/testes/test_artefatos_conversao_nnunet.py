@@ -245,9 +245,15 @@ def test_preprocessed_copias_versionadas_batem(pasta_raw, pasta_preprocessed):
             pasta_raw / caminhos.ARQUIVO_DATASET_JSON,
         ),
     )
+    # Fim de linha não é conteúdo: o .gitattributes fixa *.json em LF no repositório,
+    # enquanto o nnU-Net no Windows grava em CRLF (modo texto do Python). O resto é
+    # comparado byte a byte.
+    def _sem_crlf(caminho):
+        return caminho.read_bytes().replace(b"\r\n", b"\n")
+
     for versionado, no_disco in pares:
         assert no_disco.is_file(), f"{no_disco} ausente"
-        assert versionado.read_bytes() == no_disco.read_bytes(), (
+        assert _sem_crlf(versionado) == _sem_crlf(no_disco), (
             f"{versionado.name} versionado difere de {no_disco}"
         )
 
