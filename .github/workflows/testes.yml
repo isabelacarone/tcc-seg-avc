@@ -35,8 +35,9 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        # Git Bash explícito: o bash.exe do System32 é o lançador do WSL
-        shell: '"C:\Program Files\Git\bin\bash.exe" --noprofile --norc -eo pipefail {0}'
+        # Git Bash explícito (o bash.exe do System32 é o lançador do WSL), com o nome
+        # curto 8.3: o runner não aceita aspas nem espaço no caminho do shell
+        shell: 'C:\PROGRA~1\Git\bin\bash.exe --noprofile --norc -eo pipefail {0}'
     steps:
       - uses: actions/checkout@v4
 
