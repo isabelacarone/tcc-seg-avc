@@ -40,11 +40,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Ambiente (uv sync --frozen)
+      - name: Ambiente (uv sync --frozen --group nnunet)
         run: |
           mkdir -p /c/tcc-ci/saidas
           source 01-ambiente/guarda_ambiente.sh
-          uv sync --frozen
+          uv sync --frozen --group nnunet
 
       - name: Smoke test de CPU
         run: |
