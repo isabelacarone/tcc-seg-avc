@@ -1,0 +1,71 @@
+# Filtros locais do RTK para o TCC — versionado com o repositório.
+# Prevalecem sobre os filtros globais e embutidos.
+# Validar: rtk verify --filter <nome>
+schema_version = 1
+
+# Treino e inferência: tira barras de progresso e avisos repetidos de
+# PyTorch/AMP. As linhas de métrica por época (Dice, loss) permanecem.
+[filters.tcc-treino]
+description = "Compacta logs de treino/inferência: sem barras de progresso nem avisos repetidos"
+match_command = "^(uv run )?python\\s+\\S*(execucao|execucao_classificacao|inferencia)\\.py"
+strip_ansi = true
+strip_lines_matching = [
+  "^\\s*$",
+  "\\d+%\\|",
+  "UserWarning",
+  "FutureWarning",
+  "^\\s+warnings\\.warn",
+  "^\\s+(scaler|torch\\.cuda\\.amp)",
+]
+max_lines = 120
+
+# nvidia-smi: a RTX 2060 tem 6 GB de VRAM; interessa uso de memória e processos.
+[filters.tcc-nvidia-smi]
+description = "Compacta nvidia-smi: remove molduras e linhas vazias"
+match_command = "^nvidia-smi"
+strip_lines_matching = [
+  "^\\s*$",
+  "^[+|]?[-=:+]{5,}",
+  "^\\|\\s*$",
+]
+max_lines = 25
+
+# uv sync / uv pip install: só o resultado importa.
+[filters.tcc-uv-install]
+description = "Compacta uv sync e uv pip install"
+match_command = "^uv (sync|pip install|add|lock)"
+strip_ansi = true
+strip_lines_matching = [
+  "^\\s*$",
+  "^\\s*(Downloading|Downloaded|Building|Built|Preparing|Prepared)\\b",
+  "^\\s*(Uninstalled|Installed)\\s+\\d+ packages?",
+]
+max_lines = 15
+on_empty = "uv: ok"
+
+[[tests.tcc-treino]]
+name = "remove barra de progresso e aviso, mantém métrica da época"
+input = """
+Epoca 1/2:  50%|#####     | 5/10 [00:01<00:01]
+UserWarning: algo repetido
+epoca 1 loss=0.42 dice=0.61
+"""
+expected = "epoca 1 loss=0.42 dice=0.61"
+
+[[tests.tcc-nvidia-smi]]
+name = "remove molduras e linhas vazias"
+input = """
++-----------------------------+
+| 1234MiB /  6144MiB |
+
+"""
+expected = "| 1234MiB /  6144MiB |"
+
+[[tests.tcc-uv-install]]
+name = "remove downloads e mantém resultado"
+input = """
+Downloading torch
+Installed 3 packages in 2s
+Resolved 40 packages in 1s
+"""
+expected = "Resolved 40 packages in 1s"
