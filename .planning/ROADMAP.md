@@ -165,7 +165,7 @@ Plans:
 
 - [x] 06-01: Fundações — terceira janela no YAML tipado, PENDENTE-06A e VRAM medida
 - [x] 06-02: Infra de classificação — modelo, rótulos por tarefa, métricas e laço irmão
-- [ ] 06-03: Três configurações versionadas e os três treinos (binária, ternária, subtipo)
+- [x] 06-03: Três configurações versionadas e os três treinos (binária, ternária, subtipo)
 - [ ] 06-04: Avaliação das três tarefas com ICs no teste congelado e externo da binária
 
 ### Phase 7: Análises Exploratórias
@@ -198,5 +198,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
 | 4. Trilha B — nnU-Net 2D | 9/9 | Bloqueada: arquivamento em D: pendente |  |
 | 5. Avaliação de Segmentação | 0/2 | Not started | - |
-| 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
+| 6. Trilha A — Classificação ResNet-50 | 3/4 | In Progress | - |
 | 7. Análises Exploratórias | 0/2 | Not started | - |
