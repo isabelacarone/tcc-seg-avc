@@ -33,6 +33,13 @@ ternária seria hiperparâmetro sem semântica viajando até o artigo.
 Mesma limitação declarada da D-44: a varredura usa as imagens de validação
 que também selecionaram o checkpoint.
 
+O registro da calibração declara o split por nome, a precisão usada (AMP e
+device) e duas acurácias: por argmax (a mesma regra da coluna
+`acuracia_validacao` do CSV) e no limiar calibrado. A precisão importa porque
+a curva de Youden costuma ser um platô: na binária de 18-19/11, o ótimo muda
+de 0,14 (AMP/GPU) para 0,17 (FP32/CPU) por duas imagens a ~0,001 da grade, e
+a avaliação no teste precisa reproduzir a decisão imagem a imagem.
+
 Prazo (janela de GPU)
 ---------------------
 `prazo` opcional: antes de cada época, se a época seguinte (estimada pela
@@ -93,6 +100,7 @@ from treinamento.sementes import semear_worker
 ARQUIVO_MELHOR = "melhor.pth"
 ARQUIVO_ULTIMO = "ultimo.pth"
 ARQUIVO_CALIBRACAO = "calibracao_limiar.json"
+SPLIT_CALIBRACAO = "validacao"
 ARQUITETURA_IMPLEMENTADA = "resnet50"
 OTIMIZADOR_IMPLEMENTADO = "adam"
 AGENDADOR_IMPLEMENTADO = "reduce_lr_on_plateau"
@@ -513,16 +521,25 @@ def calibrar_e_gravar(
     modelo.load_state_dict(ckpt["estado_modelo"])
     _, logits, verdadeiros = _avaliar(modelo, carregador_validacao, criterio, dispositivo, amp_ligada)
     probabilidades = _softmax(logits)
+    procedencia = {
+        "split": SPLIT_CALIBRACAO,
+        "n_validacao": int(len(verdadeiros)),
+        "amp": bool(amp_ligada),
+        "device": dispositivo.type,
+        "acuracia_argmax": float((probabilidades.argmax(axis=1) == verdadeiros).mean()),
+    }
     if cls.grade_limiares is None:
         limiar = None
-        registro = {"tarefa": cls.tarefa, "limiar": None, "decisao": "argmax"}
+        registro = {"tarefa": cls.tarefa, "limiar": None, "decisao": "argmax", **procedencia}
     else:
         limiar, curva = calibrar_limiar_youden(
             verdadeiros, probabilidades[:, 1], grade_de_limiares(cls.grade_limiares)
         )
+        no_limiar = predizer_classes(probabilidades, limiar=limiar) == verdadeiros
         registro = {"tarefa": cls.tarefa, "limiar": limiar, "criterio": "youden",
                     "desempate": "menor_limiar", "positiva": nomes_classes[1],
-                    "n_validacao": int(len(verdadeiros)), "curva": curva}
+                    **procedencia, "acuracia_no_limiar": float(no_limiar.mean()),
+                    "curva": curva}
     _gravar_texto(
         execucao.diretorio / ARQUIVO_CALIBRACAO,
         json.dumps(registro, ensure_ascii=False, indent=2) + "\n",
@@ -531,6 +548,11 @@ def calibrar_e_gravar(
         caminho_melhor, modelo=modelo, config=config, nomes_classes=nomes_classes,
         epoca=int(ckpt["epoca"]), melhor_auc=float(ckpt["melhor_auc_validacao"]),
         limiar=limiar, commit_git=commit_git, nome_execucao=execucao.diretorio.name,
+        extras={
+            "split_calibracao": SPLIT_CALIBRACAO,
+            "amp_calibracao": bool(amp_ligada),
+            "device_calibracao": dispositivo.type,
+        },
     )
     print(f"laco_classificacao: limiar calibrado {limiar} ({cls.tarefa})")
     return limiar
