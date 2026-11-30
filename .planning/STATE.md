@@ -186,11 +186,12 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-3 pendentes em `.planning/todos/pending/`:
+4 pendentes em `.planning/todos/pending/`:
 
 - `grade-declarativa-preprocessamento.md` — guarda de chave declarativa nas constantes do preprocessamento (03-REVIEW, WR-05)
 - `2026-11-30-calibra-o-da-trilha-a-declara-split-precis-o-e-acur-cias.md` — calibração da Trilha A grava split, precisão (AMP/device) e acurácias; antes de qualquer nova rodada da Trilha A
 - `2026-11-30-avalia-o-no-teste-congelado-exige-rvore-limpa-e-precis-o-da.md` — 06-04 e 05-01 recusam árvore suja na leitura do teste; 06-04 infere com a precisão da calibração e nomeia a acurácia; revisar os PLANs antes de executá-los
+- `2026-11-30-reduzir-o-custo-do-gsd-capture.md` — configuração global do GSD (não é do TCC): quatro mudanças propostas para o SKILL.md do /gsd-capture, aguardando escolha
 
 ### Blockers/Concerns
 
