@@ -105,6 +105,37 @@ def test_limiar_calibrado_so_nas_tarefas_de_duas_classes(execucao_binaria):
         predizer_classes(torch.tensor([[0.3, 0.7]]).numpy(), limiar=None)
 
 
+def _calibracao(diretorio):
+    return json.loads((diretorio / ARQUIVO_CALIBRACAO).read_text(encoding="utf-8"))
+
+
+def _acuracia_do_csv_na_melhor_epoca(diretorio, epoca):
+    with (diretorio / "metricas.csv").open(encoding="utf-8", newline="") as fh:
+        (linha,) = [l for l in csv.DictReader(fh) if int(l["epoca"]) == epoca]
+    return float(linha["acuracia_validacao"])
+
+
+def test_calibracao_declara_split_e_precisao(execucao_binaria):
+    # A avaliação no teste precisa reproduzir a precisão da calibração: o ótimo de
+    # Youden muda entre AMP e FP32 quando a curva é um platô (conferência de 2026-11-30).
+    calibracao = _calibracao(execucao_binaria)
+    assert calibracao["split"] == "validacao"
+    assert calibracao["amp"] is False and calibracao["device"] == "cpu"
+    ckpt = torch.load(execucao_binaria / ARQUIVO_MELHOR, weights_only=True)
+    assert ckpt["split_calibracao"] == "validacao"
+    assert ckpt["amp_calibracao"] is False and ckpt["device_calibracao"] == "cpu"
+
+
+def test_calibracao_registra_as_duas_acuracias(execucao_binaria):
+    # `acuracia_validacao` do CSV é por argmax; a do limiar calibrado é outra regra.
+    calibracao = _calibracao(execucao_binaria)
+    ckpt = torch.load(execucao_binaria / ARQUIVO_MELHOR, weights_only=True)
+    assert calibracao["acuracia_argmax"] == pytest.approx(
+        _acuracia_do_csv_na_melhor_epoca(execucao_binaria, ckpt["epoca"])
+    )
+    assert 0.0 <= calibracao["acuracia_no_limiar"] <= 1.0
+
+
 def test_ternaria_nao_tem_limiar(cache_sintetico_classificacao, tmp_path):
     diretorio = _rodar(cache_sintetico_classificacao, tmp_path, "ternaria", 3)
     ckpt = torch.load(diretorio / ARQUIVO_MELHOR, weights_only=True)
@@ -112,6 +143,13 @@ def test_ternaria_nao_tem_limiar(cache_sintetico_classificacao, tmp_path):
     assert exigir_limiar_coerente(ckpt) is None
     with pytest.raises(ValueError, match=r"argmax"):
         exigir_limiar_coerente({**ckpt, "limiar": 0.5})
+    calibracao = _calibracao(diretorio)
+    assert calibracao["decisao"] == "argmax" and calibracao["split"] == "validacao"
+    assert calibracao["amp"] is False and calibracao["device"] == "cpu"
+    assert "acuracia_no_limiar" not in calibracao
+    assert calibracao["acuracia_argmax"] == pytest.approx(
+        _acuracia_do_csv_na_melhor_epoca(diretorio, ckpt["epoca"])
+    )
 
 
 def test_subtipo_treina_sem_normal(cache_sintetico_classificacao, tmp_path):
