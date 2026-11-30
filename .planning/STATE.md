@@ -186,7 +186,10 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+2 pendentes em `.planning/todos/pending/`:
+
+- `grade-declarativa-preprocessamento.md` — guarda de chave declarativa nas constantes do preprocessamento (03-REVIEW, WR-05)
+- `2026-11-30-calibra-o-da-trilha-a-declara-split-precis-o-e-acur-cias.md` — calibração da Trilha A grava split, precisão (AMP/device) e acurácias; antes de qualquer nova rodada da Trilha A
 
 ### Blockers/Concerns
 
