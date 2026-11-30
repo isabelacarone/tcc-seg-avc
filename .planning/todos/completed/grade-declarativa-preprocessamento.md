@@ -22,3 +22,7 @@ consertos avulsos.
 **Por que importa:** um override silencioso numa constante de preprocessamento é pior que
 na grade de limiares — ele mudaria a derivação de máscara ou a conversão HU sem aparecer
 em lugar nenhum, e a proveniência do artigo registraria um valor que não foi usado.
+
+## Resolução
+
+Resolvida em 2026-11-30 na branch `feature/guarda-declarativa-preprocessamento`: `ef48232` (teste) e `fbdf8be` (guarda em `ConfiguracaoPreprocessamento.__post_init__`). A recusa vale para qualquer caminho de construção da configuração, não só para o `--set`.
