@@ -48,3 +48,7 @@ Restrições:
 - Roda em paralelo com a Phase 5: arquivos disjuntos de `avaliacao/`.
 - Se a decisão for retreinar a Trilha A, esta tarefa vem **antes** da nova rodada, para que os
   artefatos novos já nasçam com os campos.
+
+## Resolução
+
+Resolvida em 2026-11-30 na `feature/fase-06-trilha-a-classifica-o-resnet-50`: `c45809f` (testes) e `6876dc6` (implementação). O `calibracao_limiar.json` grava `split`, `amp`, `device`, `acuracia_argmax` e, nas tarefas de 2 classes, `acuracia_no_limiar`; o `melhor.pth` grava `split_calibracao`, `amp_calibracao` e `device_calibracao`. Os artefatos de 18-19/11 não foram reescritos.

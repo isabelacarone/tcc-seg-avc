@@ -186,12 +186,8 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-4 pendentes em `.planning/todos/pending/`:
-
-- `grade-declarativa-preprocessamento.md` — guarda de chave declarativa nas constantes do preprocessamento (03-REVIEW, WR-05)
-- `2026-11-30-calibra-o-da-trilha-a-declara-split-precis-o-e-acur-cias.md` — calibração da Trilha A grava split, precisão (AMP/device) e acurácias; antes de qualquer nova rodada da Trilha A
-- `2026-11-30-avalia-o-no-teste-congelado-exige-rvore-limpa-e-precis-o-da.md` — 06-04 e 05-01 recusam árvore suja na leitura do teste; 06-04 infere com a precisão da calibração e nomeia a acurácia; revisar os PLANs antes de executá-los
-- `2026-11-30-reduzir-o-custo-do-gsd-capture.md` — configuração global do GSD (não é do TCC): quatro mudanças propostas para o SKILL.md do /gsd-capture, aguardando escolha
+Lista viva em `.planning/todos/pending/` (`/gsd-capture --list`); desde 2026-11-30 o STATE não é atualizado a cada captura.
+A `grade-declarativa-preprocessamento.md` que ainda aparece lá já foi resolvida na branch `feature/guarda-declarativa-preprocessamento` e sai quando ela for mergeada.
 
 ### Blockers/Concerns
 
@@ -226,6 +222,10 @@ Recent decisions affecting current work:
 | Date | Slug | What | Commit |
 |------|------|------|--------|
 | 2026-11-11 | backup-ssd | Backup verificado para SSD versionado em `01-ambiente/backup-ssd.ps1` + estratégia de três pernas e evidência do sync no `AMBIENTE.md` | `a377afb` |
+| 2026-11-30 | calibracao-declara-precisao | Calibração da Trilha A grava split, AMP/device e as duas acurácias (JSON e `melhor.pth`) | `c45809f`, `6876dc6` |
+| 2026-11-30 | arvore-limpa-na-avaliacao | 06-04 exige árvore limpa, precisão da calibração e acurácia com regra; 05-01 exige árvore limpa (branch `feature/plano-05-01-arvore-limpa`) | `c5eab80`, `bc8d8cf` |
+| 2026-11-30 | guarda-declarativa-preprocessamento | `ConfiguracaoPreprocessamento` recusa override de `limiar_diferenca`/`hu_minimo`/`hu_maximo` (branch `feature/guarda-declarativa-preprocessamento`) | `ef48232`, `fbdf8be`, `6ab1985` |
+| 2026-11-30 | custo-gsd-capture | `/gsd-capture` lê só o workflow do modo e não abre o STATE; patch durável no `sync-gsd.ps1` (configuração global, fora do git) | — |
 
 ## Deferred Items
 

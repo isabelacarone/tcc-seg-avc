@@ -49,3 +49,7 @@ Recomendação: 1, 2 e 4 (cortam ~13 mil tokens fixos por captura sem perda de q
    continuar avisando "1 arquivo modificado localmente" a cada sync; é esperado.
 
 Mostrar cada diff à usuária antes de aplicar.
+
+## Resolução
+
+Aplicadas em 2026-11-30 as mudanças 1, 2 e 4; a 3 (Haiku) ficou de fora, como recomendado. O SKILL.md novo é idêntico nas duas contas e em `.claude-gsd\patches\skills\gsd-capture\SKILL.md`; o `sync-gsd.ps1` ganhou `Apply-PatchesLocais`, testada isoladamente (aplica no alvo existente, avisa e não cria alvo ausente). Originais guardados no scratchpad da sessão. Fora de git: `.claude-gsd` não é repositório.

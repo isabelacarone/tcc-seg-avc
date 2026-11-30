@@ -48,3 +48,10 @@ teste. Só essa exigência; o resto do 05-01 não muda.
 Caminho GSD: revisar os dois PLANs pelo `/gsd-plan-phase` da fase correspondente quando forem
 executar, ou antes se a Phase 5 começar primeiro. Antes de qualquer leitura do teste: o `.docx`
 do artigo commitado ou fora da árvore.
+
+## Resolução
+
+Resolvida em 2026-11-30 por edição direta dos dois PLANs, sem replanejar as fases:
+
+- 06-04: `c5eab80`, na `feature/fase-06-trilha-a-classifica-o-resnet-50` (árvore limpa, precisão da calibração, acurácia com a regra nomeada, limitação do limiar no checkpoint humano, T-06-15 e T-06-16).
+- 05-01: `bc8d8cf`, na `feature/plano-05-01-arvore-limpa`, saída da `origin/master` para chegar à Phase 5 independentemente da fase 6 (só a árvore limpa, na CLI da U-Net e na autorização da leitura única).
