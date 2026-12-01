@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: "Completed 05-01-PLAN.md (teste congelado lido uma vez pelos dois modelos); 05-03 pendente"
-last_updated: "2026-12-01T13:17:45.771Z"
-last_activity: 2026-12-01 -- 05-01 concluído; máscaras do teste em disco para U-Net e nnU-Net
+stopped_at: "Completed 05-03-PLAN.md (avaliação do teste congelado e relatório, AVAL-05 aprovada); Phase 05 aguardando verificação"
+last_updated: "2026-12-01T13:50:49.000Z"
+last_activity: 2026-12-01 -- 05-03 concluído; Phase 05 com 3/3 planos, aguardando revisão de código e verificação
 progress:
   total_phases: 7
   completed_phases: 4
   total_plans: 31
-  completed_plans: 26
+  completed_plans: 27
   percent: 57
 ---
 
@@ -26,8 +26,19 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 05 (avalia-o-de-segmenta-o) — EXECUTING
-Plan: 05-01 e 05-02 concluídos; 05-03 pendente (2 of 3 com SUMMARY)
-Status: Executing Phase 05 — próximo plano: 05-03 (avaliação dos dois modelos e relatório)
+Plan: 05-01, 05-02 e 05-03 concluídos (3 of 3 com SUMMARY)
+Status: Phase 05 com todos os planos executados, AGUARDANDO VERIFICAÇÃO (revisão de código +
+        verificador). A fase NÃO está concluída nem verificada.
+        **05-03 concluído em 2026-12-01:** `avaliacao/avaliar.py` avaliou os dois
+        modelos nas 994 do teste congelado uma vez (CPU, 19 s, semente 42, 2000
+        reamostragens, árvore limpa). Dice médio por imagem (162 Bleeding):
+        U-Net 0,8313 [0,8029; 0,8569], nnU-Net 0,8303 [0,7997; 0,8587]; FP
+        (664 Normal) 0,0286 vs 0,0196; HD95 7,92 mm (N 159) vs 8,14 mm (N 158).
+        Única diferença pareada com IC fora do zero: erro de área com sinal,
+        −25,63 mm². Resultados em `04-experimentos/avaliacao/resultados/`
+        (`resultados.json`, `resultados.csv`, `RELATORIO-SEGMENTACAO.md`).
+        Conferência AVAL-05 aprovada pela pesquisadora. Suíte 507 passed / 1
+        skipped. Detalhes em `05-03-SUMMARY.md`.
         **05-01 concluído em 2026-12-01:** teste congelado lido UMA vez por
         modelo, com árvore limpa. 994 máscaras para a U-Net
         (`unet-base-20261115-202130/predicoes/teste/`, época 64, limiar 0,45) e
@@ -98,7 +109,7 @@ Status: Executing Phase 05 — próximo plano: 05-03 (avaliação dos dois model
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-12-01 -- 05-01 concluído; máscaras do teste em disco para U-Net e nnU-Net
+Last activity: 2026-12-01 -- 05-03 concluído; Phase 05 com 3/3 planos, aguardando verificação
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -110,7 +121,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [████████░░] 84%
+Progress: [█████████░] 87%
 
 ## Performance Metrics
 
@@ -153,6 +164,7 @@ Progress: [████████░░] 84%
 | Phase 04 P07 | 22min | 3 tasks | 9 files |
 | Phase 05 P02 | ~70min | 2 tasks | 5 files |
 | Phase 05 P01 | ~30min (Task 5) | 5 tasks | 7 files |
+| Phase 05 P03 | 19 s de avaliação (Tasks 1-2 em 2026-12-01) | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -207,6 +219,10 @@ Recent decisions affecting current work:
 - [Phase 05]: D-69 (usuária): ICs individuais de HD95/ASSD no subconjunto avaliável de CADA modelo; o relatório declara os três N (U-Net, nnU-Net, comum do pareado)
 - [Phase 05]: regra de GPU refinada (usuária, 2026-12-01): só jobs de GPU acima de 1h (treino) ficam na janela 18:30-08:00; inferências curtas podem rodar de dia
 - [Phase 05]: predições de teste do nnU-Net exportadas em $TCC_EXECUCAO_NNUNET (nnunet/execucao-referencia), mesma raiz da validação, por autorização da usuária
+- [Phase 05]: 05-03: avaliação do teste congelado executada uma vez (CPU, 19 s, semente 42, 2000 reamostragens, árvore limpa); números em `avaliacao/resultados/resultados.json`, fonte única do relatório e do artigo
+- [Phase 05]: 05-03: `metricas.componentes_do_dice` é a fonte única de 2|P∩R| e |P|+|R|; dice_binario e dice_agregado refatorados sobre ela sem mudar nenhum número
+- [Phase 05]: 05-03: IC pareado do Dice agregado por `bootstrap.ic_de_metrica` sobre os índices das imagens (mesmo sorteio para os dois modelos), porque `ic_percentil_pareado` só serve a diferença de médias
+- [Phase 05]: 05-03: conferência AVAL-05 aprovada pela pesquisadora (N efetivo junto de toda distância; "não é evidência de superioridade"; bootstrap por imagem subestima a largura do IC sem PatientID)
 
 ### Pending Todos
 
@@ -257,6 +273,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-01T13:17:45.759Z
-Stopped at: Completed 05-01-PLAN.md (teste congelado lido uma vez pelos dois modelos); 05-03 pendente
+Last session: 2026-12-01T13:50:49.000Z
+Stopped at: Completed 05-03-PLAN.md; Phase 05 com 3/3 planos, aguardando revisão de código e verificação
 Resume file: None

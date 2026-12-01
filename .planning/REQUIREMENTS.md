@@ -44,11 +44,11 @@
 
 ### Avaliação de Segmentação (AVAL)
 
-- [ ] **AVAL-01**: Dice médio por imagem positiva calculado para cada modelo de segmentação
-- [ ] **AVAL-02**: Falsos positivos em imagens negativas e erro de área reportados
+- [x] **AVAL-01**: Dice médio por imagem positiva calculado para cada modelo de segmentação
+- [x] **AVAL-02**: Falsos positivos em imagens negativas e erro de área reportados
 - [x] **AVAL-03**: HD95 e distância média simétrica de contorno (ASSD) calculadas sobre as máscaras preditas
 - [x] **AVAL-04**: Intervalos de confiança por bootstrap para todas as métricas principais
-- [ ] **AVAL-05**: Relatório consolidado de resultados declara explicitamente a limitação de ausência de IDs de pacientes nos metadados DICOM
+- [x] **AVAL-05**: Relatório consolidado de resultados declara explicitamente a limitação de ausência de IDs de pacientes nos metadados DICOM
 
 ### Reprodutibilidade (REPRO)
 
@@ -90,11 +90,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEG-04a | Phase 3 | Complete (03-06: 997 máscaras `uint8` de validação + mapas de probabilidade `float32` só na validação; limiar vindo do checkpoint, sem `--limiar` na CLI) |
 | SEG-04b | Phase 5 | Complete (05-01: 994 máscaras `uint8` do teste congelado para U-Net e nnU-Net, lidas uma vez por modelo por `avaliacao/`, sem probabilidade; pareamento (grupo, id) provado) |
 | SEG-03 | Phase 4 | Complete (2026-11-19: rodada pós-CR-01, 250 épocas, 997 predições pareadas com a U-Net; UAT 3/3) |
-| AVAL-01 | Phase 5 | Pending |
-| AVAL-02 | Phase 5 | Pending |
+| AVAL-01 | Phase 5 | Complete (05-03: Dice médio por imagem nas 162 `Bleeding` do teste, U-Net 0,8313 e nnU-Net 0,8303, com IC por bootstrap; `resultados.json`) |
+| AVAL-02 | Phase 5 | Complete (05-03: taxa de FP nas 664 `Normal`, linha descritiva `Ischemia` (D-68), erro de área com sinal e absoluto, com ICs) |
 | AVAL-03 | Phase 5 | Complete |
 | AVAL-04 | Phase 5 | Complete |
-| AVAL-05 | Phase 5 | Pending |
+| AVAL-05 | Phase 5 | Complete (05-03: `RELATORIO-SEGMENTACAO.md` declara a ausência de PatientID e o efeito na largura do IC; conferido pela pesquisadora em 2026-12-01) |
 | CLS-01 | Phase 6 | Pending |
 | CLS-02 | Phase 6 | Pending |
 | CLS-03 | Phase 6 | Pending |
