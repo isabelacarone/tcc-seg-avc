@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 05-02-PLAN.md (05-01 pausado na Task 5 até 18:30)
-last_updated: "2026-12-01T12:26:51.142Z"
-last_activity: 2026-12-01 -- 05-02 concluído; 05-01 aguardando a janela de GPU das 18:30
+stopped_at: "Completed 05-01-PLAN.md (teste congelado lido uma vez pelos dois modelos); 05-03 pendente"
+last_updated: "2026-12-01T13:17:45.771Z"
+last_activity: 2026-12-01 -- 05-01 concluído; máscaras do teste em disco para U-Net e nnU-Net
 progress:
   total_phases: 7
   completed_phases: 4
   total_plans: 31
-  completed_plans: 25
+  completed_plans: 26
   percent: 57
 ---
 
@@ -26,17 +26,21 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 05 (avalia-o-de-segmenta-o) — EXECUTING
-Plan: 05-02 concluído; 05-01 pausado na Task 5; 05-03 pendente (1 of 3 com SUMMARY)
-Status: Executing Phase 05 — 05-01 aguardando a janela de GPU de 2026-12-01 18:30
+Plan: 05-01 e 05-02 concluídos; 05-03 pendente (2 of 3 com SUMMARY)
+Status: Executing Phase 05 — próximo plano: 05-03 (avaliação dos dois modelos e relatório)
+        **05-01 concluído em 2026-12-01:** teste congelado lido UMA vez por
+        modelo, com árvore limpa. 994 máscaras para a U-Net
+        (`unet-base-20261115-202130/predicoes/teste/`, época 64, limiar 0,45) e
+        994 para o nnU-Net (`nnunet/execucao-referencia/predicoes/teste/`,
+        checkpoint_final, época 250, argmax). Pareamento (grupo, id) idêntico
+        e igual às 994 do split; nenhuma probabilidade de teste em disco.
+        Arquivado em `D:\tcc-runs-arquivo\`. Suíte em 487 testes, 0 falhas.
+        Detalhes e proveniência em `05-01-SUMMARY.md`. Para o 05-03, valem
+        D-68, D-69 e D-70.
         **05-02 concluído em 2026-12-01:** `avaliacao/distancias.py` (HD95/ASSD,
         AVAL-03) e `avaliacao/bootstrap.py` (ICs, AVAL-04), suíte em 473 passed /
         14 skipped. **Região válida decidida (D-70):** nenhuma métrica mascara a
         faixa de pad; as 41 imagens do teste com região válida < 512 são declaradas.
-        **05-01 pausado na Task 5:** Tasks 1-3 commitadas (fc5f16c..46ac479,
-        919f009); autorização da leitura única do teste e D-68/D-69 já
-        confirmadas. A inferência no teste dos dois modelos roda hoje às 18:30;
-        o teste congelado ainda não foi lido, e a leitura é recusada com
-        árvore suja. 05-01 sem SUMMARY até lá.
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
         e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
@@ -94,7 +98,7 @@ Status: Executing Phase 05 — 05-01 aguardando a janela de GPU de 2026-12-01 18
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-12-01 -- 05-02 concluído; 05-01 aguardando a janela de GPU das 18:30
+Last activity: 2026-12-01 -- 05-01 concluído; máscaras do teste em disco para U-Net e nnU-Net
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -106,7 +110,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [████████░░] 81%
+Progress: [████████░░] 84%
 
 ## Performance Metrics
 
@@ -148,6 +152,7 @@ Progress: [████████░░] 81%
 | Phase 04 P06 | ~35min | 2 tasks | 5 files |
 | Phase 04 P07 | 22min | 3 tasks | 9 files |
 | Phase 05 P02 | ~70min | 2 tasks | 5 files |
+| Phase 05 P01 | ~30min (Task 5) | 5 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -197,6 +202,11 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-02: agregar_distancias devolve n_avaliado, n_excluido e indices_avaliados (D-65 estrutural, e o alinhamento por imagem que o pareado da D-66 exige); levanta quando nenhum caso é avaliável
 - [Phase 05]: 05-02: bootstrap com default_rng(semente) próprio por chamada e semente gravada no ResultadoIC; o pareado é o IC de b − a com um único vetor de índices; ic_de_metrica é a forma genérica que a Phase 6 (06-04) consome, idêntica a ic_percentil com np.mean
 - [Phase 05]: D-70 (usuária, 2026-12-01, antes de qualquer métrica de teste): a predição na faixa de pad NÃO é zerada em nenhuma métrica (Dice, FP, erro de área, HD95, ASSD). Mantém a avaliação de teste igual à validação, à seleção do melhor.pth e à calibração do limiar, que rodaram sem máscara; predição na borda é erro real do modelo. O relatório do 05-03 declara as 41 imagens do teste com região válida < 512. O comentário de treinamento/geometria.py ("para mascarar HD95/ASSD") descreve uma possibilidade que a D-70 não usa
+- [Phase 05]: 05-01 concluído: teste congelado lido uma única vez por modelo em 2026-12-01, com git status --porcelain vazio antes de cada passo; 994 máscaras por modelo, pareamento (grupo, id) idêntico, nenhuma probabilidade de teste em disco
+- [Phase 05]: D-68 (usuária): as 168 Ischemia do teste entram como terceira linha DESCRITIVA da tabela de FP; o denominador da AVAL-02 segue nas 664 Normal
+- [Phase 05]: D-69 (usuária): ICs individuais de HD95/ASSD no subconjunto avaliável de CADA modelo; o relatório declara os três N (U-Net, nnU-Net, comum do pareado)
+- [Phase 05]: regra de GPU refinada (usuária, 2026-12-01): só jobs de GPU acima de 1h (treino) ficam na janela 18:30-08:00; inferências curtas podem rodar de dia
+- [Phase 05]: predições de teste do nnU-Net exportadas em $TCC_EXECUCAO_NNUNET (nnunet/execucao-referencia), mesma raiz da validação, por autorização da usuária
 
 ### Pending Todos
 
@@ -247,6 +257,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-01T12:30:00.000Z
-Stopped at: Completed 05-02-PLAN.md; 05-01 pausado na Task 5 (inferência no teste às 18:30)
+Last session: 2026-12-01T13:17:45.759Z
+Stopped at: Completed 05-01-PLAN.md (teste congelado lido uma vez pelos dois modelos); 05-03 pendente
 Resume file: None

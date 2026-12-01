@@ -20,7 +20,7 @@
 - [x] **SEG-02**: Loop de treino registra curvas de perda/métricas, salva checkpoints em pasta fora do sync do OneDrive e aplica critério de parada definido no plano
 - [x] **SEG-03**: nnU-Net 2D treina via framework oficial (nnunetv2) com a base convertida para o formato nnU-Net, respeitando exatamente os mesmos splits versionados
 - [x] **SEG-04a**: Inferência determinística gera máscaras preditas para o conjunto de **validação** (e para o de treino), prontas para o módulo de avaliação
-- [ ] **SEG-04b**: A mesma inferência gera as máscaras preditas do **teste congelado**, pelo ponto de entrada separado `avaliacao/` (D-22) — a Phase 3 não poderia produzi-las sem furar o congelamento da partição de `6c8aa4b`
+- [x] **SEG-04b**: A mesma inferência gera as máscaras preditas do **teste congelado**, pelo ponto de entrada separado `avaliacao/` (D-22) — a Phase 3 não poderia produzi-las sem furar o congelamento da partição de `6c8aa4b`
 
 > **Sobre a divisão de SEG-04.** O requisito original pedia máscaras "para os conjuntos de
 > validação e teste" numa linha só. A Phase 3 entregou a metade da validação e, por D-22,
@@ -88,7 +88,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEG-01 | Phase 3 | Complete (03-03: dataset + amostrador balanceado; 03-04: U-Net de 5 níveis com 20,61 M parâmetros; 03-05: o laço treina com a `PerdaCombinada` — CE ponderada + Dice suavizado) |
 | SEG-02 | Phase 3 | Complete (03-05: `metricas.csv` + `metricas.jsonl` por época, `melhor.pth`/`ultimo.pth` gravados em `<raiz_saida>` fora do sync do OneDrive por D-12, parada antecipada por paciência sobre o Dice de validação por D-38) |
 | SEG-04a | Phase 3 | Complete (03-06: 997 máscaras `uint8` de validação + mapas de probabilidade `float32` só na validação; limiar vindo do checkpoint, sem `--limiar` na CLI) |
-| SEG-04b | Phase 5 | Pending (máscaras do teste congelado, por `avaliacao/`, D-22) |
+| SEG-04b | Phase 5 | Complete (05-01: 994 máscaras `uint8` do teste congelado para U-Net e nnU-Net, lidas uma vez por modelo por `avaliacao/`, sem probabilidade; pareamento (grupo, id) provado) |
 | SEG-03 | Phase 4 | Complete (2026-11-19: rodada pós-CR-01, 250 épocas, 997 predições pareadas com a U-Net; UAT 3/3) |
 | AVAL-01 | Phase 5 | Pending |
 | AVAL-02 | Phase 5 | Pending |

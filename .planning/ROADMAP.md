@@ -145,7 +145,7 @@ Plans:
 
 Plans:
 
-- [ ] 05-01-PLAN.md — Inferência no teste congelado pelo ponto de entrada `avaliacao/` (SEG-04b), com execução única garantida por artefato
+- [x] 05-01-PLAN.md — Inferência no teste congelado pelo ponto de entrada `avaliacao/` (SEG-04b), com execução única garantida por artefato
 - [x] 05-02-PLAN.md — HD95, ASSD e bootstrap (AVAL-03, AVAL-04): módulos puros provados contra casos analíticos
 - [ ] 05-03-PLAN.md — Avaliação dos dois modelos e relatório consolidado (AVAL-01, AVAL-02, AVAL-05)
 
@@ -198,6 +198,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
 | 4. Trilha B — nnU-Net 2D | 9/9 | Complete    | 2026-11-19 |
-| 5. Avaliação de Segmentação | 1/3 | In Progress|  |
+| 5. Avaliação de Segmentação | 2/3 | In Progress|  |
 | 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
 | 7. Análises Exploratórias | 0/2 | Not started | - |
