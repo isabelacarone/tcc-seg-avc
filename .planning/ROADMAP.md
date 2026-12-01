@@ -17,7 +17,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 - [x] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência (9/9 planos; concluída em 2026-11-19, com UAT 3/3 e arquivamento em D:)
  (completed 2026-11-19)
 - [x] **Phase 5: Avaliação de Segmentação** - Dice, FP em negativas, erro de área, HD95, ASSD, ICs por bootstrap e relatório com limitações (completed 2026-12-01)
-- [ ] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs
+- [x] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs (completed 2026-12-01)
 - [ ] **Phase 7: Análises Exploratórias** - Isquemia e posição da lesão, documentadas conforme o protocolo
 
 ## Phase Details
@@ -167,7 +167,17 @@ Plans:
 - [x] 06-01: Fundações — terceira janela no YAML tipado, PENDENTE-06A e VRAM medida
 - [x] 06-02: Infra de classificação — modelo, rótulos por tarefa, métricas e laço irmão
 - [x] 06-03: Três configurações versionadas e os três treinos (binária, ternária, subtipo)
-- [ ] 06-04: Avaliação das três tarefas com ICs no teste congelado e externo da binária
+- [x] 06-04: Avaliação das três tarefas com ICs no teste congelado e externo da binária
+
+### Phase 06.1: Protocolo v2 — split agrupado por pseudo-paciente (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Requirements**: TBD
+**Depends on:** Phase 6
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 06.1 to break down)
 
 ### Phase 7: Análises Exploratórias
 
@@ -199,5 +209,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
 | 4. Trilha B — nnU-Net 2D | 9/9 | Complete    | 2026-11-19 |
 | 5. Avaliação de Segmentação | 3/3 | Complete | 2026-12-01 |
-| 6. Trilha A — Classificação ResNet-50 | 3/4 | In Progress | - |
+| 6. Trilha A — Classificação ResNet-50 | 4/4 | Complete   | 2026-12-01 |
 | 7. Análises Exploratórias | 0/2 | Not started | - |

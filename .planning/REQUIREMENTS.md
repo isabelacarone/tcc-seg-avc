@@ -32,10 +32,10 @@
 
 ### Trilha A — Classificação (CLS)
 
-- [ ] **CLS-01**: ResNet-50 ajustada (fine-tuning) realiza detecção binária AVC vs. normal
+- [x] **CLS-01**: ResNet-50 ajustada (fine-tuning) realiza detecção binária AVC vs. normal
 - [ ] **CLS-02**: ResNet-50 realiza classificação ternária (normal / isquemia / hemorragia)
 - [ ] **CLS-03**: ResNet-50 realiza classificação de subtipos conforme o protocolo
-- [ ] **CLS-04**: Classificadores são avaliados com métricas apropriadas (sensibilidade, especificidade, AUC) e ICs por bootstrap no teste congelado
+- [x] **CLS-04**: Classificadores são avaliados com métricas apropriadas (sensibilidade, especificidade, AUC) e ICs por bootstrap no teste congelado
 
 ### Análises Exploratórias (EXP)
 
@@ -95,10 +95,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AVAL-03 | Phase 5 | Complete |
 | AVAL-04 | Phase 5 | Complete |
 | AVAL-05 | Phase 5 | Complete (05-03: `RELATORIO-SEGMENTACAO.md` declara a ausência de PatientID e o efeito na largura do IC; conferido pela pesquisadora em 2026-12-01) |
-| CLS-01 | Phase 6 | Pending |
+| CLS-01 | Phase 6 | Complete |
 | CLS-02 | Phase 6 | Pending |
 | CLS-03 | Phase 6 | Pending |
-| CLS-04 | Phase 6 | Pending |
+| CLS-04 | Phase 6 | Complete |
 | EXP-01 | Phase 7 | Pending |
 | EXP-02 | Phase 7 | Pending |
 
