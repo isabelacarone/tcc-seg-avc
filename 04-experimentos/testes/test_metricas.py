@@ -21,6 +21,7 @@ from treinamento.metricas import (
     area_predita_px,
     calibrar_limiar,
     componentes_conexos,
+    componentes_do_dice,
     dice_agregado,
     dice_binario,
     dice_medio_por_imagem,
@@ -106,6 +107,30 @@ def test_dice_medio_por_imagem_difere_do_agregado():
     # Agregado: 2*80 / (80 + 84) — a lesão pequena quase não pesa.
     assert agregado == pytest.approx(160 / 164)
     assert medio != pytest.approx(agregado)
+
+
+def test_componentes_do_dice_valores_conhecidos_e_uma_conta_so():
+    """Numerador 2|P∩R| e denominador |P|+|R|, os mesmos que o Dice usa.
+
+    É o que o IC do Dice agregado (Phase 5) reamostra: se viessem de outra
+    conta, o IC cercaria um número diferente do que `dice_agregado` publica.
+    """
+    forma = (10, 10)
+    ref = _mascara(forma, (slice(0, 4), slice(0, 5)))  # 20 px
+    pred = _mascara(forma, (slice(2, 6), slice(0, 5)))  # 20 px, 10 em comum
+    assert componentes_do_dice(pred, ref) == (20, 40)
+    assert componentes_do_dice(np.zeros(forma), np.zeros(forma)) == (0, 0)
+    numerador, denominador = componentes_do_dice(pred, ref)
+    assert dice_binario(pred, ref) == numerador / denominador
+
+    preditas = [pred, np.zeros(forma, dtype=np.uint8)]
+    referencias = [ref, _mascara(forma, (slice(9, 10), slice(0, 3)))]
+    pares = [componentes_do_dice(p, r) for p, r in zip(preditas, referencias)]
+    assert dice_agregado(preditas, referencias) == (
+        sum(n for n, _ in pares) / sum(d for _, d in pares)
+    )
+    with pytest.raises(ValueError, match="shape"):
+        componentes_do_dice(np.zeros((2, 2)), np.zeros((3, 3)))
 
 
 def test_taxa_falso_positivo_conta_imagens_com_ao_menos_um_pixel():
