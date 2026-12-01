@@ -356,6 +356,11 @@ class ConfiguracaoPreprocessamento:
       `test_config_espelha_as_constantes_do_modulo` exige igualdade entre os
       dois lados. Mudar um lado só faz a suíte acusar, em vez de criar uma
       segunda fonte de verdade que diverge em silêncio.
+
+      O espelho também vale para a configuração EFETIVA (WR-05 estendido):
+      `__post_init__` recusa qualquer valor diferente da constante. Sem isso,
+      um `--set` dentro da faixa válida era aceito, gravado na proveniência e
+      não mudava nada — o artigo citaria um valor que não foi usado.
     """
 
     versao_cache: str = "v1"
@@ -396,6 +401,24 @@ class ConfiguracaoPreprocessamento:
                 "preprocessamento.hu_minimo deve ser < hu_maximo; recebido "
                 f"hu_minimo={self.hu_minimo} e hu_maximo={self.hu_maximo}"
             )
+        # Import local: `treinamento.imagem` importa este módulo (ciclo).
+        from treinamento.imagem import HU_MAXIMO, HU_MINIMO
+        from treinamento.mascaras import LIMIAR_DIFERENCA
+
+        operacionais = {
+            "limiar_diferenca": LIMIAR_DIFERENCA,
+            "hu_minimo": HU_MINIMO,
+            "hu_maximo": HU_MAXIMO,
+        }
+        for nome, operacional in operacionais.items():
+            recebido = getattr(self, nome)
+            if recebido != operacional:
+                raise ValueError(
+                    f"preprocessamento.{nome} é declarativa: o pré-processamento usa "
+                    f"a constante de módulo, que vale {operacional}. Recebido "
+                    f"{recebido}. Um override aqui não mudaria o cache, só a "
+                    "proveniência — o artigo citaria um valor que não foi usado."
+                )
         for nome in ("caminho_exclusoes", "caminho_split_interno"):
             valor = getattr(self, nome)
             if not str(valor).strip():
