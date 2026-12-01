@@ -1,0 +1,5 @@
+tarefa,split,linha,metrica,valor,inferior,superior,n_descartes
+binaria,externo,global,sensibilidade,0.9,0.8285714285714286,0.9571428571428572,0
+binaria,externo,global,especificidade,0.9384615384615385,0.8923076923076924,0.9769230769230769,0
+binaria,externo,global,auc,0.9810989010989012,0.962857142857143,0.9936263736263736,0
+binaria,externo,global,acuracia_no_limiar_0.14,0.925,0.89,0.96,0
