@@ -30,8 +30,8 @@ Plan: 05-02 concluído; 05-01 pausado na Task 5; 05-03 pendente (1 of 3 com SUMM
 Status: Executing Phase 05 — 05-01 aguardando a janela de GPU de 2026-12-01 18:30
         **05-02 concluído em 2026-12-01:** `avaliacao/distancias.py` (HD95/ASSD,
         AVAL-03) e `avaliacao/bootstrap.py` (ICs, AVAL-04), suíte em 473 passed /
-        14 skipped. **Antes do 05-03:** decidir se a predição na faixa de pad é
-        zerada (41 imagens do teste com região válida < 512; ver Blockers).
+        14 skipped. **Região válida decidida (D-70):** nenhuma métrica mascara a
+        faixa de pad; as 41 imagens do teste com região válida < 512 são declaradas.
         **05-01 pausado na Task 5:** Tasks 1-3 commitadas (fc5f16c..46ac479,
         919f009); autorização da leitura única do teste e D-68/D-69 já
         confirmadas. A inferência no teste dos dois modelos roda hoje às 18:30;
@@ -196,6 +196,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-02: HD95 = percentil 95 (linear) do vetor concatenado e ASSD = média das duas médias (medpy/nnU-Net), escolhidas por comparabilidade com a literatura e provadas por um par de bordas 8 vs. 40 px em que as convenções concorrentes divergem (9,0035 vs. 9,2195; 3,4174 vs. 4,6957)
 - [Phase 05]: 05-02: agregar_distancias devolve n_avaliado, n_excluido e indices_avaliados (D-65 estrutural, e o alinhamento por imagem que o pareado da D-66 exige); levanta quando nenhum caso é avaliável
 - [Phase 05]: 05-02: bootstrap com default_rng(semente) próprio por chamada e semente gravada no ResultadoIC; o pareado é o IC de b − a com um único vetor de índices; ic_de_metrica é a forma genérica que a Phase 6 (06-04) consome, idêntica a ic_percentil com np.mean
+- [Phase 05]: D-70 (usuária, 2026-12-01, antes de qualquer métrica de teste): a predição na faixa de pad NÃO é zerada em nenhuma métrica (Dice, FP, erro de área, HD95, ASSD). Mantém a avaliação de teste igual à validação, à seleção do melhor.pth e à calibração do limiar, que rodaram sem máscara; predição na borda é erro real do modelo. O relatório do 05-03 declara as 41 imagens do teste com região válida < 512. O comentário de treinamento/geometria.py ("para mascarar HD95/ASSD") descreve uma possibilidade que a D-70 não usa
 
 ### Pending Todos
 
@@ -203,7 +204,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- **[05-02] DECISÃO PENDENTE ANTES DO 05-03: região válida < 512 no teste.** Contagem nas colunas de geometria do CSV de split: **41 imagens do teste** (34 da validação, 173 do treino) têm `linhas_validas` ou `colunas_validas` < 512, contra o `[ASSUMED]` do 05-RESEARCH §5 (todas 512). A borda das distâncias já é a mesma com ou sem pad (`border_value=0`). Fica em aberto se a predição na faixa de pad é zerada antes de Dice, taxa de FP, HD95 e ASSD: é pós-processamento só na avaliação, logo decisão de protocolo da usuária. **Decidir antes de ver qualquer métrica de teste.** Os módulos do 05-02 não dependem da resposta; quem aplica a máscara, se houver, é o 05-03. Detalhes em `05-02-SUMMARY.md`.
+- [RESOLVIDO 2026-12-01 pela D-70: sem máscara em nenhuma métrica] **[05-02] região válida < 512 no teste.** Contagem nas colunas de geometria do CSV de split: **41 imagens do teste** (34 da validação, 173 do treino) têm `linhas_validas` ou `colunas_validas` < 512, contra o `[ASSUMED]` do 05-RESEARCH §5 (todas 512). A borda das distâncias já é a mesma com ou sem pad (`border_value=0`). Fica em aberto se a predição na faixa de pad é zerada antes de Dice, taxa de FP, HD95 e ASSD: é pós-processamento só na avaliação, logo decisão de protocolo da usuária. **Decidir antes de ver qualquer métrica de teste.** Os módulos do 05-02 não dependem da resposta; quem aplica a máscara, se houver, é o 05-03. Detalhes em `05-02-SUMMARY.md`.
 - [04-09] Arquivamento da rodada pós-CR-01 em D: **concluído em 2026-11-18** (adiado mais cedo no mesmo dia por SSD ausente): `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\`, 2003 arquivos conferidos por md5, 0 divergências; `INVALIDADO-CR01.txt` da rodada antiga já existia (04-07). Tabela no 04-MEDICAO.
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
