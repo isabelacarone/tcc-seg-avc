@@ -25,6 +25,13 @@ from pathlib import Path
 
 SPLITS_DE_TREINO: frozenset[str] = frozenset({"treino", "validacao"})
 
+# NOME do split congelado, e não acesso a ele: `carregar_split` continua
+# recusando-o. Existe para que quem só ROTULA artefatos do teste — o exportador
+# do nnU-Net, que lê um índice gerado por `avaliacao/` e nunca o CSV de split —
+# não precise do literal nem importe `avaliacao` (05-01; guarda AST em
+# `test_converter_teste_nnunet.py`).
+SPLIT_TESTE: str = "teste"
+
 
 @dataclass(frozen=True)
 class RegistroSplit:

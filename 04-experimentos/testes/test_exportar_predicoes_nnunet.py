@@ -568,3 +568,178 @@ def test_cli_responde(execucao_sintetica, tmp_path, capsys):
     )
     assert codigo == 0
     assert (tmp_path / "via-cli").is_dir()
+
+
+# --- Plano 05-01: exportação parametrizada por split --------------------------
+#
+# A saída de `nnUNetv2_predict -i` sobre o teste NÃO tem a árvore `validation/`
+# que o treino cria. Decisão do 05-01: o chamador entrega o diretório já no
+# layout que `_pasta_execucao` espera — `<base>/fold_<N>/<pasta>` —, porque é
+# do fold e da base que vêm checkpoint, plano, logs e `debug.json`. Os testes
+# abaixo montam o teste sintético exatamente assim, ao lado de `validation/`.
+
+PASTA_PREDICAO_TESTE = "predicao_teste"
+
+
+@pytest.fixture
+def execucao_teste_sintetica(execucao_sintetica, tmp_path):
+    """`<base>/fold_0/predicao_teste/` com `.nii.gz` E `.npz`, e o índice de teste.
+
+    O `.npz` existe de propósito: a decisão de não gravar probabilidade é do
+    split, não do insumo, e o teste só prova isso se o insumo a oferecer.
+    """
+    fold = execucao_sintetica["validacao"].parent
+    pasta = fold / PASTA_PREDICAO_TESTE
+    pasta.mkdir()
+    linhas = [dict(linha, split="teste") for linha in execucao_sintetica["linhas"]]
+    for linha in linhas:
+        linha["caminho_label"] = ""
+    indice = tmp_path / "conversao_teste.csv"
+    with indice.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=list(linhas[0]), lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+    mascaras = {
+        linha["case_id"]: _escrever_caso(pasta, linha["case_id"], 100 + numero)
+        for numero, linha in enumerate(linhas)
+    }
+    return {"pasta": pasta, "conversao_csv": indice, "mascaras": mascaras}
+
+
+def _exportar_teste(execucao_teste, destino: Path, **extras) -> int:
+    return exportar_predicoes.exportar(
+        execucao_teste["pasta"],
+        destino,
+        conversao_csv=execucao_teste["conversao_csv"],
+        split="teste",
+        **extras,
+    )
+
+
+def test_exporta_teste_no_layout_da_unet(execucao_teste_sintetica, tmp_path):
+    destino = tmp_path / "exportado-teste"
+    quantidade = _exportar_teste(execucao_teste_sintetica, destino)
+    assert quantidade == len(execucao_teste_sintetica["mascaras"])
+
+    raiz = destino / inferencia.SUBPASTA_PREDICOES / "teste"
+    for case_id, mascara in execucao_teste_sintetica["mascaras"].items():
+        grupo, identificador = par_do_case_id(case_id)
+        gravada = np.load(raiz / inferencia.SUBPASTA_MASCARA / grupo / f"{identificador}.npy")
+        assert gravada.dtype == np.uint8
+        assert np.array_equal(gravada, mascara)
+
+    with (raiz / inferencia.ARQUIVO_INDICE_PREDICOES).open(
+        encoding="utf-8", newline=""
+    ) as fh:
+        linhas = list(csv.DictReader(fh))
+    assert tuple(linhas[0]) == inferencia.COLUNAS_PREDICOES
+    assert all(linha["split"] == "teste" for linha in linhas)
+    assert all(
+        linha["caminho_predicao"].startswith("predicoes/teste/mascara/")
+        for linha in linhas
+    )
+
+    metadados = json.loads(
+        (raiz / inferencia.ARQUIVO_METADADOS_PREDICOES).read_text(encoding="utf-8")
+    )
+    assert metadados["split"] == "teste"
+    assert metadados["n_imagens"] == quantidade
+    assert list(metadados)[: len(inferencia.CHAVES_PREDICOES_JSON)] == list(
+        inferencia.CHAVES_PREDICOES_JSON
+    )
+    # O contrato de ausência do nnU-Net segue intacto no teste.
+    assert metadados["limiar"] is None
+    assert metadados["metodo_de_decisao"] == "argmax"
+
+
+def test_teste_nao_recebe_probabilidade(execucao_teste_sintetica, tmp_path):
+    """Mesmo com `.npz` na origem: quem decide é `deve_gravar_probabilidade`."""
+    destino = tmp_path / "exportado-sem-prob"
+    _exportar_teste(execucao_teste_sintetica, destino)
+    raiz = destino / inferencia.SUBPASTA_PREDICOES / "teste"
+    assert not (raiz / inferencia.SUBPASTA_PROBABILIDADE).exists()
+    assert not list(destino.rglob(inferencia.SUBPASTA_PROBABILIDADE))
+    assert all(np.load(c).dtype == np.uint8 for c in destino.rglob("*.npy"))
+
+    with (raiz / inferencia.ARQUIVO_INDICE_PREDICOES).open(
+        encoding="utf-8", newline=""
+    ) as fh:
+        assert all(linha["caminho_probabilidade"] == "" for linha in csv.DictReader(fh))
+    metadados = json.loads(
+        (raiz / inferencia.ARQUIVO_METADADOS_PREDICOES).read_text(encoding="utf-8")
+    )
+    assert metadados["probabilidade_gravada"] is False
+
+
+def test_validacao_continua_identica(exportado, execucao_sintetica):
+    """O default segue `validacao`, com máscara E probabilidade por caso."""
+    destino, _ = exportado
+    raiz = _raiz_split(destino)
+    no_disco = {c.relative_to(raiz).as_posix() for c in raiz.rglob("*.npy")}
+    esperado = set()
+    for case_id in execucao_sintetica["mascaras"]:
+        grupo, identificador = par_do_case_id(case_id)
+        for subpasta in (inferencia.SUBPASTA_MASCARA, inferencia.SUBPASTA_PROBABILIDADE):
+            esperado.add(f"{subpasta}/{grupo}/{identificador}.npy")
+    assert no_disco == esperado
+    cabecalho = (raiz / inferencia.ARQUIVO_INDICE_PREDICOES).read_text(
+        encoding="utf-8"
+    ).splitlines()[0]
+    assert cabecalho.split(",") == list(inferencia.COLUNAS_PREDICOES)
+    assert _metadados(destino)["probabilidade_gravada"] is True
+
+
+@pytest.mark.parametrize("split", ["treino", "externo", "Teste", "validacao "])
+def test_split_desconhecido_e_erro(execucao_sintetica, tmp_path, split):
+    with pytest.raises(ValueError, match=repr(split).replace("\\", "\\\\")):
+        exportar_predicoes.exportar(
+            execucao_sintetica["validacao"],
+            tmp_path / "nunca",
+            conversao_csv=execucao_sintetica["conversao_csv"],
+            split=split,
+        )
+    assert not (tmp_path / "nunca").exists()
+
+
+def test_teste_recusa_forcar(execucao_teste_sintetica, tmp_path):
+    """T-05-02 vale também aqui: regravar o teste não pode ser uma flag."""
+    with pytest.raises(ValueError, match="forçar"):
+        _exportar_teste(execucao_teste_sintetica, tmp_path / "x", forcar=True)
+
+
+def test_indice_de_validacao_nao_serve_ao_teste(
+    execucao_sintetica, execucao_teste_sintetica, tmp_path
+):
+    """Casos do índice de validação exportados como teste: split errado, erro."""
+    with pytest.raises(ValueError, match="'validacao'"):
+        exportar_predicoes.exportar(
+            execucao_teste_sintetica["pasta"],
+            tmp_path / "misturado",
+            conversao_csv=execucao_sintetica["conversao_csv"],
+            split="teste",
+        )
+
+
+def test_cli_exporta_teste(execucao_teste_sintetica, tmp_path):
+    destino = tmp_path / "via-cli-teste"
+    codigo = exportar_predicoes.principal(
+        [
+            "--raiz-predicoes",
+            str(execucao_teste_sintetica["pasta"]),
+            "--conversao-csv",
+            str(execucao_teste_sintetica["conversao_csv"]),
+            "--destino",
+            str(destino),
+            "--split",
+            "teste",
+        ]
+    )
+    assert codigo == 0
+    assert (destino / "predicoes" / "teste" / inferencia.ARQUIVO_INDICE_PREDICOES).is_file()
+
+
+def test_cli_split_padrao_e_validacao():
+    opcoes = exportar_predicoes.construir_parser().parse_args(
+        ["--raiz-validacao", "x", "--destino", "y"]
+    )
+    assert opcoes.split == inferencia.SPLIT_COM_PROBABILIDADE

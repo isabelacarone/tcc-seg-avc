@@ -9,6 +9,26 @@ a U-Net:
     <destino>/predicoes/validacao/predicoes.csv
     <destino>/predicoes/validacao/predicoes.json
 
+Desde o plano 05-01 exporta também o teste congelado (`--split` com o nome de
+`treinamento.dados.SPLIT_TESTE`), pelo MESMO caminho de código, para que as
+duas arquiteturas cheguem à Phase 5 pareadas por `(grupo, id)`. Três regras:
+
+- **Este módulo não lê o teste.** Ele lê um índice (`conversao_teste.csv`)
+  gerado por `avaliacao/converter_teste_nnunet.py`, do lado que tem permissão
+  de ler o split congelado, e os NIfTI que o `nnUNetv2_predict` escreveu.
+  Nenhum módulo de `nnunet_trilha_b` importa `avaliacao` nem chama o
+  carregador de avaliação (guarda AST no 05-01).
+- **Layout de entrada:** a saída do `nnUNetv2_predict -o` sobre o teste NÃO tem
+  a árvore `validation/`, e é do fold e da base que vêm checkpoint, plano, logs
+  e `debug.json`. Decisão consciente do 05-01: o chamador entrega o diretório
+  JÁ no layout que `_pasta_execucao` espera, `<base>/fold_<N>/<pasta>` — no
+  05-01, `-o <base>/fold_0/predicao_teste`. Um diretório fora desse layout é
+  recusado por `_identificadores_da_execucao`, não adivinhado.
+- **Probabilidade:** decidida por `inferencia.deve_gravar_probabilidade(split)`,
+  a função única da U-Net. No teste ela não é gravada nem lida, mesmo que um
+  `.npz` exista na origem — a decisão é do split, não do insumo. E `forcar` é
+  recusado no teste: regravá-lo não pode ser uma flag (T-05-02).
+
 Uso
 ---
     source 01-ambiente/guarda_nnunet.sh && uv run python \\
@@ -16,6 +36,12 @@ Uso
         --raiz-validacao "$nnUNet_results/Dataset501_AVCTC2D/<trainer>__<plano>__2d/fold_0/validation" \\
         --conversao-csv "$nnUNet_raw/Dataset501_AVCTC2D/conversao.csv" \\
         --destino "$TCC_EXECUCAO_NNUNET"
+
+    # teste congelado (05-01): raiz no layout <base>/fold_0/<pasta>
+    ... exportar_predicoes.py --split teste \\
+        --raiz-predicoes "<base>/fold_0/predicao_teste" \\
+        --conversao-csv "<raiz_saida>/nnunet/entrada-teste/conversao_teste.csv" \\
+        --destino "<raiz da execução>"
 
 AS CONSTANTES SÃO IMPORTADAS, NUNCA REDIGITADAS
 ------------------------------------------------
@@ -89,6 +115,7 @@ from treinamento.configuracao import (  # noqa: E402
     carregar_configuracao,
     resolver_contido,
 )
+from treinamento.dados import SPLIT_TESTE  # noqa: E402
 from treinamento.proveniencia import commit_git  # noqa: E402
 
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
@@ -109,6 +136,12 @@ NOME_CHECKPOINT = "checkpoint_final.pth"
 # Estado que `nnunetv2/run/run_training.py:195-197` impõe ao processo de
 # TREINO. Ver o bloco em caixa alta da docstring: estes três valores descrevem
 # a rodada, não este processo.
+# Splits que este exportador rotula. Nomes importados, nunca literais: o do
+# teste vem de `treinamento.dados`, que só o nomeia e continua recusando lê-lo.
+SPLITS_EXPORTAVEIS: frozenset[str] = frozenset(
+    {inferencia.SPLIT_COM_PROBABILIDADE, SPLIT_TESTE}
+)
+
 FLAGS_TREINO_NNUNET = {
     "determinismo": False,
     "cudnn_deterministic": False,
@@ -140,7 +173,12 @@ def _ler_indice_conversao(caminho: Path) -> dict[str, dict[str, str]]:
 
 
 def _pasta_execucao(raiz_validacao: Path) -> tuple[Path, Path]:
-    """`(fold, base)` a partir de `<base>/fold_<N>/validation`."""
+    """`(fold, base)` a partir de `<base>/fold_<N>/<pasta>`.
+
+    `<pasta>` é `validation` na validação e, no teste, o `-o` do
+    `nnUNetv2_predict` posto DENTRO do fold pelo chamador (ver a docstring do
+    módulo). A função não muda entre os dois: muda quem entrega o diretório.
+    """
     fold = raiz_validacao.parent
     return fold, fold.parent
 
@@ -161,8 +199,9 @@ def _identificadores_da_execucao(raiz_validacao: Path) -> dict[str, Any]:
         )
     if not fold.name.startswith("fold_"):
         raise ValueError(
-            f"o diretório {fold.name!r} não tem a forma fold_<N>; a raiz de "
-            "validação deve ser <...>/fold_<N>/validation"
+            f"o diretório {fold.name!r} não tem a forma fold_<N>; a raiz das "
+            "predições deve ser <...>/fold_<N>/validation (validação) ou "
+            "<...>/fold_<N>/<pasta> com a saída do nnUNetv2_predict (teste)"
         )
     trainer, plano, configuracao = partes
     return {
@@ -381,6 +420,7 @@ def _gravar_npy(caminho: Path, arranjo: np.ndarray) -> None:
 def _metadados(
     raiz_validacao: Path,
     *,
+    split: str,
     n_imagens: int,
     caminho_split: Path,
     caminho_checkpoint: Path,
@@ -398,7 +438,7 @@ def _metadados(
         "epoca_do_checkpoint": _epoca_do_checkpoint(fold),
         "commit_git": commit_git(RAIZ_REPOSITORIO)["commit"],
         "versao_torch": _torch_da_rodada(fold),
-        "split": inferencia.SPLIT_COM_PROBABILIDADE,
+        "split": split,
         "n_imagens": n_imagens,
         "device": _device_do_treino(fold),
         **FLAGS_TREINO_NNUNET,
@@ -411,8 +451,9 @@ def _metadados(
         # ausência. A CHAVE existe, que é o que a Phase 5 lê.
         "cublas_workspace_config": None,
         "caminho_split_interno": str(caminho_split),
-        # `--npz` rodou: a Phase 5 não precisa adivinhar pelo disco.
-        "probabilidade_gravada": True,
+        # A mesma função que decidiu gravar ou não: a Phase 5 não precisa
+        # adivinhar pelo disco.
+        "probabilidade_gravada": inferencia.deve_gravar_probabilidade(split),
     }
     # A ordem das 14 é contrato (ver `inferencia.CHAVES_PREDICOES_JSON`), e o
     # `**FLAGS_TREINO_NNUNET` acima só casa com ela por coincidência de
@@ -437,36 +478,56 @@ def _metadados(
 
 
 def exportar(
-    raiz_validacao: Path,
+    raiz_predicoes: Path,
     destino: Path,
     *,
     conversao_csv: Path,
+    split: str = inferencia.SPLIT_COM_PROBABILIDADE,
     forcar: bool = False,
 ) -> int:
-    """Converte `validation/` para a árvore de predições da Phase 5.
+    """Converte as predições do nnU-Net para a árvore de predições da Phase 5.
+
+    `raiz_predicoes` é `<base>/fold_<N>/validation` na validação e
+    `<base>/fold_<N>/<pasta>` no teste (ver a docstring do módulo). O nome do
+    primeiro parâmetro mudou no 05-01; a chamada posicional segue compatível.
 
     Devolve o número de casos exportados.
     """
-    raiz_validacao = Path(raiz_validacao)
-    if not raiz_validacao.is_dir():
+    # Antes de qualquer leitura ou escrita: split desconhecido é erro, sem
+    # normalizar (`Teste` não vira `teste`; mesma regra de
+    # `deve_gravar_probabilidade`).
+    if split not in SPLITS_EXPORTAVEIS:
+        raise ValueError(
+            f"split {split!r} não é exportável; aceitos: {sorted(SPLITS_EXPORTAVEIS)}"
+        )
+    if forcar and split == SPLIT_TESTE:
+        raise ValueError(
+            f"o split {split!r} não aceita forçar: regravar as predições do "
+            "teste congelado não pode ser uma flag (T-05-02). Apagar o destino "
+            "à mão é decisão da pesquisadora."
+        )
+
+    raiz_predicoes = Path(raiz_predicoes)
+    if not raiz_predicoes.is_dir():
         raise FileNotFoundError(
-            f"raiz de validação ausente em {raiz_validacao}; ela é criada pelo "
-            "próprio nnUNetv2_train ao fim do treino"
+            f"raiz das predições ausente em {raiz_predicoes}; na validação ela é "
+            "criada pelo próprio nnUNetv2_train ao fim do treino, no teste pelo "
+            "nnUNetv2_predict -o"
         )
     destino = Path(destino)
     indice = _ler_indice_conversao(Path(conversao_csv))
+    grava_probabilidade = inferencia.deve_gravar_probabilidade(split)
 
-    split = inferencia.SPLIT_COM_PROBABILIDADE
     raiz_split = destino / inferencia.SUBPASTA_PREDICOES / split
     inferencia.exigir_predicoes_ausentes(raiz_split, forcar)
     # Antes do laço: falhar cedo, sem nenhum `.npy` gravado.
-    caminho_checkpoint = _exigir_checkpoint(_pasta_execucao(raiz_validacao)[0])
-    _torch_da_rodada(_pasta_execucao(raiz_validacao)[0])
+    caminho_checkpoint = _exigir_checkpoint(_pasta_execucao(raiz_predicoes)[0])
+    _torch_da_rodada(_pasta_execucao(raiz_predicoes)[0])
 
-    niftis = sorted(raiz_validacao.glob("*.nii.gz"))
+    niftis = sorted(raiz_predicoes.glob("*.nii.gz"))
     if not niftis:
         raise ValueError(
-            f"nenhum .nii.gz encontrado em {raiz_validacao}; não há o que exportar"
+            f"nenhum .nii.gz encontrado em {raiz_predicoes}; não há o que exportar"
         )
     preditos: dict[str, Path] = {}
     for caminho_nifti in niftis:
@@ -479,7 +540,8 @@ def exportar(
                 "do arquivo e o par (grupo, id) do split congelado está rompida."
             )
         # WR-04: gravar `split=validacao` para um caso de treino seria rotular
-        # como validação uma imagem que o modelo viu.
+        # como validação uma imagem que o modelo viu. No teste, o mesmo vale
+        # para um índice de validação passado por engano.
         if registro["split"] != split:
             raise ValueError(
                 f"o case_id {case_id!r}, predito em {caminho_nifti}, está no "
@@ -488,9 +550,9 @@ def exportar(
             )
         preditos[case_id] = caminho_nifti
 
-    # WR-04: a exportação é a validação INTEIRA do índice, ou nada. Conferido
+    # WR-04: a exportação é o split INTEIRO do índice, ou nada. Conferido
     # antes de gravar qualquer arquivo, para que nenhum índice/JSON descreva
-    # uma validação interrompida como se fosse a rodada.
+    # uma predição interrompida como se fosse a rodada.
     esperados = {
         case_id for case_id, linha in indice.items() if linha["split"] == split
     }
@@ -498,9 +560,9 @@ def exportar(
     sobram = sorted(set(preditos) - esperados)
     if faltam or sobram:
         raise ValueError(
-            f"a validação em {raiz_validacao} não é a do índice {conversao_csv}: "
-            f"faltam {len(faltam)} casos (ex.: {faltam[:5]}) e sobram "
-            f"{len(sobram)} (ex.: {sobram[:5]}), de {len(esperados)} esperados"
+            f"as predições de {split!r} em {raiz_predicoes} não são as do índice "
+            f"{conversao_csv}: faltam {len(faltam)} casos (ex.: {faltam[:5]}) e "
+            f"sobram {len(sobram)} (ex.: {sobram[:5]}), de {len(esperados)} esperados"
         )
 
     linhas: list[dict[str, str]] = []
@@ -514,20 +576,12 @@ def exportar(
             )
 
         mascara = _ler_mascara(caminho_nifti)
-        probabilidade = _ler_probabilidade(
-            caminho_nifti.with_name(f"{case_id}.npz"), mascara.shape
-        )
-        _exigir_coerencia(mascara, probabilidade, case_id)
 
         # Barra LITERAL, nunca `os.path.join`: no Windows ele gravaria `\` no
         # índice e a Phase 5 não abriria o arquivo.
         relativo_mascara = (
             f"{inferencia.SUBPASTA_PREDICOES}/{split}/"
             f"{inferencia.SUBPASTA_MASCARA}/{grupo}/{identificador}.npy"
-        )
-        relativo_probabilidade = (
-            f"{inferencia.SUBPASTA_PREDICOES}/{split}/"
-            f"{inferencia.SUBPASTA_PROBABILIDADE}/{grupo}/{identificador}.npy"
         )
         # `resolver_contido` e não concatenação: um `id` como `../../melhor`
         # escreveria fora do destino (mesma guarda do `inferencia.py`).
@@ -539,14 +593,28 @@ def exportar(
             ),
             mascara,
         )
-        _gravar_npy(
-            resolver_contido(
-                destino,
-                relativo_probabilidade,
-                descricao=f"a probabilidade do caso {case_id!r}",
-            ),
-            probabilidade,
-        )
+
+        # Fora da validação o `.npz` nem é aberto: o que protege o teste é o
+        # float32 não existir no destino, e lê-lo "só para conferir" seria o
+        # primeiro passo para gravá-lo.
+        relativo_probabilidade = ""
+        if grava_probabilidade:
+            probabilidade = _ler_probabilidade(
+                caminho_nifti.with_name(f"{case_id}.npz"), mascara.shape
+            )
+            _exigir_coerencia(mascara, probabilidade, case_id)
+            relativo_probabilidade = (
+                f"{inferencia.SUBPASTA_PREDICOES}/{split}/"
+                f"{inferencia.SUBPASTA_PROBABILIDADE}/{grupo}/{identificador}.npy"
+            )
+            _gravar_npy(
+                resolver_contido(
+                    destino,
+                    relativo_probabilidade,
+                    descricao=f"a probabilidade do caso {case_id!r}",
+                ),
+                probabilidade,
+            )
 
         linhas.append(
             {
@@ -572,7 +640,8 @@ def exportar(
         linhas,
     )
     metadados = _metadados(
-        raiz_validacao,
+        raiz_predicoes,
+        split=split,
         n_imagens=len(linhas),
         caminho_split=caminho_split,
         caminho_checkpoint=caminho_checkpoint,
@@ -591,14 +660,19 @@ def construir_parser() -> argparse.ArgumentParser:
     """Parser da CLI, exposto para que o teste o exercite sem subprocesso."""
     parser = argparse.ArgumentParser(
         description=(
-            "Exporta as predições de validação do nnU-Net para o mesmo formato "
-            "das da U-Net, que é o que a Phase 5 lê (SEG-03)."
+            "Exporta as predições do nnU-Net (validação ou teste congelado) para "
+            "o mesmo formato das da U-Net, que é o que a Phase 5 lê (SEG-03, SEG-04b)."
         )
     )
     parser.add_argument(
+        "--raiz-predicoes",
         "--raiz-validacao",
+        dest="raiz_predicoes",
         required=True,
-        help="<nnUNet_results>/<dataset>/<trainer>__<plano>__2d/fold_0/validation",
+        help=(
+            "<nnUNet_results>/<dataset>/<trainer>__<plano>__2d/fold_0/validation "
+            "na validação; <...>/fold_0/<pasta> com a saída do nnUNetv2_predict no teste"
+        ),
     )
     parser.add_argument(
         "--conversao-csv",
@@ -614,10 +688,18 @@ def construir_parser() -> argparse.ArgumentParser:
         help="raiz das predições; na fase, $TCC_EXECUCAO_NNUNET (nome fixo)",
     )
     parser.add_argument(
+        "--split",
+        default=inferencia.SPLIT_COM_PROBABILIDADE,
+        help=(
+            f"split a exportar, entre {sorted(SPLITS_EXPORTAVEIS)}; o padrão "
+            "preserva todo comando já documentado no 04-03"
+        ),
+    )
+    parser.add_argument(
         "--forcar",
         action="store_true",
         default=False,
-        help="regerar predições já exportadas no destino",
+        help="regerar predições já exportadas no destino (recusado no teste)",
     )
     return parser
 
@@ -632,12 +714,13 @@ def principal(argumentos: list[str] | None = None) -> int:
         / caminhos.ARQUIVO_INDICE_CONVERSAO
     )
     quantidade = exportar(
-        Path(opcoes.raiz_validacao),
+        Path(opcoes.raiz_predicoes),
         Path(opcoes.destino),
         conversao_csv=conversao_csv,
+        split=opcoes.split,
         forcar=opcoes.forcar,
     )
-    print(f"exportar_predicoes: {quantidade} casos em {opcoes.destino}")
+    print(f"exportar_predicoes: {quantidade} casos de {opcoes.split!r} em {opcoes.destino}")
     return 0
 
 

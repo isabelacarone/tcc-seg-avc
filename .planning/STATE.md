@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_plan
-stopped_at: Phase 4 complete (9/9) — ready to discuss Phase 05
-last_updated: 2026-11-19T01:33:39.230Z
-last_activity: 2026-11-30
+status: executing
+stopped_at: Phase 05 complete (3/3); Phase 06 com 06-01..06-03 concluídos — próximo 06-04
+last_updated: 2026-12-01T14:40:00.000Z
+last_activity: 2026-12-01 -- master (Phase 05 concluída) mergeada na feature/fase-06
 progress:
   total_phases: 7
-  completed_phases: 4
-  total_plans: 31
-  completed_plans: 27
-  percent: 57
+  completed_phases: 5
+  total_plans: 33
+  completed_plans: 30
+  percent: 91
 ---
 
 # Project State
@@ -21,14 +21,44 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-10)
 
 **Core value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
-**Current focus:** Phase 05 — Avaliação de Segmentação
+**Current focus:** Phase 06 — Trilha A, Classificação ResNet-50
 
 ## Current Position
 
-Phase: 05
-Plan: Not started
-Phase 6 (paralela, branch feature/fase-06-...): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); 06-03 concluido em 2026-11-30 (tres treinos de 18-19/11 conferidos de forma independente e aprovados: binaria AUC val 0,9932 ep 32, ternaria 0,9938 ep 29, subtipo 0,9979 ep 36; arvore suja so com o .docx, aceita); proximo: 06-04, que espera o 05-02 e a revisao do PLAN (pendencia de arvore limpa e precisao da calibracao)
-Status: Ready to plan
+Phase: 06
+Plan: 06-04 (06-01, 06-02 e 06-03 concluídos)
+Phase 6 (branch feature/fase-06-..., já com a master da Phase 05 mergeada em 2026-12-01; o 05-02 que o 06-04 esperava está disponível): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); 06-03 concluido em 2026-11-30 (tres treinos de 18-19/11 conferidos de forma independente e aprovados: binaria AUC val 0,9932 ep 32, ternaria 0,9938 ep 29, subtipo 0,9979 ep 36; arvore suja so com o .docx, aceita); proximo: 06-04, que espera o 05-02 e a revisao do PLAN (pendencia de arvore limpa e precisao da calibracao)
+Status: Executing Phase 06 — 06-04 pendente
+        **Phase 05 CONCLUÍDA e verificada em 2026-12-01:** 4/4 critérios e 17/17
+        verdades (`05-VERIFICATION.md`, status passed); revisão de código com 0
+        críticos, 8 warnings e 4 infos, nenhum mudando número (`05-REVIEW.md`).
+        Antes de citar no artigo: tirar "nnU-Net" da atribuição da convenção de
+        HD95 (IN-01), registrar a linha de comando do `nnUNetv2_predict` (WR-06);
+        antes de reusar as CLIs de teste: sentinela de leitura única (WR-01).
+        A Phase 06 já tem trabalho em `feature/fase-06-trilha-a-classifica-o-resnet-50`.
+        **05-03 concluído em 2026-12-01:** `avaliacao/avaliar.py` avaliou os dois
+        modelos nas 994 do teste congelado uma vez (CPU, 19 s, semente 42, 2000
+        reamostragens, árvore limpa). Dice médio por imagem (162 Bleeding):
+        U-Net 0,8313 [0,8029; 0,8569], nnU-Net 0,8303 [0,7997; 0,8587]; FP
+        (664 Normal) 0,0286 vs 0,0196; HD95 7,92 mm (N 159) vs 8,14 mm (N 158).
+        Única diferença pareada com IC fora do zero: erro de área com sinal,
+        −25,63 mm². Resultados em `04-experimentos/avaliacao/resultados/`
+        (`resultados.json`, `resultados.csv`, `RELATORIO-SEGMENTACAO.md`).
+        Conferência AVAL-05 aprovada pela pesquisadora. Suíte 507 passed / 1
+        skipped. Detalhes em `05-03-SUMMARY.md`.
+        **05-01 concluído em 2026-12-01:** teste congelado lido UMA vez por
+        modelo, com árvore limpa. 994 máscaras para a U-Net
+        (`unet-base-20261115-202130/predicoes/teste/`, época 64, limiar 0,45) e
+        994 para o nnU-Net (`nnunet/execucao-referencia/predicoes/teste/`,
+        checkpoint_final, época 250, argmax). Pareamento (grupo, id) idêntico
+        e igual às 994 do split; nenhuma probabilidade de teste em disco.
+        Arquivado em `D:\tcc-runs-arquivo\`. Suíte em 487 testes, 0 falhas.
+        Detalhes e proveniência em `05-01-SUMMARY.md`. Para o 05-03, valem
+        D-68, D-69 e D-70.
+        **05-02 concluído em 2026-12-01:** `avaliacao/distancias.py` (HD95/ASSD,
+        AVAL-03) e `avaliacao/bootstrap.py` (ICs, AVAL-04), suíte em 473 passed /
+        14 skipped. **Região válida decidida (D-70):** nenhuma métrica mascara a
+        faixa de pad; as 41 imagens do teste com região válida < 512 são declaradas.
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
         e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
@@ -86,7 +116,7 @@ Status: Ready to plan
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-11-19
+Last activity: 2026-12-01 -- Phase 05 concluída e verificada (passed)
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -98,13 +128,13 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [████████░░] 77%
+Progress: [█████████░] 87%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 16
+- Total plans completed: 19
 - Average duration: -
 - Total execution time: -
 
@@ -113,6 +143,7 @@ Progress: [████████░░] 77%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 03 | 7 | - | - |
+| 05 | 3 | - | - |
 
 **Recent Trend:**
 
@@ -139,6 +170,9 @@ Progress: [████████░░] 77%
 | Phase 04 P05 | 25min | 2 tasks | 3 files |
 | Phase 04 P06 | ~35min | 2 tasks | 5 files |
 | Phase 04 P07 | 22min | 3 tasks | 9 files |
+| Phase 05 P02 | ~70min | 2 tasks | 5 files |
+| Phase 05 P01 | ~30min (Task 5) | 5 tasks | 7 files |
+| Phase 05 P03 | 19 s de avaliação (Tasks 1-2 em 2026-12-01) | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -183,6 +217,20 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-08: rodada de 250 epocas pos-CR-01 agendada para 2026-11-17 18:30 (parada 2026-11-18 08:00), commit de codigo 03576e1; aprovacao repassada pelo orquestrador como "feito"; estimativa corrigida: pior caso (162,8 s/epoca) termina ~05:51
 - [Phase 04]: 04-07: janela HU efetiva do nnU-Net após o CR-01 é [15, 89] HU (mean 51,4657, std 18,6759), lida do fingerprint novo; a [9, 88] HU é inválida
 - [Phase 04]: 04-07: plano nnUNetPlans_6GB refeito com --clean é igual ao de 61a246b exceto intensidades; a medição de VRAM do 04-MEDICAO segue válida, sem remedição
+- [Phase 05]: 05-01: pausado na Task 5 (Tasks 1-3 commitadas, fc5f16c..46ac479 e 919f009); autorização da leitura única do teste e D-68/D-69 já confirmadas pela usuária. A inferência no teste roda na janela de GPU de hoje, 2026-12-01 18:30; o teste congelado ainda NÃO foi lido. A leitura é recusada com árvore suja
+- [Phase 05]: 05-02: HD95 = percentil 95 (linear) do vetor concatenado e ASSD = média das duas médias (medpy/nnU-Net), escolhidas por comparabilidade com a literatura e provadas por um par de bordas 8 vs. 40 px em que as convenções concorrentes divergem (9,0035 vs. 9,2195; 3,4174 vs. 4,6957)
+- [Phase 05]: 05-02: agregar_distancias devolve n_avaliado, n_excluido e indices_avaliados (D-65 estrutural, e o alinhamento por imagem que o pareado da D-66 exige); levanta quando nenhum caso é avaliável
+- [Phase 05]: 05-02: bootstrap com default_rng(semente) próprio por chamada e semente gravada no ResultadoIC; o pareado é o IC de b − a com um único vetor de índices; ic_de_metrica é a forma genérica que a Phase 6 (06-04) consome, idêntica a ic_percentil com np.mean
+- [Phase 05]: D-70 (usuária, 2026-12-01, antes de qualquer métrica de teste): a predição na faixa de pad NÃO é zerada em nenhuma métrica (Dice, FP, erro de área, HD95, ASSD). Mantém a avaliação de teste igual à validação, à seleção do melhor.pth e à calibração do limiar, que rodaram sem máscara; predição na borda é erro real do modelo. O relatório do 05-03 declara as 41 imagens do teste com região válida < 512. O comentário de treinamento/geometria.py ("para mascarar HD95/ASSD") descreve uma possibilidade que a D-70 não usa
+- [Phase 05]: 05-01 concluído: teste congelado lido uma única vez por modelo em 2026-12-01, com git status --porcelain vazio antes de cada passo; 994 máscaras por modelo, pareamento (grupo, id) idêntico, nenhuma probabilidade de teste em disco
+- [Phase 05]: D-68 (usuária): as 168 Ischemia do teste entram como terceira linha DESCRITIVA da tabela de FP; o denominador da AVAL-02 segue nas 664 Normal
+- [Phase 05]: D-69 (usuária): ICs individuais de HD95/ASSD no subconjunto avaliável de CADA modelo; o relatório declara os três N (U-Net, nnU-Net, comum do pareado)
+- [Phase 05]: regra de GPU refinada (usuária, 2026-12-01): só jobs de GPU acima de 1h (treino) ficam na janela 18:30-08:00; inferências curtas podem rodar de dia
+- [Phase 05]: predições de teste do nnU-Net exportadas em $TCC_EXECUCAO_NNUNET (nnunet/execucao-referencia), mesma raiz da validação, por autorização da usuária
+- [Phase 05]: 05-03: avaliação do teste congelado executada uma vez (CPU, 19 s, semente 42, 2000 reamostragens, árvore limpa); números em `avaliacao/resultados/resultados.json`, fonte única do relatório e do artigo
+- [Phase 05]: 05-03: `metricas.componentes_do_dice` é a fonte única de 2|P∩R| e |P|+|R|; dice_binario e dice_agregado refatorados sobre ela sem mudar nenhum número
+- [Phase 05]: 05-03: IC pareado do Dice agregado por `bootstrap.ic_de_metrica` sobre os índices das imagens (mesmo sorteio para os dois modelos), porque `ic_percentil_pareado` só serve a diferença de médias
+- [Phase 05]: 05-03: conferência AVAL-05 aprovada pela pesquisadora (N efetivo junto de toda distância; "não é evidência de superioridade"; bootstrap por imagem subestima a largura do IC sem PatientID)
 
 ### Pending Todos
 
@@ -191,6 +239,7 @@ A `grade-declarativa-preprocessamento.md` que ainda aparece lá já foi resolvid
 
 ### Blockers/Concerns
 
+- [RESOLVIDO 2026-12-01 pela D-70: sem máscara em nenhuma métrica] **[05-02] região válida < 512 no teste.** Contagem nas colunas de geometria do CSV de split: **41 imagens do teste** (34 da validação, 173 do treino) têm `linhas_validas` ou `colunas_validas` < 512, contra o `[ASSUMED]` do 05-RESEARCH §5 (todas 512). A borda das distâncias já é a mesma com ou sem pad (`border_value=0`). Fica em aberto se a predição na faixa de pad é zerada antes de Dice, taxa de FP, HD95 e ASSD: é pós-processamento só na avaliação, logo decisão de protocolo da usuária. **Decidir antes de ver qualquer métrica de teste.** Os módulos do 05-02 não dependem da resposta; quem aplica a máscara, se houver, é o 05-03. Detalhes em `05-02-SUMMARY.md`.
 - [04-09] Arquivamento da rodada pós-CR-01 em D: **concluído em 2026-11-18** (adiado mais cedo no mesmo dia por SSD ausente): `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\`, 2003 arquivos conferidos por md5, 0 divergências; `INVALIDADO-CR01.txt` da rodada antiga já existia (04-07). Tabela no 04-MEDICAO.
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
@@ -237,6 +286,6 @@ A `grade-declarativa-preprocessamento.md` que ainda aparece lá já foi resolvid
 
 ## Session Continuity
 
-Last session: 2026-11-18T14:13:54.654Z
-Stopped at: Completed 04-08-PLAN.md
+Last session: 2026-12-01T13:50:49.000Z
+Stopped at: Completed 05-03-PLAN.md; Phase 05 com 3/3 planos, aguardando revisão de código e verificação
 Resume file: None

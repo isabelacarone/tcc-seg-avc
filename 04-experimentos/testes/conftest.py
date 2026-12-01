@@ -549,3 +549,45 @@ def pytest_addoption(parser):
 @pytest.fixture
 def exigir_execucao(request) -> bool:
     return bool(request.config.getoption("--exigir-execucao"))
+
+
+# --- Phase 5: distâncias de superfície (AVAL-03) -----------------------------
+
+
+@pytest.fixture
+def par_mascaras_bordas_assimetricas():
+    """Lesão pequena contida numa grande: |S(A)| = 8 e |S(B)| = 40 pixels de borda.
+
+    Grade 15×15, `sampling=(1.0, 1.0)`. A é o quadrado 3×3 em `[3:6, 3:6]`;
+    B é o quadrado 11×11 em `[2:13, 2:13]`, que contém A encostado num canto.
+    Com bordas de tamanhos diferentes as convenções concorrentes de
+    agregação **divergem**, e é só por isso que este par existe: num par de
+    bordas do mesmo tamanho (o deslocamento de 1 px, por exemplo) as duas
+    convenções coincidem e um teste verde não distingue a convenção de um bug.
+
+    Valores esperados, conferidos executando scipy.ndimage com a borda interna
+    de conectividade 1:
+
+    - HD95, percentil 95 do vetor concatenado `d(A→B) ∪ d(B→A)` (convenção
+      implementada, medpy/nnU-Net): **9,003518**
+    - HD95, máximo dos percentis 95 por sentido (convenção concorrente):
+      **9,219544**
+    - ASSD, média das duas médias (convenção implementada, medpy):
+      **3,417411**
+    - ASSD, média agrupada dos 48 valores (convenção concorrente):
+      **4,695685** — pesa 40/48 a borda maior, que é a mais distante
+    """
+    lado = 15
+    pequena = np.zeros((lado, lado), dtype=bool)
+    pequena[3:6, 3:6] = True
+    grande = np.zeros((lado, lado), dtype=bool)
+    grande[2:13, 2:13] = True
+    esperado = {
+        "n_borda_pequena": 8,
+        "n_borda_grande": 40,
+        "hd95_concatenado": 9.003518,
+        "hd95_maximo_por_sentido": 9.219544,
+        "assd_media_das_medias": 3.417411,
+        "assd_agrupada": 4.695685,
+    }
+    return pequena, grande, esperado
