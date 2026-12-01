@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: Phase 06 concluída; Phase 06.1 inserida, aguardando discuss
-stopped_at: Completed 06-04-PLAN.md; Phase 06.1 inserida (caminho B), próximo /gsd-discuss-phase 06.1
-last_updated: "2026-12-01T21:52:14.906Z"
-last_activity: 2026-12-01 -- 06-04 fechado com reanálise por vazamento; Phase 06.1 inserida (caminho B)
+stopped_at: Phase 06.1 context gathered
+last_updated: "2026-12-01T22:04:17.621Z"
+last_activity: 2026-12-01 -- Phase 05 concluída e verificada (passed)
 progress:
   total_phases: 8
   completed_phases: 6
@@ -291,6 +291,6 @@ A `grade-declarativa-preprocessamento.md` que ainda aparece lá já foi resolvid
 
 ## Session Continuity
 
-Last session: 2026-12-01T21:51:57.209Z
-Stopped at: Completed 06-04-PLAN.md; Phase 06.1 inserida (caminho B), próximo /gsd-discuss-phase 06.1
-Resume file: None
+Last session: 2026-12-01T22:04:17.585Z
+Stopped at: Phase 06.1 context gathered
+Resume file: .planning/phases/06.1-protocolo-v2-split-agrupado-por-pseudo-paciente/06.1-CONTEXT.md
