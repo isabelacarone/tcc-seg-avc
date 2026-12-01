@@ -169,7 +169,10 @@ def test_ic_de_razao_nao_e_media_de_razoes():
 
     da_media = ic_percentil(numeradores / denominadores, semente=4, n_reamostragens=1000)
     assert resultado.estimativa != pytest.approx(da_media.estimativa, abs=0.1)
-    assert resultado.inferior != pytest.approx(da_media.inferior, abs=0.05)
+    # O limite inferior pode coincidir: a réplica só de lesões pequenas tem a
+    # mesma razão pelas duas contas. É no superior, puxado pela lesão grande,
+    # que a razão de somas se separa da média das razões.
+    assert resultado.superior != pytest.approx(da_media.superior, abs=0.05)
 
 
 def test_ic_de_razao_valida_entradas():
