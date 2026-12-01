@@ -69,6 +69,26 @@ def _binaria(mascara: np.ndarray) -> np.ndarray:
     return arranjo.astype(bool)
 
 
+def componentes_do_dice(predita: np.ndarray, referencia: np.ndarray) -> tuple[int, int]:
+    """Numerador `2|P∩R|` e denominador `|P| + |R|` do Dice de uma imagem.
+
+    Exposto para a Phase 5: o IC do Dice agregado (`bootstrap.ic_de_razao`)
+    reamostra estes dois inteiros por imagem e recalcula a razão de somas em
+    cada réplica. `dice_binario` e `dice_agregado` são construídos sobre esta
+    mesma função — se o par viesse de uma conta à parte, o IC cercaria um
+    número diferente do que `dice_agregado` publica. Inteiros, sem epsilon:
+    o caso 0/0 é de quem divide, por valor declarado.
+    """
+    p = _binaria(predita)
+    r = _binaria(referencia)
+    if p.shape != r.shape:
+        raise ValueError(
+            f"predita e referência devem ter o mesmo shape; recebido "
+            f"{tuple(p.shape)} e {tuple(r.shape)}"
+        )
+    return 2 * int(np.logical_and(p, r).sum()), int(p.sum()) + int(r.sum())
+
+
 def dice_binario(
     predita: np.ndarray, referencia: np.ndarray, *, vazio_vazio: float = 1.0
 ) -> float:
@@ -78,17 +98,10 @@ def dice_binario(
     o Dice é 0/0. O default 1,0 lê "acertou a ausência de lesão"; a Phase 5
     pode pedir outro, mas tem de pedir explicitamente.
     """
-    p = _binaria(predita)
-    r = _binaria(referencia)
-    if p.shape != r.shape:
-        raise ValueError(
-            f"predita e referência devem ter o mesmo shape; recebido "
-            f"{tuple(p.shape)} e {tuple(r.shape)}"
-        )
-    soma = int(p.sum()) + int(r.sum())
+    numerador, soma = componentes_do_dice(predita, referencia)
     if soma == 0:
         return float(vazio_vazio)
-    return float(2.0 * int(np.logical_and(p, r).sum()) / soma)
+    return float(numerador / soma)
 
 
 def _validar_pares(
@@ -138,16 +151,15 @@ def dice_agregado(
     denunciando. O default não muda: nenhum número já medido se move.
     """
     _validar_pares(preditas, referencias)
-    intersecao = 0
+    numerador = 0
     soma = 0
     for predita, referencia in zip(preditas, referencias, strict=True):
-        p = _binaria(predita)
-        r = _binaria(referencia)
-        intersecao += int(np.logical_and(p, r).sum())
-        soma += int(p.sum()) + int(r.sum())
+        n, d = componentes_do_dice(predita, referencia)
+        numerador += n
+        soma += d
     if soma == 0:
         return float(vazio_vazio)
-    return float(2.0 * intersecao / soma)
+    return float(numerador / soma)
 
 
 def area_predita_px(predita: np.ndarray) -> int:
