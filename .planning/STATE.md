@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Completed 04-09-PLAN.md
-last_updated: "2026-11-18T14:13:54.678Z"
-last_activity: 2026-11-18
+status: ready_to_plan
+stopped_at: Phase 4 complete (9/9) — ready to discuss Phase 05
+last_updated: 2026-11-19T01:33:39.230Z
+last_activity: 2026-11-30
 progress:
   total_phases: 7
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 31
   completed_plans: 27
-  percent: 43
+  percent: 57
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-10)
 
 **Core value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
-**Current focus:** Phase 04 — trilha-b-nnu-net-2d
+**Current focus:** Phase 05 — Avaliação de Segmentação
 
 ## Current Position
 
-Phase: 04 (trilha-b-nnu-net-2d) — EXECUTING
-Plan: 04-09 concluido (9 de 9 planos com SUMMARY) — rodada pos-CR-01 completa (1 noite, 0 retomadas), 997 predicoes em tcc-runs/nnunet/execucao-referencia, testes estritos 16/0 skips, aprovada pela pesquisadora ("Aprovado, pode prosseguir."); arquivado em D: em 2026-11-18 (2003 arquivos, md5 0 divergencias); proximo: /gsd-verify-work 4
+Phase: 05
+Plan: Not started
 Phase 6 (paralela, branch feature/fase-06-...): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); 06-03 concluido em 2026-11-30 (tres treinos de 18-19/11 conferidos de forma independente e aprovados: binaria AUC val 0,9932 ep 32, ternaria 0,9938 ep 29, subtipo 0,9979 ep 36; arvore suja so com o .docx, aceita); proximo: 06-04, que espera o 05-02 e a revisao do PLAN (pendencia de arvore limpa e precisao da calibracao)
-Status: Phase 4 com 9/9 planos e arquivamento em D: concluido (2026-11-18); aguardando /gsd-verify-work 4
+Status: Ready to plan
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
         e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
@@ -86,7 +86,7 @@ Status: Phase 4 com 9/9 planos e arquivamento em D: concluido (2026-11-18); agua
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-11-17
+Last activity: 2026-11-19
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -104,7 +104,7 @@ Progress: [████████░░] 77%
 
 **Velocity:**
 
-- Total plans completed: 7
+- Total plans completed: 16
 - Average duration: -
 - Total execution time: -
 

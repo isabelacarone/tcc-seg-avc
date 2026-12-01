@@ -1,8 +1,11 @@
 ---
 phase: 04-trilha-b-nnu-net-2d
 verified: 2026-11-17T00:00:00Z
-status: gaps_found
-score: 2/3 critérios do ROADMAP verificados (critério 1 e a parte "comparáveis" do objetivo ficam como lacuna)
+status: passed
+reverified: 2026-11-19
+score: 3/3 critérios do ROADMAP verificados (lacunas de 2026-11-17 fechadas pelos planos 04-04 a 04-09; ver 04-UAT.md)
+previous_status: gaps_found
+previous_score: 2/3
 overrides_applied: 0
 gaps:
   - truth: "Base convertida para o formato nnU-Net com script versionado e auditável (ROADMAP SC-1)"
@@ -56,6 +59,13 @@ gaps:
       - "WR-06: fixture com num_epochs diferente do log (ex.: 1000) + casos só-debug.json e dois logs de retomada"
       - "Opcionais baratos: IN-01 (torch_version do debug.json), IN-02 (probabilidade > 0.5 == máscara), IN-03, IN-04, IN-05"
 ---
+
+> **Reverificação em 2026-11-19:** as lacunas abaixo (CR-01, comparabilidade, avisos da revisão) foram
+> fechadas pelos planos 04-04 a 04-09: reconversão com label zero fora de Bleeding, replanejamento,
+> retreino de 250 épocas pós-CR-01, reexportação das 997 predições e testes de artefato em modo estrito
+> sem skips. A pesquisadora conferiu os três critérios do ROADMAP na UAT (`04-UAT.md`, 3/3). O texto
+> abaixo é o registro histórico da verificação de 2026-11-17.
+
 
 # Fase 4: Trilha B, nnU-Net 2D: Relatório de Verificação
 

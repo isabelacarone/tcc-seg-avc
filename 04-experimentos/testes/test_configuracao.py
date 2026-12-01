@@ -242,6 +242,30 @@ def test_precondicoes_do_preprocessamento_citam_o_valor(override, trecho):
     assert trecho in str(erro.value)
 
 
+@pytest.mark.parametrize(
+    ("override", "chave"),
+    [
+        # Valores DENTRO das faixas válidas: quem recusa é a guarda declarativa,
+        # não as pré-condições de faixa testadas acima.
+        ("preprocessamento.limiar_diferenca=20", "limiar_diferenca"),
+        ("preprocessamento.hu_minimo=-1000", "hu_minimo"),
+        ("preprocessamento.hu_maximo=3000", "hu_maximo"),
+    ],
+)
+def test_override_de_chave_declarativa_do_preprocessamento_e_recusado(override, chave):
+    """WR-05 estendido às três chaves declarativas do pré-processamento.
+
+    O pré-processamento usa as constantes de módulo, sem receber estes valores
+    por parâmetro. Sem a guarda, o `--set` era aceito, gravado na configuração
+    efetiva e no checkpoint, e não mudava nada: a proveniência do artigo
+    registraria um valor que não foi usado.
+    """
+    with pytest.raises(ValueError) as erro:
+        carregar_configuracao(YAML_REFERENCIA, overrides=[override])
+    assert f"preprocessamento.{chave}" in str(erro.value)
+    assert "declarativa" in str(erro.value)
+
+
 def test_config_rejeita_chave_de_split_teste():
     """Metade declarativa da guarda de D-22/PREP-06.
 

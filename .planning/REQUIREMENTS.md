@@ -18,7 +18,7 @@
 
 - [x] **SEG-01**: U-Net de referência treina na tarefa de segmentação de hemorragia usando a PerdaCombinada (CE ponderada + Dice suavizado) já implementada
 - [x] **SEG-02**: Loop de treino registra curvas de perda/métricas, salva checkpoints em pasta fora do sync do OneDrive e aplica critério de parada definido no plano
-- [ ] **SEG-03**: nnU-Net 2D treina via framework oficial (nnunetv2) com a base convertida para o formato nnU-Net, respeitando exatamente os mesmos splits versionados
+- [x] **SEG-03**: nnU-Net 2D treina via framework oficial (nnunetv2) com a base convertida para o formato nnU-Net, respeitando exatamente os mesmos splits versionados
 - [x] **SEG-04a**: Inferência determinística gera máscaras preditas para o conjunto de **validação** (e para o de treino), prontas para o módulo de avaliação
 - [ ] **SEG-04b**: A mesma inferência gera as máscaras preditas do **teste congelado**, pelo ponto de entrada separado `avaliacao/` (D-22) — a Phase 3 não poderia produzi-las sem furar o congelamento da partição de `6c8aa4b`
 
@@ -89,7 +89,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEG-02 | Phase 3 | Complete (03-05: `metricas.csv` + `metricas.jsonl` por época, `melhor.pth`/`ultimo.pth` gravados em `<raiz_saida>` fora do sync do OneDrive por D-12, parada antecipada por paciência sobre o Dice de validação por D-38) |
 | SEG-04a | Phase 3 | Complete (03-06: 997 máscaras `uint8` de validação + mapas de probabilidade `float32` só na validação; limiar vindo do checkpoint, sem `--limiar` na CLI) |
 | SEG-04b | Phase 5 | Pending (máscaras do teste congelado, por `avaliacao/`, D-22) |
-| SEG-03 | Phase 4 | Partial (04-01: base convertida para o formato nnU-Net e splits_final.json imposto; o treino pelo framework é 04-02/04-03) |
+| SEG-03 | Phase 4 | Complete (2026-11-19: rodada pós-CR-01, 250 épocas, 997 predições pareadas com a U-Net; UAT 3/3) |
 | AVAL-01 | Phase 5 | Pending |
 | AVAL-02 | Phase 5 | Pending |
 | AVAL-03 | Phase 5 | Pending |

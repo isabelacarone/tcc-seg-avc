@@ -14,7 +14,8 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 - [x] **Phase 1: Fundação e Reprodutibilidade** - Ambiente pinado, manifesto de integridade e infra de experimentos (seeds, configs, checkpoints fora do sync) (completed 2026-11-11)
 - [x] **Phase 2: Pré-processamento e Splits Congelados** - DICOM→HU, janelas, dedup por hash, máscaras derivadas e CSVs de split versionados com teste congelado (completed 2026-11-12)
 - [x] **Phase 3: Trilha B — U-Net de Referência** - Dataset/dataloader, treino com PerdaCombinada e inferência determinística (completed 2026-11-13)
-- [ ] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência (9/9 planos; fechamento bloqueado pelo arquivamento em D: pendente)
+- [x] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência (9/9 planos; concluída em 2026-11-19, com UAT 3/3 e arquivamento em D:)
+ (completed 2026-11-19)
 - [ ] **Phase 5: Avaliação de Segmentação** - Dice, FP em negativas, erro de área, HD95, ASSD, ICs por bootstrap e relatório com limitações
 - [ ] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs
 - [ ] **Phase 7: Análises Exploratórias** - Isquemia e posição da lesão, documentadas conforme o protocolo
@@ -196,7 +197,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 1. Fundação e Reprodutibilidade | 2/2 | Complete   | 2026-11-11 |
 | 2. Pré-processamento e Splits Congelados | 6/6 | Complete   | 2026-11-12 |
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
-| 4. Trilha B — nnU-Net 2D | 9/9 | Bloqueada: arquivamento em D: pendente |  |
-| 5. Avaliação de Segmentação | 0/2 | Not started | - |
+| 4. Trilha B — nnU-Net 2D | 9/9 | Complete    | 2026-11-19 |
+| 5. Avaliação de Segmentação | 0/3 | Not started | - |
 | 6. Trilha A — Classificação ResNet-50 | 3/4 | In Progress | - |
 | 7. Análises Exploratórias | 0/2 | Not started | - |
