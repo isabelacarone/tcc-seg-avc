@@ -46,8 +46,8 @@
 
 - [ ] **AVAL-01**: Dice médio por imagem positiva calculado para cada modelo de segmentação
 - [ ] **AVAL-02**: Falsos positivos em imagens negativas e erro de área reportados
-- [ ] **AVAL-03**: HD95 e distância média simétrica de contorno (ASSD) calculadas sobre as máscaras preditas
-- [ ] **AVAL-04**: Intervalos de confiança por bootstrap para todas as métricas principais
+- [x] **AVAL-03**: HD95 e distância média simétrica de contorno (ASSD) calculadas sobre as máscaras preditas
+- [x] **AVAL-04**: Intervalos de confiança por bootstrap para todas as métricas principais
 - [ ] **AVAL-05**: Relatório consolidado de resultados declara explicitamente a limitação de ausência de IDs de pacientes nos metadados DICOM
 
 ### Reprodutibilidade (REPRO)
@@ -92,8 +92,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEG-03 | Phase 4 | Complete (2026-11-19: rodada pós-CR-01, 250 épocas, 997 predições pareadas com a U-Net; UAT 3/3) |
 | AVAL-01 | Phase 5 | Pending |
 | AVAL-02 | Phase 5 | Pending |
-| AVAL-03 | Phase 5 | Pending |
-| AVAL-04 | Phase 5 | Pending |
+| AVAL-03 | Phase 5 | Complete |
+| AVAL-04 | Phase 5 | Complete |
 | AVAL-05 | Phase 5 | Pending |
 | CLS-01 | Phase 6 | Pending |
 | CLS-02 | Phase 6 | Pending |

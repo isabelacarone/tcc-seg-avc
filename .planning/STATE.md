@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-08-PLAN.md
-last_updated: "2026-12-01T03:04:11.354Z"
-last_activity: 2026-12-01 -- Phase 05 execution started
+stopped_at: Completed 05-02-PLAN.md (05-01 pausado na Task 5 até 18:30)
+last_updated: "2026-12-01T12:26:51.142Z"
+last_activity: 2026-12-01 -- 05-02 concluído; 05-01 aguardando a janela de GPU das 18:30
 progress:
   total_phases: 7
   completed_phases: 4
   total_plans: 31
-  completed_plans: 24
+  completed_plans: 25
   percent: 57
 ---
 
@@ -26,8 +26,17 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 05 (avalia-o-de-segmenta-o) — EXECUTING
-Plan: 1 of 3
-Status: Executing Phase 05
+Plan: 05-02 concluído; 05-01 pausado na Task 5; 05-03 pendente (1 of 3 com SUMMARY)
+Status: Executing Phase 05 — 05-01 aguardando a janela de GPU de 2026-12-01 18:30
+        **05-02 concluído em 2026-12-01:** `avaliacao/distancias.py` (HD95/ASSD,
+        AVAL-03) e `avaliacao/bootstrap.py` (ICs, AVAL-04), suíte em 473 passed /
+        14 skipped. **Antes do 05-03:** decidir se a predição na faixa de pad é
+        zerada (41 imagens do teste com região válida < 512; ver Blockers).
+        **05-01 pausado na Task 5:** Tasks 1-3 commitadas (fc5f16c..46ac479,
+        919f009); autorização da leitura única do teste e D-68/D-69 já
+        confirmadas. A inferência no teste dos dois modelos roda hoje às 18:30;
+        o teste congelado ainda não foi lido, e a leitura é recusada com
+        árvore suja. 05-01 sem SUMMARY até lá.
         **O 04-02 mediu, e a usuária autorizou (`manter-250`).** Números na mão
         para o 04-03: plano `nnUNetPlans_6GB` (contrato — `-p` em todo comando,
         e `<trainer>__nnUNetPlans_6GB__2d` nos caminhos de `$nnUNet_results`),
@@ -85,7 +94,7 @@ Status: Executing Phase 05
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-12-01 -- Phase 05 execution started
+Last activity: 2026-12-01 -- 05-02 concluído; 05-01 aguardando a janela de GPU das 18:30
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -97,7 +106,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [████████░░] 77%
+Progress: [████████░░] 81%
 
 ## Performance Metrics
 
@@ -138,6 +147,7 @@ Progress: [████████░░] 77%
 | Phase 04 P05 | 25min | 2 tasks | 3 files |
 | Phase 04 P06 | ~35min | 2 tasks | 5 files |
 | Phase 04 P07 | 22min | 3 tasks | 9 files |
+| Phase 05 P02 | ~70min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -182,6 +192,10 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-08: rodada de 250 epocas pos-CR-01 agendada para 2026-11-17 18:30 (parada 2026-11-18 08:00), commit de codigo 03576e1; aprovacao repassada pelo orquestrador como "feito"; estimativa corrigida: pior caso (162,8 s/epoca) termina ~05:51
 - [Phase 04]: 04-07: janela HU efetiva do nnU-Net após o CR-01 é [15, 89] HU (mean 51,4657, std 18,6759), lida do fingerprint novo; a [9, 88] HU é inválida
 - [Phase 04]: 04-07: plano nnUNetPlans_6GB refeito com --clean é igual ao de 61a246b exceto intensidades; a medição de VRAM do 04-MEDICAO segue válida, sem remedição
+- [Phase 05]: 05-01: pausado na Task 5 (Tasks 1-3 commitadas, fc5f16c..46ac479 e 919f009); autorização da leitura única do teste e D-68/D-69 já confirmadas pela usuária. A inferência no teste roda na janela de GPU de hoje, 2026-12-01 18:30; o teste congelado ainda NÃO foi lido. A leitura é recusada com árvore suja
+- [Phase 05]: 05-02: HD95 = percentil 95 (linear) do vetor concatenado e ASSD = média das duas médias (medpy/nnU-Net), escolhidas por comparabilidade com a literatura e provadas por um par de bordas 8 vs. 40 px em que as convenções concorrentes divergem (9,0035 vs. 9,2195; 3,4174 vs. 4,6957)
+- [Phase 05]: 05-02: agregar_distancias devolve n_avaliado, n_excluido e indices_avaliados (D-65 estrutural, e o alinhamento por imagem que o pareado da D-66 exige); levanta quando nenhum caso é avaliável
+- [Phase 05]: 05-02: bootstrap com default_rng(semente) próprio por chamada e semente gravada no ResultadoIC; o pareado é o IC de b − a com um único vetor de índices; ic_de_metrica é a forma genérica que a Phase 6 (06-04) consome, idêntica a ic_percentil com np.mean
 
 ### Pending Todos
 
@@ -189,6 +203,7 @@ None yet.
 
 ### Blockers/Concerns
 
+- **[05-02] DECISÃO PENDENTE ANTES DO 05-03: região válida < 512 no teste.** Contagem nas colunas de geometria do CSV de split: **41 imagens do teste** (34 da validação, 173 do treino) têm `linhas_validas` ou `colunas_validas` < 512, contra o `[ASSUMED]` do 05-RESEARCH §5 (todas 512). A borda das distâncias já é a mesma com ou sem pad (`border_value=0`). Fica em aberto se a predição na faixa de pad é zerada antes de Dice, taxa de FP, HD95 e ASSD: é pós-processamento só na avaliação, logo decisão de protocolo da usuária. **Decidir antes de ver qualquer métrica de teste.** Os módulos do 05-02 não dependem da resposta; quem aplica a máscara, se houver, é o 05-03. Detalhes em `05-02-SUMMARY.md`.
 - [04-09] Arquivamento da rodada pós-CR-01 em D: **concluído em 2026-11-18** (adiado mais cedo no mesmo dia por SSD ausente): `D:\tcc-runs-arquivo\nnunet-250epocas-fold0-pos-cr01\`, 2003 arquivos conferidos por md5, 0 divergências; `INVALIDADO-CR01.txt` da rodada antiga já existia (04-07). Tabela no 04-MEDICAO.
 - [Init] Duplicatas exatas na base (20 grupos) — tratadas na Phase 2 (PREP-03) antes do split
 - [Phase 2] **CONTAMINAÇÃO DA BASE PÚBLICA: `Bleeding/12002.dcm` é byte a byte idêntico a `External_Test/15325.dcm` no PixelData** (descoberto 2026-11-11 por hash SHA-256 dos 6.850 DICOMs). O conjunto "External_Test" do Brain Stroke CT Dataset v3 **não é totalmente independente** do pool de treino. Tratamento: a cópia sai do treino (D-23). **Precisa constar na seção de tratamento de dados/limitações do artigo** — é propriedade da base pública e provavelmente afeta outros trabalhos que usaram o mesmo dataset sem deduplicar.
@@ -231,6 +246,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-18T14:13:54.654Z
-Stopped at: Completed 04-08-PLAN.md
+Last session: 2026-12-01T12:30:00.000Z
+Stopped at: Completed 05-02-PLAN.md; 05-01 pausado na Task 5 (inferência no teste às 18:30)
 Resume file: None
