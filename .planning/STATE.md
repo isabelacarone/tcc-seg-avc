@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: "Completed 05-03-PLAN.md (avaliação do teste congelado e relatório, AVAL-05 aprovada); Phase 05 aguardando verificação"
-last_updated: "2026-12-01T13:50:49.000Z"
-last_activity: 2026-12-01 -- 05-03 concluído; Phase 05 com 3/3 planos, aguardando revisão de código e verificação
+status: ready_to_plan
+stopped_at: Phase 05 complete (3/3) — ready to discuss Phase 06
+last_updated: 2026-12-01T14:13:12.248Z
+last_activity: 2026-12-01 -- Phase 05 concluída e verificada (passed)
 progress:
   total_phases: 7
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 31
   completed_plans: 27
   percent: 57
@@ -21,14 +21,20 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-10)
 
 **Core value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
-**Current focus:** Phase 05 — avalia-o-de-segmenta-o
+**Current focus:** Phase 06 — trilha a classifica o resnet 50
 
 ## Current Position
 
-Phase: 05 (avalia-o-de-segmenta-o) — EXECUTING
-Plan: 05-01, 05-02 e 05-03 concluídos (3 of 3 com SUMMARY)
-Status: Phase 05 com todos os planos executados, AGUARDANDO VERIFICAÇÃO (revisão de código +
-        verificador). A fase NÃO está concluída nem verificada.
+Phase: 06
+Plan: Not started
+Status: Ready to plan
+        **Phase 05 CONCLUÍDA e verificada em 2026-12-01:** 4/4 critérios e 17/17
+        verdades (`05-VERIFICATION.md`, status passed); revisão de código com 0
+        críticos, 8 warnings e 4 infos, nenhum mudando número (`05-REVIEW.md`).
+        Antes de citar no artigo: tirar "nnU-Net" da atribuição da convenção de
+        HD95 (IN-01), registrar a linha de comando do `nnUNetv2_predict` (WR-06);
+        antes de reusar as CLIs de teste: sentinela de leitura única (WR-01).
+        A Phase 06 já tem trabalho em `feature/fase-06-trilha-a-classifica-o-resnet-50`.
         **05-03 concluído em 2026-12-01:** `avaliacao/avaliar.py` avaliou os dois
         modelos nas 994 do teste congelado uma vez (CPU, 19 s, semente 42, 2000
         reamostragens, árvore limpa). Dice médio por imagem (162 Bleeding):
@@ -109,7 +115,7 @@ Status: Phase 05 com todos os planos executados, AGUARDANDO VERIFICAÇÃO (revis
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-12-01 -- 05-03 concluído; Phase 05 com 3/3 planos, aguardando verificação
+Last activity: 2026-12-01 -- Phase 05 concluída e verificada (passed)
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -127,7 +133,7 @@ Progress: [█████████░] 87%
 
 **Velocity:**
 
-- Total plans completed: 16
+- Total plans completed: 19
 - Average duration: -
 - Total execution time: -
 
@@ -136,6 +142,7 @@ Progress: [█████████░] 87%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 03 | 7 | - | - |
+| 05 | 3 | - | - |
 
 **Recent Trend:**
 
