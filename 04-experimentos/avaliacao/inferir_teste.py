@@ -121,8 +121,12 @@ def _exigir_split_desta_cli(split: str) -> None:
         )
 
 
-def _exigir_arvore_limpa(repositorio: Path) -> None:
-    """D-13: a leitura única do teste só acontece com a árvore git limpa."""
+def exigir_arvore_limpa(repositorio: Path) -> None:
+    """D-13: a leitura única do teste só acontece com a árvore git limpa.
+
+    Pública porque o caminho do nnU-Net (`converter_teste_nnunet.py`) lê o
+    mesmo teste e tem de recusar pela mesma regra, com a mesma mensagem.
+    """
     estado = estado_da_arvore(repositorio)
     if estado["arvore_suja"]:
         sujos = "\n  ".join(estado["arquivos_sujos"])
@@ -159,7 +163,7 @@ def inferir_teste(
     git temporário (mesma razão de `treinamento.proveniencia`).
     """
     _exigir_split_desta_cli(split)
-    _exigir_arvore_limpa(Path(repositorio))
+    exigir_arvore_limpa(Path(repositorio))
 
     # Ordem obrigatória (D-42): sementes, depois determinismo estrito.
     fixar_sementes(config.semente)
