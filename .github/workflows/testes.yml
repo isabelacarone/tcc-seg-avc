@@ -1,9 +1,17 @@
-# Suíte pytest no runner self-hosted do mini PC (CPU, sem a base e sem GPU).
+# Suíte pytest num runner Windows hospedado pelo GitHub (CPU, sem a base e sem GPU).
 # Os testes que dependem da base real ou de CUDA pulam sozinhos; o smoke test
 # de CPU (test_smoke_cpu.py) nunca pula.
 #
+# Por que não o runner self-hosted do mini PC: em 2026-12-02 o Smart App Control
+# dele passou a bloquear binários não assinados do venv (o pytest.exe gerado pelo
+# uv e o _openjpeg.pyd do pylibjpeg-openjpeg, que o pydicom carrega na coleta),
+# sem nenhuma mudança no ambiente desde a última execução verde. O Smart App
+# Control não aceita exceção por arquivo. Windows, e não Linux, porque a plataforma
+# do projeto é Windows e parte da suíte (rodada noturna, taskkill, Agendador) só
+# roda em win32.
+#
 # O ambiente do uv e as saídas ficam fora do checkout, como exige a guarda
-# (01-ambiente/guarda_ambiente.sh); o venv é reaproveitado entre execuções.
+# (01-ambiente/guarda_ambiente.sh).
 name: testes
 
 on:
@@ -20,30 +28,35 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  UV_PROJECT_ENVIRONMENT: C:\tcc-ci\venv
-  TCC_RAIZ_SAIDA: C:\tcc-ci\saidas
-  # O Smart App Control do mini PC bloqueia o Python baixado pelo uv (não assinado);
-  # usa o Python 3.12 oficial instalado pelo winget.
-  UV_PYTHON_PREFERENCE: only-system
-  UV_PYTHON: C:\Users\Laptop\AppData\Local\Programs\Python\Python312\python.exe
-  # a wheel do torch cu130 tem ~2 GB e a rede do mini PC cai em downloads longos
+  UV_PROJECT_ENVIRONMENT: D:\tcc-ci\venv
+  TCC_RAIZ_SAIDA: D:\tcc-ci\saidas
+  # o cache do uv e o venv ficam em discos diferentes: copiar em vez de hardlink
+  UV_LINK_MODE: copy
+  # a wheel do torch cu130 tem ~2 GB
   UV_HTTP_TIMEOUT: "600"
 
 jobs:
   pytest:
-    runs-on: [self-hosted, mini-pc]
+    runs-on: windows-latest
     timeout-minutes: 60
     defaults:
       run:
-        # Git Bash explícito (o bash.exe do System32 é o lançador do WSL), com o nome
-        # curto 8.3: o runner não aceita aspas nem espaço no caminho do shell
-        shell: 'C:\PROGRA~1\Git\bin\bash.exe --noprofile --norc -eo pipefail {0}'
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
+      - uses: astral-sh/setup-uv@v6
+        with:
+          # a mesma versão do uv que gerou o uv.lock
+          version: "0.12.23"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          # sem poda: a poda de CI descarta as wheels baixadas, e a do torch é a que pesa
+          prune-cache: false
+
       - name: Ambiente (uv sync --frozen --group nnunet)
         run: |
-          mkdir -p /c/tcc-ci/saidas
+          mkdir -p /d/tcc-ci/saidas
           source 01-ambiente/guarda_ambiente.sh
           uv sync --frozen --group nnunet
 
