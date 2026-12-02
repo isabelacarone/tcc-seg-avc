@@ -15,7 +15,12 @@ instrução em README não é guarda:
 5. a inferência usa a precisão da calibração do limiar, e `--device`
    divergente é erro;
 6. o externo só existe para a binária (D-61), e a tabela dele não é quebrada
-   por classe.
+   por classe;
+7. (Phase 06.1, D-80/D-91/D-92) a leitura é reservada no registro global ANTES
+   de `carregar_split_de_avaliacao` (com o CSV do split pedido: o interno para
+   `teste`, o `split_externo.csv` para `externo`), e um checkpoint treinado
+   noutro split é recusado ANTES da reserva. A trava por diretório só vale para
+   o mesmo `--destino`; a do registro vale para o modelo.
 
 Por que os checkpoints daqui não são treinados
 ----------------------------------------------
@@ -39,7 +44,9 @@ import pytest
 import torch
 
 from avaliacao import avaliar_classificacao as modulo
+from avaliacao import registro_leituras
 from avaliacao.bootstrap import N_REAMOSTRAGENS, NIVEL_CONFIANCA
+from avaliacao.registro_leituras import CheckpointDeOutroSplit, LeituraJaRegistrada
 from testes.test_modelo_classificacao import gravar_yaml_classificacao
 from treinamento.configuracao import carregar_configuracao
 from treinamento.conjunto_dados import rotulos_da_tarefa  # noqa: F401  (contrato documentado)
@@ -84,15 +91,18 @@ class Cenario:
         pasta = tmp_path / "splits"
         pasta.mkdir()
         self.csv_interno = pasta / "split_interno.csv"
+        self.csv_externo = pasta / "split_externo.csv"
         _csv_remarcado(cache.caminho_csv, self.csv_interno, "teste")
-        _csv_remarcado(cache.caminho_csv, pasta / "split_externo.csv", "externo")
+        _csv_remarcado(cache.caminho_csv, self.csv_externo, "externo")
+        # Registro global só deste teste: nunca o `tcc-runs` real.
+        self.raiz_registro = tmp_path / "registro-leituras"
 
-    def config(self, tarefa: str):
+    def config(self, tarefa: str, *, csv_interno: Path | None = None):
         yaml = gravar_yaml_classificacao(self.tmp_path, tarefa, N_CLASSES[tarefa])
         overrides = [
             f"saida.raiz={self.cache.raiz_saida}",
             f"preprocessamento.versao_cache={self.cache.versao}",
-            f"preprocessamento.caminho_split_interno={self.csv_interno}",
+            f"preprocessamento.caminho_split_interno={csv_interno or self.csv_interno}",
             "treino.device=cpu",
             "treino.usar_amp=false",
             "treino.n_workers=0",
@@ -123,10 +133,14 @@ class Cenario:
     def avaliar(self, tarefa: str, *, split="teste", destino=None, **kwargs):
         config = kwargs.pop("config", None) or self.config(tarefa)
         ckpt = kwargs.pop("ckpt", None) or self.checkpoint(tarefa, config=config)
+        kwargs.setdefault("raiz_registro", self.raiz_registro)
         return modulo.avaliar(
             ckpt, config, split=split, destino=destino or self.tmp_path / "avaliado",
             repositorio=self.repositorio, n_reamostragens=REPAMOSTRAGENS_DE_TESTE, **kwargs,
         )
+
+    def reservas(self) -> list[tuple[str, dict]]:
+        return registro_leituras.listar_reservas(self.raiz_registro)
 
 
 @pytest.fixture
@@ -148,6 +162,25 @@ def _nomes_chamados(caminho: Path) -> set[str]:
             elif isinstance(no.func, ast.Attribute):
                 nomes.add(no.func.attr)
     return nomes
+
+
+def _espiar_ordem(monkeypatch) -> list[str]:
+    """Ordem real entre a reserva e a leitura do teste (espiões que CHAMAM o original)."""
+    ordem: list[str] = []
+    reservar_original = modulo.reservar_leitura
+    carregar_original = modulo.carregar_split_de_avaliacao
+
+    def reservar(*argumentos, **nomeados):
+        ordem.append("reserva")
+        return reservar_original(*argumentos, **nomeados)
+
+    def carregar(*argumentos, **nomeados):
+        ordem.append("leitura")
+        return carregar_original(*argumentos, **nomeados)
+
+    monkeypatch.setattr(modulo, "reservar_leitura", reservar)
+    monkeypatch.setattr(modulo, "carregar_split_de_avaliacao", carregar)
+    return ordem
 
 
 def _nomes_definidos(caminho: Path) -> set[str]:
@@ -421,22 +454,18 @@ def test_externo_le_o_csv_irmao_do_interno(cenario):
 def test_arvore_suja_e_recusada(cenario, monkeypatch):
     """Árvore suja para a execução ANTES de qualquer registro do teste ser lido."""
     (cenario.repositorio / "nao_rastreado.py").write_text("x = 1\n", encoding="utf-8")
-    chamadas: list[str] = []
-
-    def espiao(caminho, split):
-        chamadas.append(split)
-        raise AssertionError("o teste congelado foi lido com a árvore suja")
-
-    monkeypatch.setattr(modulo, "carregar_split_de_avaliacao", espiao)
+    ordem = _espiar_ordem(monkeypatch)
     config = cenario.config("binaria")
     with pytest.raises(RuntimeError) as erro:
         modulo.avaliar(
             cenario.tmp_path / "inexistente.pth", config,
             destino=cenario.tmp_path / "saida-suja", repositorio=cenario.repositorio,
+            raiz_registro=cenario.raiz_registro,
         )
     assert "nao_rastreado.py" in str(erro.value)
-    assert chamadas == []
+    assert ordem == []
     assert not (cenario.tmp_path / "saida-suja").exists()
+    assert cenario.reservas() == []
 
 
 def test_proveniencia_registra_arvore_limpa_e_commit(cenario):
@@ -537,3 +566,154 @@ def test_so_metricas_nao_le_o_teste_nem_sobrescreve(cenario, monkeypatch, capsys
     anterior = json.loads(antigo)
     assert novo["linhas"] == anterior["linhas"] and novo["acuracia"] == anterior["acuracia"]
     assert "Trilha A" in capsys.readouterr().out
+
+
+# --- Phase 06.1: registro global e guarda de split (D-80, D-91, D-92) ----------------
+
+
+def test_classificacao_reserva_antes_de_ler(cenario, monkeypatch):
+    """A reserva vem ANTES da leitura do teste: etapa `inferencia+avaliacao`, CSV interno."""
+    ordem = _espiar_ordem(monkeypatch)
+    ckpt = cenario.checkpoint("binaria")
+    cenario.avaliar("binaria", ckpt=ckpt)
+
+    assert ordem == ["reserva", "leitura"]
+    assert len(cenario.reservas()) == 1
+    corpo = cenario.reservas()[0][1]
+    assert corpo["etapa"] == "inferencia+avaliacao"
+    assert corpo["split"] == "teste"
+    assert corpo["origem"] == registro_leituras.ORIGEM_CLI
+    assert corpo["sha256_split"] == registro_leituras.sha256_de_arquivo(cenario.csv_interno)
+    assert corpo["sha256_checkpoint"] == registro_leituras.sha256_de_arquivo(ckpt)
+    assert corpo["caminho_split"] == cenario.csv_interno.as_posix()
+    assert corpo["destino"] == str((cenario.tmp_path / "avaliado").resolve())
+    assert corpo["tarefa"] == "binaria"
+    assert corpo["commit"]
+
+
+def test_classificacao_externo_reserva_o_csv_externo(cenario, monkeypatch):
+    """No externo a chave é a do `split_externo.csv`, e o split registrado é `externo`:
+    ler o externo não gasta a leitura do teste, e vice-versa."""
+    ordem = _espiar_ordem(monkeypatch)
+    ckpt = cenario.checkpoint("binaria")
+    cenario.avaliar("binaria", split="externo", destino=cenario.tmp_path / "e-binaria", ckpt=ckpt)
+
+    assert ordem == ["reserva", "leitura"]
+    corpo = cenario.reservas()[0][1]
+    assert corpo["split"] == "externo"
+    assert corpo["etapa"] == "inferencia+avaliacao"
+    assert corpo["sha256_split"] == registro_leituras.sha256_de_arquivo(cenario.csv_externo)
+    assert corpo["caminho_split"] == cenario.csv_externo.as_posix()
+
+    # O mesmo checkpoint ainda lê o teste: é outra chave.
+    cenario.avaliar("binaria", split="teste", destino=cenario.tmp_path / "t-binaria", ckpt=ckpt)
+    assert {c["split"] for _, c in cenario.reservas()} == {"teste", "externo"}
+
+
+def test_classificacao_segunda_leitura_outro_destino_recusada(cenario, monkeypatch):
+    """O furo WR-01 na Trilha A: outro `--destino` não reabre a leitura do teste."""
+    ckpt = cenario.checkpoint("binaria")
+    cenario.avaliar("binaria", ckpt=ckpt)
+    antes = cenario.reservas()
+
+    ordem = _espiar_ordem(monkeypatch)
+    segundo = cenario.tmp_path / "avaliado-dois"
+    with pytest.raises(LeituraJaRegistrada):
+        cenario.avaliar("binaria", ckpt=ckpt, destino=segundo)
+    assert ordem == []
+    assert not segundo.exists()
+    assert cenario.reservas() == antes
+
+
+def test_classificacao_checkpoint_de_outro_split_recusado(cenario, monkeypatch):
+    """D-92: checkpoint treinado no split A não lê o teste do split B.
+
+    `exigir_pre_processamento_compativel` ignora o caminho do split de propósito
+    (conjunto `fora`), então só a guarda do registro pega este caso.
+    """
+    outro = cenario.tmp_path / "outro-split" / "split_interno.csv"
+    outro.parent.mkdir()
+    outro.write_bytes(cenario.csv_interno.read_bytes())
+    ckpt = cenario.checkpoint("binaria", config=cenario.config("binaria", csv_interno=outro))
+
+    ordem = _espiar_ordem(monkeypatch)
+    with pytest.raises(CheckpointDeOutroSplit):
+        cenario.avaliar("binaria", ckpt=ckpt)
+    assert ordem == []
+    assert cenario.reservas() == []
+    assert not (cenario.tmp_path / "avaliado").exists()
+
+
+def test_classificacao_checkpoint_sem_split_gravado_e_recusado(cenario, monkeypatch):
+    """Falha fechada: um checkpoint que não grava o split de treino não prova nada."""
+    ckpt = cenario.checkpoint("binaria")
+    conteudo = torch.load(ckpt, weights_only=True, map_location="cpu")
+    del conteudo["configuracao"]["preprocessamento"]["caminho_split_interno"]
+    torch.save(conteudo, ckpt)
+
+    ordem = _espiar_ordem(monkeypatch)
+    with pytest.raises(ValueError, match="caminho_split_interno"):
+        cenario.avaliar("binaria", ckpt=ckpt)
+    assert ordem == []
+    assert cenario.reservas() == []
+
+
+def test_principal_liga_o_registro_a_raiz_de_saida(cenario, monkeypatch):
+    """Fiação do `principal`: o registro mora em `<raiz_saida>/registro-leituras`.
+
+    `avaliar` é trocada por um dublê que só captura os argumentos.
+    """
+    config = cenario.config("binaria")
+    capturado: dict = {}
+
+    def dubla(caminho_checkpoint, config_recebida, **nomeados):
+        capturado.update(nomeados)
+        capturado["config"] = config_recebida
+        raise RuntimeError("dublê: não segue adiante")
+
+    monkeypatch.setattr(modulo, "avaliar", dubla)
+    monkeypatch.setattr(
+        modulo, "carregar_configuracao", lambda caminho, overrides: config
+    )
+    with pytest.raises(RuntimeError, match="dublê"):
+        modulo.principal(["--checkpoint", "x.pth", "--config", "x.yaml"])
+    assert capturado["raiz_registro"] == registro_leituras.raiz_do_registro(
+        cenario.cache.raiz_saida.resolve()
+    )
+
+
+def test_quatro_clis_chamam_reserva_e_leitura():
+    """T-06.1-12, por construção: cada porta de leitura do teste/externo reserva ANTES de
+    ler, e nenhuma conhece outro caminho ao split que o de avaliação.
+
+    Varredura AST nas quatro CLIs. A ORDEM real é provada pelos espiões de cada
+    arquivo de teste; aqui se prova que nenhuma CLI deixou de ter a reserva, a
+    guarda do D-92 e o carregador autorizado, nem usa o `carregar_split` de treino.
+    """
+    pasta = SCRIPT.parent
+    guardas = {
+        "inferir_teste.py": "exigir_checkpoint_treinado_neste_split",
+        "converter_teste_nnunet.py": "exigir_checkpoint_do_dataset",
+        "avaliar.py": "exigir_checkpoint_treinado_neste_split",
+        "avaliar_classificacao.py": "exigir_checkpoint_treinado_neste_split",
+    }
+    for nome, guarda in guardas.items():
+        chamados = _nomes_chamados(pasta / nome)
+        assert "reservar_leitura" in chamados, nome
+        assert "carregar_split_de_avaliacao" in chamados, nome
+        assert guarda in chamados, (nome, guarda)
+        assert "carregar_split" not in chamados, nome
+        assert "ler_registros" not in chamados, nome
+
+
+def test_nenhuma_cli_de_avaliacao_define_configuracao_padrao():
+    """D-92: `unet-base.yaml` (v1) como padrão silencioso lia o teste v1 ao esquecer o `--config`."""
+    for caminho in sorted(SCRIPT.parent.glob("*.py")):
+        atribuidos = {
+            alvo.id
+            for no in ast.walk(ast.parse(caminho.read_text(encoding="utf-8")))
+            if isinstance(no, ast.Assign)
+            for alvo in no.targets
+            if isinstance(alvo, ast.Name)
+        }
+        assert "CONFIGURACAO_PADRAO" not in atribuidos, caminho.name

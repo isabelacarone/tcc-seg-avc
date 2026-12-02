@@ -15,11 +15,19 @@ silenciosos — o número sai plausível e está errado —, e cada um tem teste
 4. **IC pareado sobre o subconjunto errado** (D-69): o N pareado é a interseção
    dos avaliáveis dos dois modelos, e os três N são chaves distintas;
 5. **segunda conta do Dice agregado**: o IC tem de cercar o mesmo número que
-   `metricas.dice_agregado` devolve.
+   `metricas.dice_agregado` devolve;
+6. (Phase 06.1, D-80/D-91/D-92) a avaliação LÊ a referência do teste, então
+   reserva a leitura dos DOIS checkpoints no registro global antes de
+   `carregar_split_de_avaliacao`, recusa predições inferidas sobre outro split
+   antes de reservar, e não sobrescreve `resultados.json`/`resultados.csv` de um
+   destino que já os tem (o v1 em `avaliacao/resultados/` fica byte a byte).
 
 O cenário sintético é auto-contido: um CSV de split com linhas `teste`, um
 cache com as referências e dois diretórios `predicoes/teste/` no layout do
-05-01, em máscaras 32×32.
+05-01, em máscaras 32×32. Os dois `predicoes.json` trazem `checkpoint` (um
+arquivo de bytes quaisquer, que só é hasheado) e `caminho_split_interno`, os dois
+campos que a guarda do split lê. O registro global é um diretório do `tmp_path`:
+nunca o `tcc-runs` real.
 """
 
 from __future__ import annotations
@@ -34,7 +42,8 @@ import numpy as np
 import pytest
 
 from avaliacao import avaliar as modulo
-from avaliacao import bootstrap, distancias
+from avaliacao import bootstrap, distancias, registro_leituras
+from avaliacao.registro_leituras import CheckpointDeOutroSplit, LeituraJaRegistrada
 from treinamento import metricas
 from treinamento.dados import RegistroSplit, ler_registros
 from treinamento.inferencia import COLUNAS_PREDICOES
@@ -43,6 +52,9 @@ LADO = 32
 N_REAMOSTRAGENS_TESTE = 200
 VERSAO_CACHE = "v1"
 YAML_REFERENCIA = Path(modulo.__file__).resolve().parents[1] / "configuracoes" / "unet-base.yaml"
+# Bytes quaisquer: a avaliação só hasheia o checkpoint, nunca o abre.
+BYTES_CHECKPOINT_A = b"checkpoint-sintetico-da-unet"
+BYTES_CHECKPOINT_B = b"checkpoint-sintetico-do-nnunet"
 
 
 def _quadrado(linha: int, coluna: int, lado: int) -> np.ndarray:
@@ -162,12 +174,25 @@ def _cenario(tmp_path: Path, *, embaralhar_a: int | None = None, embaralhar_b: i
         escritor = csv.DictWriter(fh, fieldnames=[f.name for f in fields(RegistroSplit)], lineterminator="\n")
         escritor.writeheader()
         escritor.writerows([*linhas_split, treino])
+    ckpt_a = tmp_path / "exec_a" / "melhor.pth"
+    ckpt_b = tmp_path / "exec_b" / "checkpoint_final.pth"
+    ckpt_a.write_bytes(BYTES_CHECKPOINT_A)
+    ckpt_b.write_bytes(BYTES_CHECKPOINT_B)
+    # Os dois campos que a guarda do split (D-92) e o registro (D-80) leem.
+    comum = {"caminho_split_interno": str(caminho_csv)}
     return {
         "csv": caminho_csv,
         "raiz_saida": raiz_saida,
         "raiz_cache": raiz_cache,
-        "a": _escrever_predicoes(tmp_path / "exec_a", linhas_a, METADADOS_UNET, embaralhar_a),
-        "b": _escrever_predicoes(tmp_path / "exec_b", linhas_b, METADADOS_NNUNET, embaralhar_b),
+        "registro": tmp_path / "registro-leituras",
+        "ckpt_a": ckpt_a,
+        "ckpt_b": ckpt_b,
+        "a": _escrever_predicoes(
+            tmp_path / "exec_a", linhas_a, {**METADADOS_UNET, "checkpoint": str(ckpt_a), **comum}, embaralhar_a
+        ),
+        "b": _escrever_predicoes(
+            tmp_path / "exec_b", linhas_b, {**METADADOS_NNUNET, "checkpoint": str(ckpt_b), **comum}, embaralhar_b
+        ),
     }
 
 
@@ -178,6 +203,7 @@ def _avaliar(cenario: dict[str, Path], destino: Path, repositorio: Path, **extra
         "caminho_split": cenario["csv"],
         "raiz_cache": cenario["raiz_cache"],
         "destino": destino,
+        "raiz_registro": cenario["registro"],
         "semente": 42,
         "n_reamostragens": N_REAMOSTRAGENS_TESTE,
         "repositorio": repositorio,
@@ -190,6 +216,32 @@ def _avaliar(cenario: dict[str, Path], destino: Path, repositorio: Path, **extra
 def _ler_csv(caminho: Path) -> list[dict[str, str]]:
     with caminho.open(encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh))
+
+
+def _espiar_ordem(monkeypatch) -> list[str]:
+    """Ordem real entre as reservas e a leitura do teste (espiões que CHAMAM o original)."""
+    ordem: list[str] = []
+    reservar_original = modulo.reservar_leitura
+    carregar_original = modulo.carregar_split_de_avaliacao
+
+    def reservar(*argumentos, **nomeados):
+        ordem.append("reserva")
+        return reservar_original(*argumentos, **nomeados)
+
+    def carregar(*argumentos, **nomeados):
+        ordem.append("leitura")
+        return carregar_original(*argumentos, **nomeados)
+
+    monkeypatch.setattr(modulo, "reservar_leitura", reservar)
+    monkeypatch.setattr(modulo, "carregar_split_de_avaliacao", carregar)
+    return ordem
+
+
+def _alterar_metadados(raiz_predicoes: Path, **campos) -> None:
+    caminho = raiz_predicoes / "predicoes.json"
+    metadados = json.loads(caminho.read_text(encoding="utf-8"))
+    metadados.update(campos)
+    caminho.write_text(json.dumps(metadados, indent=2), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------
@@ -420,27 +472,50 @@ def test_dice_por_imagem_bate_com_dice_medio(tmp_path, repositorio_git):
 # --------------------------------------------------------------------------
 
 
-def test_resultados_json_sobrescreve_sem_mesclar(tmp_path, repositorio_git):
+@pytest.mark.parametrize("ocupado", [modulo.ARQUIVO_RESULTADOS_JSON, modulo.ARQUIVO_RESULTADOS_CSV])
+def test_avaliar_nao_sobrescreve(tmp_path, repositorio_git, ocupado):
+    """Um destino que já tem resultados é recusado ANTES de qualquer reserva.
+
+    O v1 mora em `avaliacao/resultados/` e é citado no artigo: a CLI deixou de
+    ser reexecutável sobre ele. A recusa vem antes do registro, então ela não
+    consome a reserva de ninguém.
+    """
     cenario = _cenario(tmp_path)
     destino = tmp_path / "resultados"
-    primeiro = _avaliar(cenario, destino, repositorio_git, rotulo_a="modelo-x", rotulo_b="modelo-y")
-    segundo = _avaliar(cenario, destino, repositorio_git)
-    assert set(primeiro["modelos"]) == {"modelo-x", "modelo-y"}
-    assert set(segundo["modelos"]) == {"U-Net", "nnU-Net"}
-    texto_csv = (destino / modulo.ARQUIVO_RESULTADOS_CSV).read_text(encoding="utf-8")
-    assert "modelo-x" not in texto_csv
-    assert "U-Net" in texto_csv
+    destino.mkdir()
+    (destino / ocupado).write_bytes(b"v1 citado no artigo\n")
+
+    with pytest.raises(ValueError, match=ocupado) as erro:
+        _avaliar(cenario, destino, repositorio_git)
+    assert not isinstance(erro.value, LeituraJaRegistrada)
+    assert (destino / ocupado).read_bytes() == b"v1 citado no artigo\n"
+    assert sorted(p.name for p in destino.iterdir()) == [ocupado]
+    assert registro_leituras.listar_reservas(cenario["registro"]) == []
 
 
 def test_resultados_json_e_deterministico(tmp_path, repositorio_git):
+    """Mesmos insumos, mesma semente: mesmos bytes.
+
+    Cada execução usa o SEU registro, porque a segunda leitura do mesmo
+    checkpoint no mesmo registro é justamente o que o registro recusa. A única
+    diferença esperada entre os dois JSON é o caminho das reservas.
+    """
     cenario = _cenario(tmp_path)
-    _avaliar(cenario, tmp_path / "r1", repositorio_git)
-    _avaliar(cenario, tmp_path / "r2", repositorio_git)
-    for nome in (modulo.ARQUIVO_RESULTADOS_JSON, modulo.ARQUIVO_RESULTADOS_CSV):
-        assert (tmp_path / "r1" / nome).read_bytes() == (tmp_path / "r2" / nome).read_bytes()
-    resultados = json.loads((tmp_path / "r1" / modulo.ARQUIVO_RESULTADOS_JSON).read_text(encoding="utf-8"))
-    assert resultados["bootstrap"]["semente"] == 42
-    assert resultados["bootstrap"]["n_reamostragens"] == N_REAMOSTRAGENS_TESTE
+    _avaliar(cenario, tmp_path / "r1", repositorio_git, raiz_registro=tmp_path / "registro-1")
+    _avaliar(cenario, tmp_path / "r2", repositorio_git, raiz_registro=tmp_path / "registro-2")
+    assert (tmp_path / "r1" / modulo.ARQUIVO_RESULTADOS_CSV).read_bytes() == (
+        tmp_path / "r2" / modulo.ARQUIVO_RESULTADOS_CSV
+    ).read_bytes()
+
+    lidos = []
+    for nome in ("r1", "r2"):
+        corpo = json.loads((tmp_path / nome / modulo.ARQUIVO_RESULTADOS_JSON).read_text(encoding="utf-8"))
+        assert set(corpo["proveniencia"]["reservas_leitura"]) == {"U-Net", "nnU-Net"}
+        del corpo["proveniencia"]["reservas_leitura"]
+        lidos.append(corpo)
+    assert lidos[0] == lidos[1]
+    assert lidos[0]["bootstrap"]["semente"] == 42
+    assert lidos[0]["bootstrap"]["n_reamostragens"] == N_REAMOSTRAGENS_TESTE
 
 
 def test_regiao_valida_declarada_e_nao_mascarada(tmp_path, repositorio_git):
@@ -473,9 +548,18 @@ def test_proveniencia_dos_dois_modelos(tmp_path, repositorio_git):
 
 
 def test_parser_tem_defaults_do_protocolo():
-    opcoes = modulo.construir_parser().parse_args(["--predicoes-a", "a", "--predicoes-b", "b"])
+    opcoes = modulo.construir_parser().parse_args(
+        ["--predicoes-a", "a", "--predicoes-b", "b", "--config", "c.yaml"]
+    )
     assert opcoes.semente == 42
     assert opcoes.n_reamostragens == bootstrap.N_REAMOSTRAGENS
+
+
+def test_avaliar_config_obrigatorio():
+    """D-92: sem YAML v1 como padrão silencioso; esquecer o `--config` não lê o split v1."""
+    with pytest.raises(SystemExit):
+        modulo.construir_parser().parse_args(["--predicoes-a", "a", "--predicoes-b", "b"])
+    assert not hasattr(modulo, "CONFIGURACAO_PADRAO")
 
 
 def test_principal_grava_os_dois_arquivos(tmp_path, monkeypatch, repositorio_git):
@@ -498,8 +582,128 @@ def test_principal_grava_os_dois_arquivos(tmp_path, monkeypatch, repositorio_git
     assert codigo == 0
     assert (destino / modulo.ARQUIVO_RESULTADOS_JSON).is_file()
     assert (destino / modulo.ARQUIVO_RESULTADOS_CSV).is_file()
+    # O registro mora em `<raiz_saida>/registro-leituras`, a raiz do `--config`.
+    registro = registro_leituras.raiz_do_registro(cenario["raiz_saida"].resolve())
+    assert len(registro_leituras.listar_reservas(registro)) == 2
 
 
 def test_rotulos_iguais_sao_recusados(tmp_path, repositorio_git):
     with pytest.raises(ValueError, match="rótulo"):
         _avaliar(_cenario(tmp_path), tmp_path / "resultados", repositorio_git, rotulo_b="U-Net")
+
+
+# --------------------------------------------------------------------------
+# Phase 06.1: registro global e guarda de split (D-80, D-91, D-92)
+# --------------------------------------------------------------------------
+
+
+def test_avaliar_reserva_os_dois_checkpoints(tmp_path, repositorio_git, monkeypatch):
+    """Uma avaliação grava duas reservas (etapa `avaliacao`), uma por checkpoint,
+    ANTES de `carregar_split_de_avaliacao`."""
+    cenario = _cenario(tmp_path)
+    ordem = _espiar_ordem(monkeypatch)
+    resultados = _avaliar(cenario, tmp_path / "resultados", repositorio_git)
+
+    assert ordem == ["reserva", "reserva", "leitura"]
+    reservas = dict(registro_leituras.listar_reservas(cenario["registro"]))
+    assert len(reservas) == 2
+    por_hash = {corpo["sha256_checkpoint"]: corpo for corpo in reservas.values()}
+    assert set(por_hash) == {
+        registro_leituras.sha256_de_arquivo(cenario["ckpt_a"]),
+        registro_leituras.sha256_de_arquivo(cenario["ckpt_b"]),
+    }
+    for corpo in por_hash.values():
+        assert corpo["etapa"] == "avaliacao"
+        assert corpo["split"] == "teste"
+        assert corpo["sha256_split"] == registro_leituras.sha256_de_arquivo(cenario["csv"])
+        assert corpo["destino"] == str(tmp_path / "resultados")
+    assert {c["rotulo"] for c in por_hash.values()} == {"U-Net", "nnU-Net"}
+
+    gravadas = resultados["proveniencia"]["reservas_leitura"]
+    assert set(gravadas) == {"U-Net", "nnU-Net"}
+    assert {Path(caminho).name for caminho in gravadas.values()} == set(reservas)
+    assert all(Path(caminho).is_file() for caminho in gravadas.values())
+
+
+def test_avaliar_segunda_vez_outro_destino_recusada(tmp_path, repositorio_git, monkeypatch):
+    """O furo WR-01: avaliar de novo com outro `--destino` relê a referência do teste.
+    O registro recusa antes de ler, e nenhuma reserva nova é criada."""
+    cenario = _cenario(tmp_path)
+    _avaliar(cenario, tmp_path / "resultados-um", repositorio_git)
+    antes = registro_leituras.listar_reservas(cenario["registro"])
+    assert len(antes) == 2
+
+    ordem = _espiar_ordem(monkeypatch)
+    segundo = tmp_path / "resultados-dois"
+    with pytest.raises(LeituraJaRegistrada):
+        _avaliar(cenario, segundo, repositorio_git)
+    assert ordem == []
+    assert not segundo.exists()
+    assert registro_leituras.listar_reservas(cenario["registro"]) == antes
+
+
+def test_avaliar_recusa_de_um_lado_nao_consome_o_outro(tmp_path, repositorio_git):
+    """Consultar as duas chaves ANTES de reservar: se o nnU-Net já foi lido, a
+    reserva da U-Net não pode ser criada e deixada órfã."""
+    cenario = _cenario(tmp_path)
+    previa = registro_leituras.reservar_leitura(
+        cenario["registro"],
+        caminho_split=cenario["csv"],
+        split="teste",
+        sha256_checkpoint=registro_leituras.sha256_de_arquivo(cenario["ckpt_b"]),
+        etapa="avaliacao",
+        contexto={"descricao": "leitura anterior do nnU-Net"},
+    )
+    with pytest.raises(LeituraJaRegistrada, match="nnU-Net"):
+        _avaliar(cenario, tmp_path / "resultados", repositorio_git)
+    assert [nome for nome, _ in registro_leituras.listar_reservas(cenario["registro"])] == [previa.name]
+    assert not (tmp_path / "resultados").exists()
+
+
+def test_avaliar_predicoes_de_outro_split_recusadas(tmp_path, repositorio_git, monkeypatch):
+    """D-92: predições inferidas sobre o split A não são avaliadas contra o split B.
+    A recusa vem ANTES de qualquer reserva, e nomeia de que lado são as predições."""
+    cenario = _cenario(tmp_path)
+    outro_csv = tmp_path / "outro_split.csv"
+    outro_csv.write_bytes(cenario["csv"].read_bytes())
+    _alterar_metadados(cenario["b"], caminho_split_interno=str(outro_csv))
+
+    ordem = _espiar_ordem(monkeypatch)
+    with pytest.raises(CheckpointDeOutroSplit, match="nnU-Net"):
+        _avaliar(cenario, tmp_path / "resultados", repositorio_git)
+    assert ordem == []
+    assert registro_leituras.listar_reservas(cenario["registro"]) == []
+    assert not (tmp_path / "resultados").exists()
+
+
+@pytest.mark.parametrize("campo", ["checkpoint", "caminho_split_interno"])
+def test_avaliar_predicoes_sem_campo_da_guarda_sao_recusadas(tmp_path, repositorio_git, campo):
+    """Sem `checkpoint` (identidade do modelo) ou `caminho_split_interno` (D-92)
+    não há como provar nada: falha fechada, e não "sem campo = aceito"."""
+    cenario = _cenario(tmp_path)
+    caminho = cenario["a"] / "predicoes.json"
+    metadados = json.loads(caminho.read_text(encoding="utf-8"))
+    del metadados[campo]
+    caminho.write_text(json.dumps(metadados), encoding="utf-8")
+    with pytest.raises(ValueError, match=campo):
+        _avaliar(cenario, tmp_path / "resultados", repositorio_git)
+    assert registro_leituras.listar_reservas(cenario["registro"]) == []
+
+
+def test_avaliar_checkpoint_ausente_e_erro_antes_da_reserva(tmp_path, repositorio_git):
+    """O registro identifica o modelo pelo sha256 do `.pth`: sem o arquivo, erro explicativo."""
+    cenario = _cenario(tmp_path)
+    cenario["ckpt_b"].unlink()
+    with pytest.raises(FileNotFoundError, match="checkpoint_final.pth"):
+        _avaliar(cenario, tmp_path / "resultados", repositorio_git)
+    assert registro_leituras.listar_reservas(cenario["registro"]) == []
+
+
+def test_avaliar_dois_lados_do_mesmo_checkpoint_e_recusado(tmp_path, repositorio_git):
+    """As duas chaves seriam iguais, e a segunda reserva recusaria a primeira já criada."""
+    cenario = _cenario(tmp_path)
+    _alterar_metadados(cenario["b"], checkpoint=str(cenario["ckpt_a"]))
+    with pytest.raises(ValueError, match="mesmo checkpoint") as erro:
+        _avaliar(cenario, tmp_path / "resultados", repositorio_git)
+    assert not isinstance(erro.value, LeituraJaRegistrada)
+    assert registro_leituras.listar_reservas(cenario["registro"]) == []
