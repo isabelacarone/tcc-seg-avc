@@ -379,3 +379,265 @@ def test_parametros_sao_os_da_d67():
     assert resultado.n_reamostragens == N_REAMOSTRAGENS
     assert resultado.metodo == METODO
     assert resultado.nivel_confianca == NIVEL_CONFIANCA
+
+
+# ---------------------------------------------------------------------------
+# Pseudo-pacientes (Phase 06.1, plano 06.1-03, D-79): `grupos=` reamostra
+# GRUPOS em vez de imagens, estratificado pela classe do grupo (D-74). É a
+# análise de sensibilidade das tabelas v2; o IC principal por imagem (D-67) não
+# pode mudar um bit. A máquina continua sendo a única do repositório.
+# ---------------------------------------------------------------------------
+
+# Resultados do módulo ANTES de `grupos=` existir (hexadecimal, sem perda), para
+# as mesmas entradas de `_entradas_de_referencia`. Valem como oráculo externo:
+# `grupos=None` comparado só com a chamada sem o argumento seria uma tautologia.
+_OURO_SEM_GRUPOS = {
+    "percentil": ("0x1.0000000000000p-1", "0x1.9aad8a826cde0p-2", "0x1.33bd2ba79cd57p-1"),
+    "pareado": ("-0x1.ed6c6fbc85400p-6", "-0x1.7cba1d7238a3dp-3", "0x1.294aadad03fd4p-3"),
+    "razao": ("0x1.a9e4129e4129ep-1", "0x1.32b020c49ba5fp-3", "0x1.c7643c931c1fcp-1"),
+    "metrica": ("0x1.0000000000000p-1", "0x1.8b7ac5af96cc2p-2", "0x1.3c5cb2ee36f8fp-1"),
+    "metrica_estratificada": (
+        "0x1.0000000000000p-1", "0x1.920e033bd2ba8p-2", "0x1.3561fb0aabd11p-1",
+    ),
+}
+
+
+def _entradas_de_referencia():
+    valores = _valores_variaveis(20)
+    outros = np.random.default_rng(11).uniform(0.0, 1.0, size=20)
+    numeradores = np.array([1800.0, 20.0, 10.0, 900.0, 15.0])
+    denominadores = np.array([2000.0, 100.0, 100.0, 1000.0, 100.0])
+    rotulos = np.array([0] * 12 + [1] * 8)
+    return valores, outros, numeradores, denominadores, rotulos
+
+
+def _como_hex(resultado):
+    return (
+        float(resultado.estimativa).hex(),
+        float(resultado.inferior).hex(),
+        float(resultado.superior).hex(),
+    )
+
+
+def _par_razao(n: int):
+    """Numeradores e denominadores positivos por imagem, deterministicamente."""
+    denominadores = np.random.default_rng(5).uniform(50.0, 100.0, size=n)
+    numeradores = denominadores * np.random.default_rng(6).uniform(0.2, 0.9, size=n)
+    return numeradores, denominadores
+
+
+def test_unidade_de_reamostragem_do_grupo_e_o_ic_principal_nao_mudou():
+    from avaliacao.bootstrap import UNIDADE_DE_REAMOSTRAGEM_GRUPO
+
+    assert UNIDADE_DE_REAMOSTRAGEM_GRUPO == "pseudo_paciente"
+    assert UNIDADE_DE_REAMOSTRAGEM == "imagem"
+
+
+def test_grupos_none_identico_bit_a_bit():
+    valores, outros, numeradores, denominadores, _ = _entradas_de_referencia()
+
+    percentil = ic_percentil(valores, semente=3, n_reamostragens=500, grupos=None)
+    pareado = ic_percentil_pareado(valores, outros, semente=9, n_reamostragens=300, grupos=None)
+    razao = ic_de_razao(numeradores, denominadores, semente=4, n_reamostragens=1000, grupos=None)
+
+    assert percentil == ic_percentil(valores, semente=3, n_reamostragens=500)
+    assert pareado == ic_percentil_pareado(valores, outros, semente=9, n_reamostragens=300)
+    assert razao == ic_de_razao(numeradores, denominadores, semente=4, n_reamostragens=1000)
+
+    assert _como_hex(percentil) == _OURO_SEM_GRUPOS["percentil"]
+    assert _como_hex(pareado) == _OURO_SEM_GRUPOS["pareado"]
+    assert _como_hex(razao) == _OURO_SEM_GRUPOS["razao"]
+    assert (percentil.n, pareado.n, razao.n) == (20, 20, 5)
+    assert percentil.n_descartes == pareado.n_descartes == razao.n_descartes == 0
+
+
+def test_grupos_singleton_reproduz_imagem():
+    # Cada imagem é um grupo e não há estratos: o sorteio de grupos é o MESMO
+    # `rng.integers(0, n, size=(B, n))` do caminho por imagem.
+    valores = _valores_variaveis(30)
+    outros = np.random.default_rng(11).uniform(0.0, 1.0, size=30)
+    numeradores, denominadores = _par_razao(30)
+    grupos = np.arange(30)
+
+    pares = [
+        (
+            ic_percentil(valores, semente=8, n_reamostragens=400),
+            ic_percentil(valores, semente=8, n_reamostragens=400, grupos=grupos),
+        ),
+        (
+            ic_percentil_pareado(valores, outros, semente=8, n_reamostragens=400),
+            ic_percentil_pareado(valores, outros, semente=8, n_reamostragens=400, grupos=grupos),
+        ),
+        (
+            ic_de_razao(numeradores, denominadores, semente=8, n_reamostragens=400),
+            ic_de_razao(
+                numeradores, denominadores, semente=8, n_reamostragens=400, grupos=grupos
+            ),
+        ),
+    ]
+    for por_imagem, por_grupo in pares:
+        assert por_grupo.estimativa == por_imagem.estimativa
+        assert por_grupo.inferior == pytest.approx(por_imagem.inferior, abs=1e-12)
+        assert por_grupo.superior == pytest.approx(por_imagem.superior, abs=1e-12)
+        assert por_grupo.n == por_imagem.n == 30
+
+
+def test_grupos_aceitam_rotulos_textuais():
+    # O rótulo de grupo é opaco (o pseudo-paciente é uma assinatura, não um inteiro).
+    valores = _valores_variaveis(12)
+    numericos = np.repeat(np.arange(4), 3)
+    textuais = np.array([f"pp-{g}" for g in numericos])
+    a = ic_percentil(valores, semente=2, n_reamostragens=300, grupos=numericos)
+    b = ic_percentil(valores, semente=2, n_reamostragens=300, grupos=textuais)
+    # `pp-0..pp-3` e `0..3` ordenam igual, então a codificação e o sorteio coincidem.
+    assert a == b
+
+
+def test_grupos_alarga_ic_com_unidades_correlacionadas():
+    # 20 pseudo-pacientes de 10 imagens cada, com valor constante por paciente:
+    # por imagem o IC trata 200 observações independentes e subestima a largura;
+    # por grupo há só 20 unidades reais.
+    por_paciente = _valores_variaveis(20)
+    valores = np.repeat(por_paciente, 10)
+    grupos = np.repeat(np.arange(20), 10)
+
+    por_imagem = ic_percentil(valores)
+    por_grupo = ic_percentil(valores, grupos=grupos)
+
+    largura_imagem = por_imagem.superior - por_imagem.inferior
+    largura_grupo = por_grupo.superior - por_grupo.inferior
+    assert largura_grupo > 2.0 * largura_imagem
+    assert por_grupo.estimativa == por_imagem.estimativa
+
+
+def test_grupos_desalinhados_levanta():
+    valores = np.linspace(0.1, 0.9, 5)
+    grupos = np.zeros(3)
+    with pytest.raises(ValueError, match="5 e 3"):
+        ic_percentil(valores, grupos=grupos)
+    with pytest.raises(ValueError, match="5 e 3"):
+        ic_percentil_pareado(valores, valores + 0.1, grupos=grupos)
+    with pytest.raises(ValueError, match="5 e 3"):
+        ic_de_razao(valores, valores + 1.0, grupos=grupos)
+
+
+def test_grupos_nao_unidimensional_levanta():
+    with pytest.raises(ValueError, match="1D"):
+        ic_percentil(np.linspace(0.1, 0.9, 4), grupos=np.zeros((2, 2)))
+
+
+def test_razao_por_grupo_usa_somas():
+    numeradores, denominadores = _par_razao(18)
+    grupos = np.array([0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5, 5])
+    n_grupos = 6
+    resultado = ic_de_razao(
+        numeradores, denominadores, semente=4, n_reamostragens=400, grupos=grupos
+    )
+    sem_grupos = ic_de_razao(numeradores, denominadores, semente=4, n_reamostragens=400)
+    assert resultado.estimativa == sem_grupos.estimativa
+    assert resultado.estimativa == pytest.approx(numeradores.sum() / denominadores.sum())
+
+    # Reprodução por fora: sorteio de grupos, contagens por réplica, razão de somas.
+    rng = np.random.default_rng(4)
+    sorteio = rng.integers(0, n_grupos, size=(400, n_grupos))
+    contagens = np.stack([np.bincount(linha, minlength=n_grupos) for linha in sorteio])
+    soma_num = np.array([numeradores[grupos == g].sum() for g in range(n_grupos)])
+    soma_den = np.array([denominadores[grupos == g].sum() for g in range(n_grupos)])
+    replicas = (contagens @ soma_num) / (contagens @ soma_den)
+    inferior, superior = np.percentile(replicas, [2.5, 97.5])
+    assert resultado.inferior == pytest.approx(inferior, abs=1e-12)
+    assert resultado.superior == pytest.approx(superior, abs=1e-12)
+    assert resultado.n == 18
+    assert resultado.n_descartes == 0
+
+
+def test_razao_por_grupo_descarta_replica_de_denominador_zero():
+    # Só o grupo 0 tem denominador; toda réplica que o perde fica indefinida.
+    numeradores = np.array([1.0, 1.0, 0.0, 0.0, 0.0, 0.0])
+    denominadores = np.array([2.0, 2.0, 0.0, 0.0, 0.0, 0.0])
+    grupos = np.array([0, 0, 1, 1, 2, 2])
+    resultado = ic_de_razao(
+        numeradores, denominadores, semente=1, n_reamostragens=300, grupos=grupos
+    )
+    assert resultado.n_descartes > 0
+    assert resultado.n_reamostragens == 300
+    assert resultado.inferior == resultado.superior == pytest.approx(0.5)
+
+
+def test_pareado_por_grupo_usa_um_unico_sorteio_de_grupos():
+    # Diferença constante: com um único vetor de contagens para os dois modelos o
+    # IC colapsa, como no caso por imagem. Sorteios independentes por modelo
+    # abririam a largura.
+    a = np.repeat(_valores_variaveis(12), 3)
+    b = a + 0.05
+    grupos = np.repeat(np.arange(12), 3)
+    resultado = ic_percentil_pareado(a, b, grupos=grupos, n_reamostragens=300)
+    assert resultado.estimativa == pytest.approx(0.05, abs=1e-12)
+    assert resultado.inferior == pytest.approx(0.05, abs=1e-12)
+    assert resultado.superior == pytest.approx(0.05, abs=1e-12)
+
+
+def test_estratificar_por_exige_grupos():
+    # Estratificar por imagem seria um modo novo e sem justificativa no protocolo:
+    # a estratificação por classe só existe para a reamostragem de grupos.
+    valores = np.linspace(0.1, 0.9, 6)
+    rotulos = np.array([0, 0, 0, 1, 1, 1])
+    with pytest.raises(ValueError, match="grupos"):
+        ic_percentil(valores, estratificar_por=rotulos)
+    with pytest.raises(ValueError, match="grupos"):
+        ic_percentil_pareado(valores, valores + 0.1, estratificar_por=rotulos)
+    with pytest.raises(ValueError, match="grupos"):
+        ic_de_razao(valores, valores + 1.0, estratificar_por=rotulos)
+
+
+def test_estrato_constante_por_grupo():
+    valores = np.linspace(0.1, 0.9, 6)
+    grupos = np.array([7, 7, 7, 8, 8, 8])
+    estratos = np.array([0, 1, 0, 1, 1, 1])  # o grupo 7 mistura as duas classes
+    with pytest.raises(ValueError, match="grupo 7"):
+        ic_percentil(valores, grupos=grupos, estratificar_por=estratos)
+    with pytest.raises(ValueError, match="grupo 7"):
+        ic_percentil_pareado(valores, valores + 0.1, grupos=grupos, estratificar_por=estratos)
+    with pytest.raises(ValueError, match="grupo 7"):
+        ic_de_razao(valores, valores + 1.0, grupos=grupos, estratificar_por=estratos)
+
+
+def test_estratificar_por_desalinhado_com_grupos_levanta():
+    with pytest.raises(ValueError, match="estratificar_por"):
+        ic_percentil(
+            np.linspace(0.1, 0.9, 4), grupos=np.array([0, 0, 1, 1]), estratificar_por=[0, 1]
+        )
+
+
+def test_estratificado_preserva_numero_de_grupos_por_estrato():
+    # 15 pseudo-pacientes de 2 imagens: 10 da classe 0 e 5 da classe 1; o valor da
+    # imagem é a própria classe. A média da réplica é a fração de grupos da classe
+    # 1, que só é constante se TODA réplica sortear exatamente 5 grupos da classe 1.
+    estrato_do_grupo = np.array([0] * 10 + [1] * 5)
+    grupos = np.repeat(np.arange(15), 2)
+    estratos = np.repeat(estrato_do_grupo, 2)
+    valores = estratos.astype(float)
+
+    estratificado = ic_percentil(valores, grupos=grupos, estratificar_por=estratos)
+    livre = ic_percentil(valores, grupos=grupos)
+    assert estratificado.inferior == pytest.approx(1 / 3, abs=1e-12)
+    assert estratificado.superior == pytest.approx(1 / 3, abs=1e-12)
+    assert livre.inferior < 1 / 3 < livre.superior
+
+    from avaliacao.bootstrap import _contagens_de_grupos
+
+    rng = np.random.default_rng(42)
+    contagens = _contagens_de_grupos(rng, 15, estrato_do_grupo, 200)
+    assert contagens.shape == (200, 15)
+    assert (contagens[:, estrato_do_grupo == 0].sum(axis=1) == 10).all()
+    assert (contagens[:, estrato_do_grupo == 1].sum(axis=1) == 5).all()
+
+
+def test_grupos_sao_deterministicos_pela_semente():
+    valores = np.repeat(_valores_variaveis(10), 4)
+    grupos = np.repeat(np.arange(10), 4)
+    um = ic_percentil(valores, semente=5, grupos=grupos)
+    outro = ic_percentil(valores, semente=5, grupos=grupos)
+    diferente = ic_percentil(valores, semente=6, grupos=grupos)
+    assert um == outro
+    assert (um.inferior, um.superior) != (diferente.inferior, diferente.superior)
