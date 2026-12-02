@@ -266,6 +266,12 @@ def test_componentes_sem_arestas_sao_todos_unitarios():
     assert sorted(rotulos.tolist()) == [0, 1, 2]
 
 
+def test_componentes_recusa_tau_abaixo_do_piso():
+    """As arestas só existem para r >= 0,90; um τ menor daria componentes errados."""
+    with pytest.raises(ValueError, match="abaixo do piso"):
+        componentes(2, [(0, 1, 0.92)], tau=0.85)
+
+
 def test_componentes_aceita_tau_igual_a_r():
     """r >= tau inclui a aresta com r exatamente igual ao τ."""
     rotulos = componentes(2, [(0, 1, 0.95)], tau=0.95)
