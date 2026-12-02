@@ -34,29 +34,64 @@ teste v1 apenas como nós do grafo de pixels já gravado em `arestas.csv` — se
 rótulo, sem modelo; nenhum parâmetro é escolhido a partir delas.
 
 As respostas vêm de uma planilha CSV (`;`, UTF-8 com BOM, abre no Excel pt-BR): não
-há dependência de `openpyxl`, que não está no `uv.lock`.
+há dependência de biblioteca de planilhas, que não está no `uv.lock`.
+
+Linha de comando (a chave e os PNGs ficam em `$TCC_RAIZ_SAIDA/auditoria-cega-v2/`, fora
+do git; só `preregistro.json` e `calibracao_tau.json` são versionados):
+
+    uv run python 04-experimentos/preprocessamento/auditoria_cega.py montar \\
+        --indice "$TCC_RAIZ_SAIDA/preproc/v1/indice_cache.csv" \\
+        --raiz-saida "$TCC_RAIZ_SAIDA" \\
+        --arestas 02-dados/splits/v2/arestas.csv \\
+        --split-v1 02-dados/splits/split_interno.csv \\
+        --destino "$TCC_RAIZ_SAIDA/auditoria-cega-v2" \\
+        --preregistro 02-dados/splits/v2/auditoria/preregistro.json
+    ... calibrar --destino ... --respostas <csv> [--respostas-orientador <csv>] \\
+        --arestas ... --indice ... --preregistro ... --saida 02-dados/splits/v2/calibracao_tau.json
+    ... registrar-aprovacao --calibracao <json> --data AAAA-MM-DD --nota <texto>
+    ... exigir-gate --calibracao <json>     # 0 e imprime τ; 1 = caminho A
+
+`montar` só imprime agregados e hashes (contagem de candidatos por faixa, sha256 da
+chave): nada que ligue o número de um par ao seu r, id ou faixa.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
+import io
 import json
+import re
 import sys
 import unicodedata
 import warnings
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from sklearn.metrics import cohen_kappa_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from preprocessamento.gerar_splits import _chave_de_ordenacao  # noqa: E402
-from preprocessamento.pseudo_pacientes import componentes  # noqa: E402
+from preprocessamento.gerar_splits import GRUPO_EXTERNO, _chave_de_ordenacao  # noqa: E402
+from preprocessamento.materializar import raiz_do_cache  # noqa: E402
+from preprocessamento.pseudo_pacientes import (  # noqa: E402
+    HU_JANELA_LARGURA,
+    HU_JANELA_MIN,
+    _ler_indice,
+    componentes,
+    ler_arestas,
+)
+from treinamento.configuracao import (  # noqa: E402
+    resolver_contido,
+    resolver_raiz_saida,
+)
+from treinamento.sementes import SEMENTE_PROTOCOLO  # noqa: E402
 
 # --- Constantes do protocolo, fixadas ANTES do julgamento (D-71, D-82, D-83, D-89) ---
 # Faixas de r da amostra; a última é aberta. A faixa ≥ 0,98 é a da condição (a).
@@ -83,6 +118,55 @@ RESPOSTAS_VALIDAS = ("sim", "nao", "nao sei")
 SPLITS_AUDITAVEIS = frozenset({"treino", "validacao"})
 
 COLUNAS_RESPOSTAS = ("ordem", "arquivo", "mesmo_paciente", "observacao")
+COLUNAS_CHAVE = ("ordem", "arquivo", "grupo_a", "id_a", "grupo_b", "id_b", "r", "faixa", "esquerda")
+CASAS_R = 6
+
+# Layout do destino da auditoria (fora do git, sob `$TCC_RAIZ_SAIDA`).
+SUBPASTA_PARES = "pares"
+SUBPASTA_CHAVE = "chave"
+NOME_CHAVE = "NAO-ABRIR-chave_auditoria.csv"
+NOME_PLANILHA = "respostas.csv"
+VERSAO_CACHE_PADRAO = "v1"
+
+# Renderização do par (D-82): lado a lado, 512 px de altura, janela de parênquima
+# (WL 40 / WW 80, as mesmas `HU_JANELA_*` do grafo de pseudo-pacientes).
+LADO_IMAGEM_PX = 512
+LARGURA_SEPARADOR_PX = 8
+CINZA_SEPARADOR = 128
+
+RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
+
+REGRA_SEM_REPETICAO = (
+    "nenhuma imagem aparece em dois pares da amostra: muitos pares vêm da mesma sequência de "
+    "fatias, e sem a regra uma faixa poderia ser 12 fatias do mesmo paciente"
+)
+# As frases do pré-registro, para que o commit diga em palavras o que o código faz.
+FRASES_DO_PREREGISTRO = {
+    "D-82": (
+        "60 pares, 12 por faixa de r, só de treino e validação v1, sorteados com semente 42, "
+        "ordem embaralhada e r oculto; julga a pesquisadora, e as divergências com o orientador "
+        "contam como 'não sei'"
+    ),
+    "D-71": (
+        "gate: (a) na faixa r >= 0,98, >= 90% de 'mesmo paciente'; (b) alguma faixa abaixo de "
+        "0,95 com < 50%; (c) 'não sei' em <= 25% dos pares; e o maior pseudo-paciente do pool "
+        "interno com <= 1% do pool; qualquer falha leva ao caminho A"
+    ),
+    "D-83": (
+        "τ é o limite inferior da faixa mais baixa com >= 50% de 'mesmo paciente', aplicado "
+        "literalmente; se o maior componente violar o limite de 1%, sobe-se uma faixa, uma "
+        "única vez; se ainda violar, o gate falha"
+    ),
+    "D-89": (
+        "nas condições (a), (b) e no τ o denominador é sim+não; 'não sei' fica fora do "
+        "denominador e tem o limite próprio da condição (c), sobre o total de pares"
+    ),
+    "teste_v1_como_no": (
+        "a regra do maior componente (> 1% do pool interno, D-71/D-83) usa as imagens do teste v1 "
+        "só como nós do grafo de pixels — sem rótulo, sem modelo; nenhum parâmetro é escolhido a "
+        "partir delas"
+    ),
+}
 MENSAGEM_CAMINHO_A = "caminho A (D-71): os planos de split v2, retreino e teste v2 não executam"
 
 
@@ -126,6 +210,23 @@ def _chave_da_aresta(aresta: Mapping) -> tuple:
     )
 
 
+def _candidatas_por_faixa(
+    arestas: Iterable[Mapping], split_por_id: Mapping[str, str]
+) -> list[list[Mapping]]:
+    """Arestas com as DUAS pontas em `SPLITS_AUDITAVEIS`, separadas por faixa de r (T-06.1-20)."""
+    candidatas: list[list[Mapping]] = [[] for _ in FAIXAS_DE_R]
+    for aresta in arestas:
+        if (
+            split_por_id.get(aresta["id_a"]) not in SPLITS_AUDITAVEIS
+            or split_por_id.get(aresta["id_b"]) not in SPLITS_AUDITAVEIS
+        ):
+            continue
+        faixa = faixa_de(aresta["r"])
+        if faixa is not None:
+            candidatas[faixa].append(aresta)
+    return candidatas
+
+
 def sortear_pares(
     arestas: Iterable[Mapping],
     split_por_id: Mapping[str, str],
@@ -145,16 +246,7 @@ def sortear_pares(
     `par_NNN` e, por fim, o lado esquerdo de cada par. Faixa que não completa
     `pares_por_faixa` pares disjuntos é erro: nunca uma amostra menor em silêncio.
     """
-    candidatas: list[list[Mapping]] = [[] for _ in FAIXAS_DE_R]
-    for aresta in arestas:
-        if (
-            split_por_id.get(aresta["id_a"]) not in SPLITS_AUDITAVEIS
-            or split_por_id.get(aresta["id_b"]) not in SPLITS_AUDITAVEIS
-        ):
-            continue
-        faixa = faixa_de(aresta["r"])
-        if faixa is not None:
-            candidatas[faixa].append(aresta)
+    candidatas = _candidatas_por_faixa(arestas, split_por_id)
 
     gerador = np.random.default_rng(semente)
     imagens_usadas: set[str] = set()
@@ -440,7 +532,7 @@ def avaliar_gate(
     verificados: list[float] = []
     if tau_d83 is None:
         motivos.append(
-            f"D-83 sem faixa com >= {LIMITE_SIM_TAU:.0%} de sim sobre sim+não: τ não existe"
+            f"D-83 sem faixa com >= {LIMITE_SIM_TAU:.0%} de sim sobre sim+não: tau não existe"
         )
     else:
         limites_inferiores = sorted(linha["limite_inferior"] for linha in tabela)
@@ -461,7 +553,7 @@ def avaliar_gate(
                 f"D-83/D-71 componente: o maior pseudo-paciente passa de "
                 f"{FRACAO_MAX_COMPONENTE:.0%} do pool interno "
                 f"({FRACAO_MAX_COMPONENTE * n_pool_interno:.1f} de {n_pool_interno}) em "
-                f"τ = {', '.join(f'{v:.2f}' for v in verificados)}; nenhum τ da faixa auditada resolve"
+                f"tau = {', '.join(f'{v:.2f}' for v in verificados)}; nenhum tau da faixa auditada resolve"
             )
 
     passou = ok_a and ok_b and ok_c and tau_d83 is not None and bool(componente_ok)
@@ -591,3 +683,416 @@ def exigir_calibracao_registrada(caminho_calibracao: Path) -> dict:
     calibracao = _ler_calibracao(caminho, prefixo)
     _exigir_aprovacao(calibracao, caminho, prefixo)
     return calibracao
+
+
+# --------------------------------------------------------------------------- #
+# Montagem da auditoria cega (D-82) e pré-registro
+# --------------------------------------------------------------------------- #
+def _sha256_do_arquivo(caminho: Path) -> str:
+    resumo = hashlib.sha256()
+    with Path(caminho).open("rb") as fh:
+        for bloco in iter(lambda: fh.read(1 << 20), b""):
+            resumo.update(bloco)
+    return resumo.hexdigest()
+
+
+def _csv_em_bytes(colunas: Sequence[str], linhas: Iterable[Mapping], *, delimitador: str, codificacao: str) -> bytes:
+    """CSV com fim de linha LF, para que o hash não dependa do sistema operacional."""
+    saida = io.StringIO(newline="")
+    escritor = csv.DictWriter(saida, fieldnames=colunas, delimiter=delimitador, lineterminator="\n")
+    escritor.writeheader()
+    escritor.writerows(linhas)
+    return saida.getvalue().encode(codificacao)
+
+
+def _gravar_json(caminho: Path, conteudo: Mapping) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    # newline="\n": o hash do commit não pode mudar entre Windows e Linux.
+    with caminho.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(conteudo, indent=2, ensure_ascii=False) + "\n")
+
+
+def _ler_split_v1(caminho: Path) -> dict[str, str]:
+    """`id -> split` do `split_interno.csv` v1, lido com `csv` puro (só `id` e `split`).
+
+    Nada além do rótulo do split é lido: nem classe, nem máscara, nem métrica.
+    """
+    with Path(caminho).open("r", encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        faltando = [c for c in ("id", "split") if c not in (leitor.fieldnames or ())]
+        if faltando:
+            raise ValueError(f"{caminho}: colunas ausentes: {faltando}")
+        split_por_id: dict[str, str] = {}
+        for linha in leitor:
+            if linha["id"] in split_por_id:
+                raise ValueError(f"{caminho}: id {linha['id']} repetido")
+            split_por_id[linha["id"]] = linha["split"]
+    return split_por_id
+
+
+def _janela_em_uint8(hu: np.ndarray) -> np.ndarray:
+    """HU na janela de parênquima: [HU_JANELA_MIN, +LARGURA] vira [0, 255], recortado."""
+    janela = np.clip((hu.astype(np.float64) - HU_JANELA_MIN) / HU_JANELA_LARGURA, 0.0, 1.0)
+    return np.rint(janela * 255.0).astype(np.uint8)
+
+
+def renderizar_par(hu_esquerda: np.ndarray, hu_direita: np.ndarray) -> bytes:
+    """PNG (modo L) das duas imagens lado a lado com um separador cinza neutro.
+
+    O PNG sai do Pillow sem `pnginfo` nem `dpi`: só os blocos IHDR, IDAT e IEND, nada
+    de texto, data ou resolução que pudesse carregar um id ou um r (T-06.1-18).
+    """
+    for hu in (hu_esquerda, hu_direita):
+        if hu.shape != (LADO_IMAGEM_PX, LADO_IMAGEM_PX):
+            raise ValueError(
+                f"a auditoria exige imagens {LADO_IMAGEM_PX}x{LADO_IMAGEM_PX}; recebida forma {hu.shape}"
+            )
+    separador = np.full((LADO_IMAGEM_PX, LARGURA_SEPARADOR_PX), CINZA_SEPARADOR, dtype=np.uint8)
+    quadro = np.concatenate(
+        [_janela_em_uint8(hu_esquerda), separador, _janela_em_uint8(hu_direita)], axis=1
+    )
+    buffer = io.BytesIO()
+    Image.fromarray(quadro).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def montar(
+    indice: Path,
+    raiz_cache: Path,
+    arestas: Path,
+    split_v1: Path,
+    destino: Path,
+    preregistro: Path,
+    *,
+    semente: int = SEMENTE_PROTOCOLO,
+    pares_por_faixa: int = PARES_POR_FAIXA,
+) -> dict:
+    """Sorteia a amostra, grava PNGs, planilha, chave e o `preregistro.json` (commit-reveal).
+
+    A amostra é sorteada UMA vez: recusa destino que já tenha chave, planilha ou PNGs, e
+    recusa um `preregistro` que já exista. Recusa também destino dentro do repositório
+    (a chave não pode ir para o git). Tudo é calculado em memória antes de a primeira
+    escrita, para que uma falha de leitura não deixe um destino pela metade que
+    bloquearia a nova tentativa. Devolve o `preregistro` gravado. Só as imagens dos pares
+    sorteados (treino/validação) têm o pixel lido.
+    """
+    destino = Path(destino).resolve()
+    if destino == RAIZ_REPOSITORIO or RAIZ_REPOSITORIO in destino.parents:
+        raise ValueError(
+            f"o destino {destino} fica dentro do repositório {RAIZ_REPOSITORIO}: a chave e os PNGs "
+            "da auditoria às cegas têm de ficar fora do git (T-06.1-18)"
+        )
+    caminho_chave = destino / SUBPASTA_CHAVE / NOME_CHAVE
+    caminho_planilha = destino / NOME_PLANILHA
+    pasta_pares = destino / SUBPASTA_PARES
+    for existente, descricao in (
+        (caminho_chave, "a chave"),
+        (caminho_planilha, "a planilha de respostas"),
+    ):
+        if existente.exists():
+            raise ValueError(
+                f"{descricao} já existe em {existente}: a amostra é sorteada uma vez. Refazê-la depois "
+                "de ver qualquer par desfaria o cegamento; apagar à mão é decisão da pesquisadora"
+            )
+    if pasta_pares.is_dir() and any(pasta_pares.iterdir()):
+        raise ValueError(f"{pasta_pares} já tem arquivos: a amostra é sorteada uma vez")
+    preregistro = Path(preregistro)
+    if preregistro.exists():
+        raise ValueError(
+            f"o pré-registro já existe em {preregistro}: ele foi commitado antes do julgamento e "
+            "não pode ser reescrito"
+        )
+
+    todas_as_arestas = ler_arestas(arestas)
+    split_por_id = _ler_split_v1(split_v1)
+    candidatos_por_faixa = [len(c) for c in _candidatas_por_faixa(todas_as_arestas, split_por_id)]
+    pares = sortear_pares(
+        todas_as_arestas, split_por_id, semente=semente, pares_por_faixa=pares_por_faixa
+    )
+
+    linhas_do_indice = {linha["id"]: linha for linha in _ler_indice(indice)}
+
+    def carregar_hu(identificador: str) -> np.ndarray:
+        if identificador not in linhas_do_indice:
+            raise ValueError(f"imagem {identificador} do par sorteado não consta do índice {indice}")
+        caminho = resolver_contido(
+            Path(raiz_cache),
+            linhas_do_indice[identificador]["caminho_hu"],
+            descricao="caminho_hu do índice do cache",
+        )
+        return np.load(caminho)
+
+    pngs: dict[str, bytes] = {}
+    for par in pares:
+        hu_a, hu_b = carregar_hu(par.id_a), carregar_hu(par.id_b)
+        esquerda, direita = (hu_a, hu_b) if par.esquerda == "a" else (hu_b, hu_a)
+        pngs[par.arquivo] = renderizar_par(esquerda, direita)
+
+    planilha = _csv_em_bytes(
+        COLUNAS_RESPOSTAS,
+        [
+            {"ordem": par.ordem, "arquivo": par.arquivo, "mesmo_paciente": "", "observacao": ""}
+            for par in pares
+        ],
+        delimitador=";",
+        codificacao="utf-8-sig",
+    )
+    chave = _csv_em_bytes(
+        COLUNAS_CHAVE,
+        [
+            {
+                "ordem": par.ordem,
+                "arquivo": par.arquivo,
+                "grupo_a": par.grupo_a,
+                "id_a": par.id_a,
+                "grupo_b": par.grupo_b,
+                "id_b": par.id_b,
+                "r": f"{par.r:.{CASAS_R}f}",
+                "faixa": par.faixa,
+                "esquerda": par.esquerda,
+            }
+            for par in pares
+        ],
+        delimitador=",",
+        codificacao="utf-8",
+    )
+    conteudo_do_preregistro = {
+        "semente": semente,
+        "n_pares": len(pares),
+        "pares_por_faixa": pares_por_faixa,
+        "faixas_de_r": [list(faixa) for faixa in FAIXAS_DE_R],
+        "candidatos_por_faixa": candidatos_por_faixa,
+        "regra_sem_repeticao": REGRA_SEM_REPETICAO,
+        "regras": regras_canonicas(),
+        "sha256_regras": sha256_das_regras(),
+        "frases": FRASES_DO_PREREGISTRO,
+        "sha256_chave": hashlib.sha256(chave).hexdigest(),
+        "sha256_pngs": {nome: hashlib.sha256(png).hexdigest() for nome, png in pngs.items()},
+        "sha256_planilha_em_branco": hashlib.sha256(planilha).hexdigest(),
+    }
+
+    pasta_pares.mkdir(parents=True, exist_ok=True)
+    for nome, png in pngs.items():
+        (pasta_pares / nome).write_bytes(png)
+    caminho_planilha.write_bytes(planilha)
+    caminho_chave.parent.mkdir(parents=True, exist_ok=True)
+    caminho_chave.write_bytes(chave)
+    _gravar_json(preregistro, conteudo_do_preregistro)
+    return conteudo_do_preregistro
+
+
+# --------------------------------------------------------------------------- #
+# Calibração: aplica as regras pré-registradas às respostas (revela a chave)
+# --------------------------------------------------------------------------- #
+def _ler_chave(caminho: Path) -> list[ParAuditoria]:
+    with Path(caminho).open("r", encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        if tuple(leitor.fieldnames or ()) != COLUNAS_CHAVE:
+            raise ValueError(
+                f"{caminho}: cabeçalho deve ser {','.join(COLUNAS_CHAVE)}; recebido {leitor.fieldnames}"
+            )
+        return [
+            ParAuditoria(
+                ordem=int(linha["ordem"]),
+                arquivo=linha["arquivo"],
+                grupo_a=linha["grupo_a"],
+                id_a=linha["id_a"],
+                grupo_b=linha["grupo_b"],
+                id_b=linha["id_b"],
+                r=float(linha["r"]),
+                faixa=int(linha["faixa"]),
+                esquerda=linha["esquerda"],
+            )
+            for linha in leitor
+        ]
+
+
+def calibrar(
+    destino: Path,
+    respostas: Path,
+    respostas_orientador: Path | None,
+    arestas: Path,
+    indice: Path,
+    preregistro: Path,
+    saida: Path,
+) -> dict:
+    """Confere o pré-registro, revela a chave, aplica o gate e o τ e grava `calibracao_tau.json`.
+
+    Recusa, antes de gravar, (1) regras diferentes das pré-registradas, (2) chave ou PNG
+    cujo sha256 difere do pré-registrado e (3) respostas que `ler_respostas` não aceita.
+    O pool interno é o índice do cache sem o External_Test, e o maior componente é
+    calculado para cada limite inferior de faixa sobre o pool INTEIRO: o teste v1 entra
+    só como nó do grafo, e nada é escolhido a partir dele (D-75).
+    """
+    destino = Path(destino)
+    prereg = json.loads(Path(preregistro).read_text(encoding="utf-8"))
+    atual = sha256_das_regras()
+    if prereg.get("sha256_regras") != atual:
+        divergentes = _regras_divergentes(prereg.get("regras"))
+        detalhe = f"; regra(s) alterada(s): {'; '.join(divergentes)}" if divergentes else ""
+        raise RegrasAlteradas(
+            f"as regras do gate diferem das pré-registradas em {preregistro} (sha256 "
+            f"{prereg.get('sha256_regras')} contra {atual}){detalhe}"
+        )
+
+    caminho_chave = destino / SUBPASTA_CHAVE / NOME_CHAVE
+    sha_chave = _sha256_do_arquivo(caminho_chave)
+    if sha_chave != prereg["sha256_chave"]:
+        raise ValueError(
+            f"a chave {caminho_chave} (sha256 {sha_chave}) difere da pré-registrada "
+            f"({prereg['sha256_chave']}): a amostra foi trocada depois do pré-registro"
+        )
+    for nome, esperado in prereg["sha256_pngs"].items():
+        if _sha256_do_arquivo(destino / SUBPASTA_PARES / nome) != esperado:
+            raise ValueError(f"o PNG {nome} difere do pré-registrado: foi alterado depois do pré-registro")
+
+    pares = _ler_chave(caminho_chave)
+    if len(pares) != prereg["n_pares"]:
+        raise ValueError(f"a chave tem {len(pares)} pares; o pré-registro, {prereg['n_pares']}")
+    ordens = {par.ordem for par in pares}
+
+    pesquisadora = ler_respostas(respostas, ordens)
+    resultado_das_respostas: dict = {"sha256_respostas": _sha256_do_arquivo(respostas)}
+    if respostas_orientador is None:
+        julgadas, kappa, n_avaliadores = pesquisadora, None, 1
+    else:
+        orientador = ler_respostas(respostas_orientador, ordens)
+        julgadas, kappa = combinar_avaliadores(pesquisadora, orientador)
+        n_avaliadores = 2
+        resultado_das_respostas["sha256_respostas_orientador"] = _sha256_do_arquivo(respostas_orientador)
+
+    ids_do_pool = [linha["id"] for linha in _ler_indice(indice) if linha["grupo"] != GRUPO_EXTERNO]
+    todas_as_arestas = ler_arestas(arestas)
+    componente_por_tau = {
+        limite_inferior: maior_componente(todas_as_arestas, ids_do_pool, limite_inferior)
+        for limite_inferior, _ in FAIXAS_DE_R
+    }
+    tabela = tabela_por_faixa(julgadas, pares)
+    avaliacao = avaliar_gate(
+        tabela,
+        n_pares_total=len(pares),
+        maior_componente_por_tau=componente_por_tau,
+        n_pool_interno=len(ids_do_pool),
+    )
+    calibracao = {
+        "regras": regras_canonicas(),
+        "sha256_regras": atual,
+        "sha256_chave": sha_chave,
+        **resultado_das_respostas,
+        "n_avaliadores": n_avaliadores,
+        "kappa": None if kappa is None or np.isnan(kappa) else kappa,
+        "n_pares_total": len(pares),
+        "n_pool_interno": len(ids_do_pool),
+        "tabela_por_faixa": tabela,
+        "maior_componente_por_tau": {
+            f"{limite:.2f}": maior for limite, maior in componente_por_tau.items()
+        },
+        **avaliacao,
+    }
+    _gravar_json(Path(saida), calibracao)
+    return calibracao
+
+
+def registrar_aprovacao(caminho_calibracao: Path, data: str, nota: str) -> None:
+    """Acrescenta `aprovacao` à calibração, sem tocar em nenhum outro campo.
+
+    A aprovação confirma que as regras pré-registradas foram aplicadas corretamente; não
+    reabre a regra. Recusa data fora de AAAA-MM-DD, nota vazia e uma segunda aprovação.
+    """
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", data):
+        raise ValueError(f"data deve estar no formato AAAA-MM-DD; recebida {data!r}")
+    date.fromisoformat(data)
+    if not nota.strip():
+        raise ValueError("a nota da aprovação não pode ser vazia")
+    caminho = Path(caminho_calibracao)
+    calibracao = json.loads(caminho.read_text(encoding="utf-8"))
+    if "aprovacao" in calibracao:
+        raise ValueError(f"{caminho} já tem aprovação registrada; recalcule a calibração para trocá-la")
+    calibracao["aprovacao"] = {"decisao": "aprovado", "data": data, "nota": nota}
+    _gravar_json(caminho, calibracao)
+
+
+def principal(argumentos: list[str] | None = None) -> int:
+    analisador = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    subcomandos = analisador.add_subparsers(dest="comando", required=True)
+
+    mon = subcomandos.add_parser("montar", help="sorteia os 60 pares, renderiza e pré-registra")
+    mon.add_argument("--indice", type=Path, required=True, help="indice_cache.csv do cache v1")
+    mon.add_argument(
+        "--raiz-saida",
+        default=None,
+        help="raiz de saída do cache; na ausência usa TCC_RAIZ_SAIDA (D-12, sem default)",
+    )
+    mon.add_argument("--versao-cache", default=VERSAO_CACHE_PADRAO, help="versão do cache")
+    mon.add_argument("--arestas", type=Path, required=True, help="02-dados/splits/v2/arestas.csv")
+    mon.add_argument("--split-v1", type=Path, required=True, help="02-dados/splits/split_interno.csv")
+    mon.add_argument("--destino", type=Path, required=True, help="pasta fora do git da auditoria")
+    mon.add_argument("--preregistro", type=Path, required=True, help="preregistro.json a gravar")
+    mon.add_argument("--semente", type=int, default=SEMENTE_PROTOCOLO)
+    mon.add_argument("--pares-por-faixa", type=int, default=PARES_POR_FAIXA)
+
+    cal = subcomandos.add_parser("calibrar", help="aplica o gate e o tau às respostas (revela a chave)")
+    cal.add_argument("--destino", type=Path, required=True)
+    cal.add_argument("--respostas", type=Path, required=True)
+    cal.add_argument("--respostas-orientador", type=Path, default=None)
+    cal.add_argument("--arestas", type=Path, required=True)
+    cal.add_argument("--indice", type=Path, required=True)
+    cal.add_argument("--preregistro", type=Path, required=True)
+    cal.add_argument("--saida", type=Path, required=True, help="calibracao_tau.json a gravar")
+
+    apr = subcomandos.add_parser("registrar-aprovacao", help="grava a aprovação da pesquisadora")
+    apr.add_argument("--calibracao", type=Path, required=True)
+    apr.add_argument("--data", required=True, help="AAAA-MM-DD")
+    apr.add_argument("--nota", required=True)
+
+    exi = subcomandos.add_parser(
+        "exigir-gate", help="sai 0 e imprime tau se o gate passou e foi aprovado; senão sai 1 (caminho A)"
+    )
+    exi.add_argument("--calibracao", type=Path, required=True)
+
+    parsed = analisador.parse_args(argumentos)
+    if parsed.comando == "montar":
+        raiz_cache = raiz_do_cache(resolver_raiz_saida(parsed.raiz_saida), parsed.versao_cache)
+        prereg = montar(
+            parsed.indice,
+            raiz_cache,
+            parsed.arestas,
+            parsed.split_v1,
+            parsed.destino,
+            parsed.preregistro,
+            semente=parsed.semente,
+            pares_por_faixa=parsed.pares_por_faixa,
+        )
+        # Só agregados e hashes: nada que ligue um número de par a um r, id ou faixa.
+        print(f"{prereg['n_pares']} pares montados em {parsed.destino}")
+        print(f"candidatos por faixa: {prereg['candidatos_por_faixa']}")
+        print(f"sha256 da chave: {prereg['sha256_chave']}")
+        print(f"pré-registro gravado em {parsed.preregistro}")
+    elif parsed.comando == "calibrar":
+        calibracao = calibrar(
+            parsed.destino,
+            parsed.respostas,
+            parsed.respostas_orientador,
+            parsed.arestas,
+            parsed.indice,
+            parsed.preregistro,
+            parsed.saida,
+        )
+        print(f"gate: {calibracao['gate']}; tau: {calibracao['tau']}; calibração em {parsed.saida}")
+        for motivo in calibracao["motivos"]:
+            print(f"  - {motivo}")
+    elif parsed.comando == "registrar-aprovacao":
+        registrar_aprovacao(parsed.calibracao, parsed.data, parsed.nota)
+        print(f"aprovação registrada em {parsed.calibracao}")
+    else:
+        try:
+            tau = exigir_gate_aprovado(parsed.calibracao)
+        except (GateNaoAprovado, RegrasAlteradas) as erro:
+            print(erro, file=sys.stderr)
+            return 1
+        print(tau)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(principal())
