@@ -507,6 +507,7 @@ def test_sha256_das_regras_estavel():
         ("PARES_POR_FAIXA", 13),
         ("LIMITE_SIM_FAIXA_ALTA", 0.85),
         ("LIMITE_SIM_SEPARACAO", 0.40),
+        ("LIMITE_R_SEPARACAO", 0.93),
         ("LIMITE_NAO_SEI", 0.30),
         ("LIMITE_SIM_TAU", 0.45),
         ("FRACAO_MAX_COMPONENTE", 0.02),
