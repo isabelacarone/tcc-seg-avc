@@ -620,7 +620,8 @@ def test_classificacao_segunda_leitura_outro_destino_recusada(cenario, monkeypat
     segundo = cenario.tmp_path / "avaliado-dois"
     with pytest.raises(LeituraJaRegistrada):
         cenario.avaliar("binaria", ckpt=ckpt, destino=segundo)
-    assert ordem == []
+    # A reserva foi TENTADA e recusada pelo registro; o teste não foi lido.
+    assert ordem == ["reserva"]
     assert not segundo.exists()
     assert cenario.reservas() == antes
 
