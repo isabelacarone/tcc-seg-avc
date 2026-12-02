@@ -8,11 +8,14 @@ Protocolo (D-67): 2.000 reamostragens, método percentil, IC de 95%, unidade de
 reamostragem = imagem. Três consequências que o relatório precisa declarar:
 
 1. **Unidade = imagem porque a base não tem PatientID.** Não é escolha
-   estatística; é a única unidade que os metadados permitem (AVAL-05).
+   estatística; é a única unidade que os metadados permitem (AVAL-05). Vale para
+   o IC **principal**; o IC por pseudo-paciente (item abaixo) é sensibilidade.
 2. **Isso subestima a largura do IC.** Fatias do mesmo paciente são
    correlacionadas e entram na reamostragem como se fossem independentes, então
    a variabilidade entre pacientes fica subrepresentada. Não é corrigível com
-   estes metadados; é declarável.
+   estes metadados, mas é **estimável** por sensibilidade: com `grupos=` (D-79) a
+   reamostragem sorteia pseudo-pacientes com reposição, e a largura por grupo diz
+   quanto o IC por imagem foi otimista.
 3. **Razões de somas não entram como médias.** O Dice agregado é
    soma(2|P∩R|) / soma(|P| + |R|), não a média dos Dices por imagem; o IC dele
    sai de `ic_de_razao`, que recalcula a razão em cada réplica. Passar os Dices
@@ -24,6 +27,16 @@ Comparação entre modelos (D-66): `ic_percentil_pareado` sorteia **um** vetor d
 diferenças pré-calculado: é essa forma que generaliza para métricas que não são
 médias. Limite de interpretação: o IC da diferença diz se ela é consistente sob
 reamostragem **deste** teste, não que uma arquitetura é superior em geral.
+
+Pseudo-pacientes (D-79): `grupos=` (um rótulo por unidade) troca a imagem pelo
+grupo como unidade de reamostragem, no **mesmo** módulo — uma segunda
+implementação tornaria os ICs incomparáveis. Sorteia-se o número de vezes que cada
+grupo entra na réplica; a média, a diferença pareada e a razão de somas saem de
+somas por grupo ponderadas por essas contagens, e réplicas de tamanho variável são
+esperadas (grupos têm números diferentes de imagens). `estratificar_por`, com
+grupos, é a classe do grupo (D-74) e tem de ser constante dentro dele: a
+reamostragem sorteia dentro de cada classe e preserva quantos grupos ela tem. Com
+`grupos=None` nada disto roda e a saída é idêntica, bit a bit, à anterior (D-67).
 
 Gerador: `np.random.default_rng(semente)` próprio em cada chamada, nunca o
 estado global, que pertence a `treinamento/sementes.py` e ao treino. Com o
@@ -46,6 +59,9 @@ N_REAMOSTRAGENS: int = 2000
 NIVEL_CONFIANCA: float = 0.95
 METODO: str = "percentil"
 UNIDADE_DE_REAMOSTRAGEM: str = "imagem"
+# Unidade da análise de sensibilidade (D-79, D-74): o IC por pseudo-paciente
+# reamostra grupos de imagens; o IC principal continua por imagem.
+UNIDADE_DE_REAMOSTRAGEM_GRUPO: str = "pseudo_paciente"
 SEMENTE_PADRAO: int = 42
 
 # 2,5 e 97,5 para o nível de 95%. O arredondamento tira o resíduo de ponto
@@ -118,6 +134,115 @@ def _indices(rng: np.random.Generator, n: int, n_reamostragens: int) -> np.ndarr
     return rng.integers(0, n, size=(n_reamostragens, n))
 
 
+def _recusar_estratificacao_sem_grupos(estratificar_por: Any) -> None:
+    # A estratificação por classe existe só para a reamostragem de grupos (D-74).
+    # Aceitá-la por imagem criaria um segundo modo de IC, sem previsão no protocolo.
+    if estratificar_por is not None:
+        raise ValueError(
+            "estratificar_por exige grupos: a estratificação por classe é a do "
+            "grupo (D-74); por imagem não há modo estratificado nesta função"
+        )
+
+
+def _codificar_grupos(
+    grupos: Sequence[Any] | np.ndarray, n: int, nome: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """Códigos 0..G-1 por unidade e os rótulos dos G grupos, em ordem crescente."""
+    rotulos = np.asarray(grupos)
+    if rotulos.ndim != 1:
+        raise ValueError(
+            f"grupos deve ser 1D (um rótulo por imagem); recebido ndim={rotulos.ndim}"
+        )
+    _validar_alinhados(n, rotulos.size, f"{nome} e grupos")
+    rotulos_dos_grupos, codigos = np.unique(rotulos, return_inverse=True)
+    return codigos.reshape(-1), rotulos_dos_grupos
+
+
+def _estrato_por_grupo(
+    codigos: np.ndarray,
+    rotulos_dos_grupos: np.ndarray,
+    estratificar_por: Sequence[Any] | np.ndarray,
+) -> np.ndarray:
+    """Estrato (classe) de cada grupo, validado como constante dentro dele (D-74).
+
+    `estratificar_por` tem um rótulo por unidade. O estrato do pseudo-paciente é a
+    classe do grupo; um rótulo que varia dentro dele é erro de quem chamou (a
+    classe por imagem, p. ex., não serve), nunca resolvido em silêncio.
+    """
+    estratos = np.asarray(estratificar_por)
+    if estratos.ndim != 1:
+        raise ValueError(
+            f"estratificar_por deve ser 1D (um rótulo por imagem); recebido ndim={estratos.ndim}"
+        )
+    _validar_alinhados(codigos.size, estratos.size, "unidades e estratificar_por")
+    # `np.unique` devolve a primeira ocorrência de cada código em ordem de código.
+    primeira = np.unique(codigos, return_index=True)[1]
+    estrato_do_grupo = estratos[primeira]
+    divergentes = np.flatnonzero(estratos != estrato_do_grupo[codigos])
+    if divergentes.size:
+        codigo = codigos[divergentes[0]]
+        achados = np.unique(estratos[codigos == codigo]).tolist()
+        raise ValueError(
+            "com grupos, o estrato é a classe do grupo e tem de ser constante dentro "
+            f"dele; o grupo {rotulos_dos_grupos[codigo].item()!r} tem os rótulos {achados}"
+        )
+    return estrato_do_grupo
+
+
+def _contar_sorteio(sorteio: np.ndarray, n_categorias: int) -> np.ndarray:
+    # (B, m) de índices sorteados -> (B, n_categorias) de contagens por linha.
+    b = sorteio.shape[0]
+    deslocado = sorteio + (np.arange(b) * n_categorias)[:, None]
+    contagens = np.bincount(deslocado.ravel(), minlength=b * n_categorias)
+    return contagens.reshape(b, n_categorias)
+
+
+def _contagens_de_grupos(
+    rng: np.random.Generator,
+    n_grupos: int,
+    estratos_dos_grupos: np.ndarray | None,
+    n_reamostragens: int,
+) -> np.ndarray:
+    """Quantas vezes cada grupo entra em cada réplica: `(B, G)` de inteiros.
+
+    Sem estratos é o MESMO sorteio de `_indices` com `n = G` — por isso, com um
+    grupo por imagem, o IC por grupo reproduz o IC por imagem. Com estratos o
+    sorteio é feito dentro de cada um, em ordem crescente de rótulo, preservando
+    quantos grupos ele tem (a mesma lógica da estratificação de `ic_de_metrica`).
+    """
+    if estratos_dos_grupos is None:
+        sorteio = rng.integers(0, n_grupos, size=(n_reamostragens, n_grupos))
+        return _contar_sorteio(sorteio, n_grupos)
+    contagens = np.zeros((n_reamostragens, n_grupos), dtype=np.int64)
+    for rotulo in np.unique(estratos_dos_grupos):
+        membros = np.flatnonzero(estratos_dos_grupos == rotulo)
+        sorteio = rng.integers(0, membros.size, size=(n_reamostragens, membros.size))
+        contagens[:, membros] = _contar_sorteio(sorteio, membros.size)
+    return contagens
+
+
+def _preparar_grupos(
+    grupos: Sequence[Any] | np.ndarray,
+    estratificar_por: Sequence[Any] | np.ndarray | None,
+    *,
+    n: int,
+    nome: str,
+    semente: int,
+    n_reamostragens: int,
+) -> tuple[np.ndarray, int, np.ndarray]:
+    """Códigos por unidade, número de grupos e contagens `(B, G)` por réplica."""
+    codigos, rotulos_dos_grupos = _codificar_grupos(grupos, n, nome)
+    n_grupos = int(rotulos_dos_grupos.size)
+    estratos = (
+        None
+        if estratificar_por is None
+        else _estrato_por_grupo(codigos, rotulos_dos_grupos, estratificar_por)
+    )
+    rng = np.random.default_rng(semente)
+    contagens = _contagens_de_grupos(rng, n_grupos, estratos, n_reamostragens)
+    return codigos, n_grupos, contagens
+
+
 def _resultado(
     estimativa: float,
     replicas: np.ndarray,
@@ -146,10 +271,31 @@ def ic_percentil(
     *,
     semente: int = SEMENTE_PADRAO,
     n_reamostragens: int = N_REAMOSTRAGENS,
+    grupos: Sequence[Any] | np.ndarray | None = None,
+    estratificar_por: Sequence[Any] | np.ndarray | None = None,
 ) -> ResultadoIC:
-    """IC percentil da **média** de um valor por imagem (Dice médio, HD95, ASSD)."""
+    """IC percentil da **média** de um valor por imagem (Dice médio, HD95, ASSD).
+
+    Com `grupos` (um rótulo de pseudo-paciente por imagem, D-79), a unidade
+    reamostrada é o grupo e a réplica é a média de todas as imagens dos grupos
+    sorteados. `estratificar_por` (a classe de cada imagem, constante dentro do
+    grupo) reamostra dentro de cada classe, preservando quantos grupos ela tem.
+    """
     valores = _vetor(valores_por_imagem, "valores_por_imagem")
     _validar_n_reamostragens(n_reamostragens)
+    if grupos is not None:
+        codigos, n_grupos, contagens = _preparar_grupos(
+            grupos, estratificar_por, n=valores.size, nome="valores_por_imagem",
+            semente=semente, n_reamostragens=n_reamostragens,
+        )
+        soma_por_grupo = np.bincount(codigos, weights=valores, minlength=n_grupos)
+        n_por_grupo = np.bincount(codigos, minlength=n_grupos)
+        replicas = (contagens @ soma_por_grupo) / (contagens @ n_por_grupo)
+        return _resultado(
+            valores.mean(), replicas, n=valores.size,
+            n_reamostragens=n_reamostragens, semente=semente,
+        )
+    _recusar_estratificacao_sem_grupos(estratificar_por)
     rng = np.random.default_rng(semente)
     indices = _indices(rng, valores.size, n_reamostragens)
     replicas = valores[indices].mean(axis=1)
@@ -165,6 +311,8 @@ def ic_percentil_pareado(
     *,
     semente: int = SEMENTE_PADRAO,
     n_reamostragens: int = N_REAMOSTRAGENS,
+    grupos: Sequence[Any] | np.ndarray | None = None,
+    estratificar_por: Sequence[Any] | np.ndarray | None = None,
 ) -> ResultadoIC:
     """IC percentil pareado da diferença de médias **b − a** (D-66).
 
@@ -172,11 +320,31 @@ def ic_percentil_pareado(
     modelos. Cada réplica usa **um** vetor de índices para os dois — sortear
     índices separados por modelo seria o bootstrap independente, que desperdiça
     o pareamento e alarga o IC.
+
+    Com `grupos` (D-79), o objeto compartilhado é o vetor de contagens por grupo:
+    os dois modelos veem exatamente os mesmos grupos em cada réplica.
     """
     a = _vetor(valores_a, "valores_a")
     b = _vetor(valores_b, "valores_b")
     _validar_alinhados(a.size, b.size, "valores_a e valores_b")
     _validar_n_reamostragens(n_reamostragens)
+    if grupos is not None:
+        codigos, n_grupos, contagens = _preparar_grupos(
+            grupos, estratificar_por, n=a.size, nome="valores_a e valores_b",
+            semente=semente, n_reamostragens=n_reamostragens,
+        )
+        soma_a = np.bincount(codigos, weights=a, minlength=n_grupos)
+        soma_b = np.bincount(codigos, weights=b, minlength=n_grupos)
+        n_por_grupo = np.bincount(codigos, minlength=n_grupos)
+        tamanho_da_replica = contagens @ n_por_grupo
+        replicas = (contagens @ soma_b) / tamanho_da_replica - (
+            contagens @ soma_a
+        ) / tamanho_da_replica
+        return _resultado(
+            b.mean() - a.mean(), replicas, n=a.size,
+            n_reamostragens=n_reamostragens, semente=semente,
+        )
+    _recusar_estratificacao_sem_grupos(estratificar_por)
     rng = np.random.default_rng(semente)
     indices = _indices(rng, a.size, n_reamostragens)
     replicas = b[indices].mean(axis=1) - a[indices].mean(axis=1)
@@ -192,6 +360,8 @@ def ic_de_razao(
     *,
     semente: int = SEMENTE_PADRAO,
     n_reamostragens: int = N_REAMOSTRAGENS,
+    grupos: Sequence[Any] | np.ndarray | None = None,
+    estratificar_por: Sequence[Any] | np.ndarray | None = None,
 ) -> ResultadoIC:
     """IC percentil de uma **razão de somas**, recalculada em cada réplica.
 
@@ -200,6 +370,10 @@ def ic_de_razao(
     silencioso — o número sai plausível e é de outra métrica. Uma réplica cujo
     denominador somado é zero (só imagens sem predição nem referência) não tem
     razão definida: é descartada e contada em `n_descartes`.
+
+    Com `grupos` (D-79), cada réplica soma os numeradores e os denominadores dos
+    grupos sorteados (contagens por grupo vezes a soma de cada grupo) e divide uma
+    soma pela outra: continua razão de somas, nunca média de razões.
     """
     numeradores = _vetor(numeradores_por_imagem, "numeradores_por_imagem")
     denominadores = _vetor(denominadores_por_imagem, "denominadores_por_imagem")
@@ -210,6 +384,24 @@ def ic_de_razao(
     _validar_n_reamostragens(n_reamostragens)
     if denominadores.sum() == 0:
         raise ValueError("a soma dos denominadores é zero: a razão não está definida")
+    if grupos is not None:
+        codigos, n_grupos, contagens = _preparar_grupos(
+            grupos, estratificar_por, n=numeradores.size,
+            nome="numeradores_por_imagem e denominadores_por_imagem",
+            semente=semente, n_reamostragens=n_reamostragens,
+        )
+        soma_num = np.bincount(codigos, weights=numeradores, minlength=n_grupos)
+        soma_den = np.bincount(codigos, weights=denominadores, minlength=n_grupos)
+        somas_num = contagens @ soma_num
+        somas_den = contagens @ soma_den
+        validas = somas_den != 0
+        replicas = somas_num[validas] / somas_den[validas]
+        return _resultado(
+            numeradores.sum() / denominadores.sum(), replicas, n=numeradores.size,
+            n_reamostragens=n_reamostragens, semente=semente,
+            n_descartes=int((~validas).sum()),
+        )
+    _recusar_estratificacao_sem_grupos(estratificar_por)
     rng = np.random.default_rng(semente)
     indices = _indices(rng, numeradores.size, n_reamostragens)
     somas_num = numeradores[indices].sum(axis=1)
