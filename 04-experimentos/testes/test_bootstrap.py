@@ -641,3 +641,209 @@ def test_grupos_sao_deterministicos_pela_semente():
     diferente = ic_percentil(valores, semente=6, grupos=grupos)
     assert um == outro
     assert (um.inferior, um.superior) != (diferente.inferior, diferente.superior)
+
+
+# ---------------------------------------------------------------------------
+# `grupos=` em `ic_de_metrica` (Trilha A, CLS-04) e o campo `n_grupos` do
+# `ResultadoIC`. A réplica é a concatenação dos membros dos grupos sorteados,
+# de tamanho variável; a métrica é opaca, como no caminho por imagem.
+# ---------------------------------------------------------------------------
+
+
+def _grupos_de_tamanhos_diferentes():
+    tamanhos = [1, 2, 3, 4, 5, 6]
+    grupos = np.repeat(np.arange(len(tamanhos)), tamanhos)
+    return grupos, tamanhos
+
+
+def test_ic_de_metrica_grupos_none_identico():
+    valores, _, _, _, rotulos = _entradas_de_referencia()
+
+    livre = ic_de_metrica(valores, np.mean, semente=17, n_reamostragens=700, grupos=None)
+    estratificado = ic_de_metrica(
+        valores, np.mean, semente=17, n_reamostragens=700,
+        estratificar_por=rotulos, grupos=None,
+    )
+    assert livre == ic_de_metrica(valores, np.mean, semente=17, n_reamostragens=700)
+    assert estratificado == ic_de_metrica(
+        valores, np.mean, semente=17, n_reamostragens=700, estratificar_por=rotulos
+    )
+    assert _como_hex(livre) == _OURO_SEM_GRUPOS["metrica"]
+    assert _como_hex(estratificado) == _OURO_SEM_GRUPOS["metrica_estratificada"]
+    assert livre.n_descartes == estratificado.n_descartes == 0
+
+
+def test_ic_de_metrica_grupos_singleton():
+    valores = _valores_variaveis(30)
+    por_imagem = ic_de_metrica(valores, np.mean, semente=21, n_reamostragens=400)
+    por_grupo = ic_de_metrica(
+        valores, np.mean, semente=21, n_reamostragens=400, grupos=np.arange(30)
+    )
+    assert por_grupo.estimativa == por_imagem.estimativa
+    assert por_grupo.inferior == pytest.approx(por_imagem.inferior, abs=1e-12)
+    assert por_grupo.superior == pytest.approx(por_imagem.superior, abs=1e-12)
+    assert por_grupo.n == 30
+
+
+def test_ic_de_metrica_grupos_coincide_com_ic_percentil_por_grupo():
+    # Mesma máquina de grupos nas duas funções: com a média como métrica, o IC
+    # genérico por grupo é o de `ic_percentil` por grupo, estratificado ou não.
+    grupos, tamanhos = _grupos_de_tamanhos_diferentes()
+    valores = _valores_variaveis(len(grupos))
+    estrato_do_grupo = np.array([0, 0, 0, 1, 1, 1])
+    estratos = estrato_do_grupo[grupos]
+    for kwargs in ({}, {"estratificar_por": estratos}):
+        generico = ic_de_metrica(
+            valores, np.mean, semente=33, n_reamostragens=300, grupos=grupos, **kwargs
+        )
+        especifico = ic_percentil(
+            valores, semente=33, n_reamostragens=300, grupos=grupos, **kwargs
+        )
+        assert generico.estimativa == pytest.approx(especifico.estimativa, abs=1e-12)
+        assert generico.inferior == pytest.approx(especifico.inferior, abs=1e-12)
+        assert generico.superior == pytest.approx(especifico.superior, abs=1e-12)
+
+
+def test_ic_de_metrica_replica_de_tamanho_variavel():
+    # A unidade é o próprio rótulo do grupo, para a métrica poder conferir que cada
+    # grupo entra INTEIRO (contagem do rótulo g é múltipla do tamanho do grupo g).
+    grupos, tamanhos = _grupos_de_tamanhos_diferentes()
+    tamanhos_vistos = []
+
+    def espiao(subconjunto):
+        rotulos, contagens = np.unique(np.asarray(subconjunto), return_counts=True)
+        for rotulo, contagem in zip(rotulos, contagens):
+            assert contagem % tamanhos[int(rotulo)] == 0
+        tamanhos_vistos.append(len(subconjunto))
+        return float(len(subconjunto))
+
+    resultado = ic_de_metrica(grupos, espiao, n_reamostragens=200, grupos=grupos)
+    assert len(set(tamanhos_vistos)) >= 2
+    assert resultado.n == len(grupos)
+    assert resultado.n_descartes == 0
+
+
+def test_ic_de_metrica_replica_de_grupos_aceita_unidades_em_lista():
+    grupos, _ = _grupos_de_tamanhos_diferentes()
+    unidades = [{"g": int(g)} for g in grupos]
+
+    def conta(subconjunto):
+        assert isinstance(subconjunto, list)
+        return float(len(subconjunto))
+
+    resultado = ic_de_metrica(unidades, conta, n_reamostragens=100, grupos=grupos)
+    assert resultado.n_descartes == 0
+
+
+def test_ic_de_metrica_grupos_estratificado_exige_constancia():
+    # O rótulo verdadeiro por imagem varia dentro do pseudo-paciente: não serve de
+    # estrato. O estrato, com grupos, é a classe do grupo.
+    grupos = np.array([0, 0, 1, 1, 2, 2])
+    por_imagem = np.array([0, 1, 0, 0, 1, 1])
+    with pytest.raises(ValueError, match="com grupos, o estrato é a classe do grupo"):
+        ic_de_metrica(
+            np.zeros(6), np.mean, n_reamostragens=10,
+            grupos=grupos, estratificar_por=por_imagem,
+        )
+
+
+def test_ic_de_metrica_grupos_desalinhados_levanta():
+    with pytest.raises(ValueError, match="6 e 4"):
+        ic_de_metrica(np.zeros(6), np.mean, grupos=np.zeros(4))
+    with pytest.raises(ValueError, match="estratificar_por"):
+        ic_de_metrica(
+            np.zeros(4), np.mean, grupos=np.array([0, 0, 1, 1]), estratificar_por=[0, 1]
+        )
+
+
+def _auc_de_grupos(n_grupos_por_classe: tuple[int, int], imagens_por_grupo: int = 3):
+    """Unidades `[rótulo, escore]` de pseudo-pacientes, e o rótulo/estrato de cada grupo."""
+    rng = np.random.default_rng(13)
+    rotulos_dos_grupos = np.array([0] * n_grupos_por_classe[0] + [1] * n_grupos_por_classe[1])
+    grupos = np.repeat(np.arange(rotulos_dos_grupos.size), imagens_por_grupo)
+    rotulos = rotulos_dos_grupos[grupos]
+    escores = np.clip(0.3 + 0.4 * rotulos + rng.normal(0.0, 0.25, size=rotulos.size), 0.0, 1.0)
+    return np.column_stack([rotulos, escores]), grupos, rotulos
+
+
+def _metrica_auc(subconjunto):
+    return auc_binaria(subconjunto[:, 0].astype(int), subconjunto[:, 1])
+
+
+def test_ic_de_metrica_grupos_auc_sem_descartes():
+    # 27 grupos da classe 0 e 3 da classe 1: sem estratificar, ~4% das réplicas
+    # perdem a classe 1 inteira e a AUC fica indefinida.
+    unidades, grupos, rotulos = _auc_de_grupos((27, 3))
+
+    sem = ic_de_metrica(unidades, _metrica_auc, n_reamostragens=500, grupos=grupos)
+    com = ic_de_metrica(
+        unidades, _metrica_auc, n_reamostragens=500, grupos=grupos, estratificar_por=rotulos
+    )
+    assert sem.n_descartes > 0
+    assert com.n_descartes == 0
+    assert com.inferior <= com.estimativa <= com.superior
+    assert com.n == len(unidades)
+
+
+def test_ic_de_metrica_grupos_descarta_pelo_mesmo_motivo_que_por_imagem():
+    # Sem estratificar, a réplica sem nenhum grupo positivo levanta ValueError na
+    # métrica: conta em `n_descartes`, o mesmo número que um sorteio refeito por fora.
+    unidades, grupos, rotulos = _auc_de_grupos((27, 3))
+    rotulo_do_grupo = np.array([0] * 27 + [1] * 3)
+    rng = np.random.default_rng(SEMENTE_PADRAO)
+    sorteio = rng.integers(0, 30, size=(N_REAMOSTRAGENS, 30))
+    esperado = int((~(rotulo_do_grupo[sorteio] == 1).any(axis=1)).sum())
+    assert esperado > 0
+
+    def levanta_sem_positivo(subconjunto):
+        if not np.asarray(subconjunto)[:, 0].any():
+            raise ValueError("métrica indefinida sem positivo")
+        return float(np.asarray(subconjunto)[:, 1].mean())
+
+    resultado = ic_de_metrica(unidades, levanta_sem_positivo, grupos=grupos)
+    assert resultado.n_descartes == esperado
+    assert resultado.n_reamostragens == N_REAMOSTRAGENS
+
+
+def test_n_grupos_omitido_quando_none():
+    valores = _valores_variaveis(12)
+    chaves_v1 = {
+        "estimativa", "inferior", "superior", "n", "n_reamostragens",
+        "semente", "metodo", "nivel_confianca", "n_descartes",
+    }
+    for resultado in (
+        ic_percentil(valores, n_reamostragens=50),
+        ic_percentil_pareado(valores, valores + 0.1, n_reamostragens=50),
+        ic_de_razao(valores, valores + 1.0, n_reamostragens=50),
+        ic_de_metrica(valores, np.mean, n_reamostragens=50),
+        ic_de_metrica(valores, np.mean, n_reamostragens=50, estratificar_por=[0, 1] * 6),
+    ):
+        assert resultado.n_grupos is None
+        assert "n_grupos" not in resultado.como_dicionario()
+        assert set(resultado.como_dicionario()) == chaves_v1
+
+
+def test_n_grupos_preenchido_nas_quatro_funcoes():
+    valores = _valores_variaveis(12)
+    grupos = np.repeat(np.arange(4), 3)  # 4 grupos de 3 imagens
+    resultados = (
+        ic_percentil(valores, n_reamostragens=50, grupos=grupos),
+        ic_percentil_pareado(valores, valores + 0.1, n_reamostragens=50, grupos=grupos),
+        ic_de_razao(valores, valores + 1.0, n_reamostragens=50, grupos=grupos),
+        ic_de_metrica(valores, np.mean, n_reamostragens=50, grupos=grupos),
+    )
+    for resultado in resultados:
+        assert resultado.n_grupos == 4
+        assert resultado.como_dicionario()["n_grupos"] == 4
+        assert resultado.n == 12  # `n` continua sendo o número de imagens
+        assert set(resultado.como_dicionario()) == {
+            "estimativa", "inferior", "superior", "n", "n_reamostragens",
+            "semente", "metodo", "nivel_confianca", "n_descartes", "n_grupos",
+        }
+
+
+def test_n_grupos_conta_grupos_distintos_e_nao_rotulos_repetidos():
+    valores = _valores_variaveis(10)
+    grupos = np.array(["a", "b", "a", "c", "b", "a", "c", "d", "d", "a"])
+    resultado = ic_percentil(valores, n_reamostragens=50, grupos=grupos)
+    assert resultado.n_grupos == 4
