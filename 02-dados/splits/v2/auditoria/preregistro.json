@@ -1,0 +1,149 @@
+{
+  "semente": 42,
+  "n_pares": 60,
+  "pares_por_faixa": 12,
+  "faixas_de_r": [
+    [
+      0.9,
+      0.93
+    ],
+    [
+      0.93,
+      0.95
+    ],
+    [
+      0.95,
+      0.97
+    ],
+    [
+      0.97,
+      0.98
+    ],
+    [
+      0.98,
+      null
+    ]
+  ],
+  "candidatos_por_faixa": [
+    943,
+    598,
+    503,
+    266,
+    327
+  ],
+  "regra_sem_repeticao": "nenhuma imagem aparece em dois pares da amostra: muitos pares vêm da mesma sequência de fatias, e sem a regra uma faixa poderia ser 12 fatias do mesmo paciente",
+  "regras": {
+    "faixas_de_r": [
+      [
+        0.9,
+        0.93
+      ],
+      [
+        0.93,
+        0.95
+      ],
+      [
+        0.95,
+        0.97
+      ],
+      [
+        0.97,
+        0.98
+      ],
+      [
+        0.98,
+        null
+      ]
+    ],
+    "pares_por_faixa": 12,
+    "limite_sim_faixa_alta": 0.9,
+    "limite_sim_separacao": 0.5,
+    "limite_r_separacao": 0.95,
+    "limite_nao_sei": 0.25,
+    "limite_sim_tau": 0.5,
+    "fracao_max_componente": 0.01,
+    "subidas_maximas_de_faixa": 1,
+    "respostas_validas": [
+      "sim",
+      "nao",
+      "nao sei"
+    ],
+    "splits_auditaveis": [
+      "treino",
+      "validacao"
+    ],
+    "denominador": "sim+nao"
+  },
+  "sha256_regras": "08255cece894ae47ebcf037b5b48211e8bc015d130f04d377d0c1cdc5bc271ec",
+  "frases": {
+    "D-82": "60 pares, 12 por faixa de r, só de treino e validação v1, sorteados com semente 42, ordem embaralhada e r oculto; julga a pesquisadora, e as divergências com o orientador contam como 'não sei'",
+    "D-71": "gate: (a) na faixa r >= 0,98, >= 90% de 'mesmo paciente'; (b) alguma faixa abaixo de 0,95 com < 50%; (c) 'não sei' em <= 25% dos pares; e o maior pseudo-paciente do pool interno com <= 1% do pool; qualquer falha leva ao caminho A",
+    "D-83": "τ é o limite inferior da faixa mais baixa com >= 50% de 'mesmo paciente', aplicado literalmente; se o maior componente violar o limite de 1%, sobe-se uma faixa, uma única vez; se ainda violar, o gate falha",
+    "D-89": "nas condições (a), (b) e no τ o denominador é sim+não; 'não sei' fica fora do denominador e tem o limite próprio da condição (c), sobre o total de pares",
+    "teste_v1_como_no": "a regra do maior componente (> 1% do pool interno, D-71/D-83) usa as imagens do teste v1 só como nós do grafo de pixels — sem rótulo, sem modelo; nenhum parâmetro é escolhido a partir delas"
+  },
+  "sha256_chave": "ba5f31c0905e0c71a4ae6b851231e1050f10c316da9b73e39fb6f68b206f1ea5",
+  "sha256_pngs": {
+    "par_001.png": "cf862d30ba53753bb07a2f3c12b425c366596a27d6c0142d648db3995911d4f1",
+    "par_002.png": "31808ad1b97dbe404cea528c72c42ba3eabc49bb4e44535037fc059b4d600da7",
+    "par_003.png": "d816436891f1640f701cf1d0df843882e5329586328bd753b1ef80df38b6b7b3",
+    "par_004.png": "db4f75bb297b9428307f57968d651b000b2ca15708c6f76745588efec642dcc4",
+    "par_005.png": "58683a0c0bf5b43677f3194255e08e47a761cc16545ff6a887d50653d0e0f6da",
+    "par_006.png": "9008ccf744cf49938a5df90da0373ff51bce9b98ad80c859c786a30c3736d4a0",
+    "par_007.png": "f1a405cc5a3e5078a57df0b41c68b4a906da9d6358f2a3663d275588a3ed26f9",
+    "par_008.png": "1162257bb58c165633abf63f4dc2431af3a8c1ab3f20abff8caa2afc624eece4",
+    "par_009.png": "69a6ba85128923eb1109af565e8494e6c0b86b43e84fc13eeaadad21792a6231",
+    "par_010.png": "2cb8131539d0959650b96316be3228527d1f25939aa845521e2f0a406bca0a51",
+    "par_011.png": "bda95ff7a55354149a6bf5755460ec1b0c8ce3c86b04da8f290e329c588a7443",
+    "par_012.png": "b474a2a1f8c258a2bf4b194f8697fccce2ad8aefbccc99c459d9cfb2df64fa84",
+    "par_013.png": "9ad75cba3fb7adfcc10bc1b5dd9d7bf16a2d7bc859d5d0948cfd5cd8c4261e73",
+    "par_014.png": "d9ffc122d9ffcb2aa0dcb09c4f536f168833c53bc9e60ef2cdeaf54426f255f8",
+    "par_015.png": "aa83d62b037c654a16d47769ecdc4b0e7fa95d13bf1e7a3d3106761a9b19b044",
+    "par_016.png": "5212d4253d24286a1468f9a33256db694e3d55685249f0dd4b0bc54d48970929",
+    "par_017.png": "e832e21af66dfb7c2bc4e68697dc36dd06617a6bdc97be58ce9111479e7a1871",
+    "par_018.png": "a6934fc02b2508517ebb19003cc75650f81aa83fa9e9dde6a8042e4ae5343146",
+    "par_019.png": "428457e5135806097a280fc7896787a93f951df2c27ea5ac14d6ecf6685399a7",
+    "par_020.png": "ad1bf468b2bd27c1c88324cec205b9bef90a2748e546eee88e8eb58c8893de79",
+    "par_021.png": "7662e8ec3a390359bd564cb611a490eca87b3d30ef5047542de2dd30748752ea",
+    "par_022.png": "5679e2dc9b65b3db343bb5c47da3588a20dc93a835d72ae060f2d285a14297e1",
+    "par_023.png": "edc0eb91a73b54a5763127d222ccc0eaea14390a9dc514516334db768d168c00",
+    "par_024.png": "f78b26bfcd6557d0213dc16d7f223d9740b9ea8270175b9955318bcadb71f435",
+    "par_025.png": "b183786f16d0020f733ec313a7ae1f37758b16ce82e1bf711ceff290323b8f98",
+    "par_026.png": "a0dbda3a3a7d6b374c99c33b6b163991fead423f574a81b5aee66d9791d8a478",
+    "par_027.png": "cbcbde4eb5bdb26596b789acd8bf3e1925dffc5b499ba672082651203a1fca01",
+    "par_028.png": "07d5aa58a7515361f14dab9a4ae55e308563a079610fd3ca5906449a669f652a",
+    "par_029.png": "9b32a99178eba834b743f041829f6244b8500d445a6e0fd126ef286b3904b1c9",
+    "par_030.png": "c51e4eeabe27bce0c50be8e57ac89287d222f28bf147e121fe0fd23c1ae70b88",
+    "par_031.png": "c3ac9f22178bda4ea37ffd08fde7546bb478de05d108edb4e8846ab89c4e6999",
+    "par_032.png": "a43d762051f1802b5e8ff65aeee537cd888eef2932e105949b06ad35823e78c3",
+    "par_033.png": "efc64ff602018d0ecd19a9b59b5cc17c91f0e8223b81394cb30b51d287d01b5e",
+    "par_034.png": "4c35daad49fbc9a4d30470daa756a8b01069be0bcef2137d1341619e5bd07ea8",
+    "par_035.png": "d411d21e096c822cc3b01e87f470e8aca3ba6ac2a39579d39bc46840c06cb283",
+    "par_036.png": "1cd60bb5c56ef08fbdd184f1cfb923c56e870a4e3f6142cd110fc0f59c34b8d3",
+    "par_037.png": "0b98c3f23a709e9c9aaaa00d19f1e1a1e5b364668f45d1c1d9d670d1e7bdbab1",
+    "par_038.png": "1791a5a6b9bfea4d565922c83a1f021029ba82511a56c1f1acd12b093872db7e",
+    "par_039.png": "22ccf103fbeaa4b5c7c353e0a21c9fbc100a6b1b2f91a1f5ecfc6c84c9a98636",
+    "par_040.png": "3711c750679ceb566849c41cdad4f3b6ff4be7cd125f56bad9f6858a2c17f0db",
+    "par_041.png": "5f128a0f64ef433d185ae5873fe11786a18cbe93cbd644105d6804529035d10d",
+    "par_042.png": "becff2e7c5b880144716f0c295bc575636c5f2f4e9b5e2bfac4699e2ebd600b8",
+    "par_043.png": "569f7432374991bdc161a5ab837ccbecb78f85686dbb5435a8772c1c4324d9b0",
+    "par_044.png": "4d101f2c2a3b8bc1e9db4855c2fc7649eaa80265cd051d143bc9329efd87039a",
+    "par_045.png": "b77f28af871d92ade09170021f0802e86ec89e343602b9326c5c3f29436f900d",
+    "par_046.png": "26229541ea638130cf8027e069081ebe788c8b5352863a40f6815493db8e01ab",
+    "par_047.png": "db83b1e7ef811b9f41a2cf96122cae343e9b0bd2fbc83032ae25c731ea8d2396",
+    "par_048.png": "5843d10087a6e6cd9a2ca5e6cbc1cb8a581089ff2136cbbd99073a7c4d585701",
+    "par_049.png": "3fc6504c4b542e604fb4f7084e4e5d3a40f6c2206c84a0ea7766c5a684277d60",
+    "par_050.png": "2a0615b7146e6f01ecb6b3be09d27fad35b1361efb693a541e35cdaf9314fbaf",
+    "par_051.png": "92562e2463c058e8fc3b4c83c89d4cf7c09d577b784cf89170253acaccd0717a",
+    "par_052.png": "fa97cf35a79b2904cd48617b8119ef8e5ba63126521c4c34fe2423370425b870",
+    "par_053.png": "1d9b77a833228900ad206dac1362245d8780e653be57f93dc1e7ee96a2a56dc6",
+    "par_054.png": "f2b51cbda90508e8b80fd0f048fbf34da15a73cc2900eb8693d2c5a2dc238c5d",
+    "par_055.png": "3cd63a7a7cedba0ad8a326e45872ffaa6da255b45ac4e5b4f1d5571cc217211c",
+    "par_056.png": "14e45754dedee273527d6488c205fa11fa4c3a7c355415ebcafa96733a5ebcd6",
+    "par_057.png": "471c1591c7bbabadee2863ebe391e03cc0c8c7eeb48e07bce6e5412ff7a1832c",
+    "par_058.png": "8e3407d644326b54cf2c586d86f0b6eb9849c9b042a932dc08b642f7662f0869",
+    "par_059.png": "38031444da5ec1a6a8006f1df7ccedfa326ad3dfb9c7e7a5657055b1a567708a",
+    "par_060.png": "2e77b349811774ed2b2c1ca9a5a16041154837e66095f602c02befbdd0f226f9"
+  },
+  "sha256_planilha_em_branco": "fde0f1856d35d0d44453589aa86321b373a773a81acf7607fb54c723bda3d6d2"
+}
