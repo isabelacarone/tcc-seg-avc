@@ -421,6 +421,285 @@ def cache_sintetico_classificacao(tmp_path):
     return _construir_cache_sintetico(tmp_path, especificacao)
 
 
+# --- Phase 06.1: cache sintetico com gemeos (D-84) ----------------------------
+
+# A representacao da D-84 e 64x64 de blocos 8x8 sobre uma imagem de 512x512, entao
+# esta fixture grava 512x512 (a `cache_sintetico` 64x64 nao serve a ela).
+LADO_GEMEOS = 512
+LADO_BLOCO_GEMEOS = 8
+VERSAO_CACHE_GEMEOS = "v1"
+SEMENTE_GEMEOS = 7
+
+# Duas assinaturas de aquisicao literais (nao calculadas pelo modulo): a fixture
+# nao pode concordar com o codigo testado por construcao. S2 difere de S1 so no
+# espacamento, o suficiente para o par de pixels identicos NAO virar aresta.
+ASSINATURA_S1 = "512|512|0.4883|0.4883|5.0|-1024.0"
+ASSINATURA_S2 = "512|512|0.5|0.5|5.0|-1024.0"
+
+# Cada gemeo e `base + t * ruido` em espaco de blocos, com o ruido ORTOGONAL a
+# base e de mesma norma: o Pearson entre os dois e exatamente 1/sqrt(1 + t^2),
+# sem depender de sorte da semente. t = 0,14 -> r ~ 0,990; t = 0,40 -> r ~ 0,928.
+T_GEMEO_FORTE = 0.14
+T_GEMEO_FRACO = 0.40
+# Media e desvio (HU) do campo de blocos: dentro de [0, 80], a janela WL 40/WW 80.
+HU_MEDIA_BLOCOS = 40.0
+HU_DESVIO_BLOCOS = 9.0
+HU_DESVIO_TEXTURA = 3.0
+
+
+def _unitario(vetor):
+    """Vetor centrado de norma 1."""
+    centrado = vetor - vetor.mean()
+    return centrado / np.linalg.norm(centrado)
+
+
+def _ortogonal_unitario(vetor, bases):
+    """`vetor` sem as componentes ao longo de `bases` (unitarias), normalizado."""
+    residuo = vetor - vetor.mean()
+    for base in bases:
+        residuo = residuo - float(residuo @ base) * base
+    return residuo / np.linalg.norm(residuo)
+
+
+def _campo_suave(gerador, lado):
+    """Campo aleatorio suave `lado x lado` (estrutura em escala de varios blocos)."""
+    from scipy.ndimage import gaussian_filter
+
+    return gaussian_filter(gerador.standard_normal((lado, lado)), sigma=2.0, mode="wrap")
+
+
+def _hu_de_blocos(vetor_unitario, gerador, lado_blocos):
+    """Imagem HU int16 512x512: blocos 8x8 constantes + textura fina independente."""
+    escala = HU_DESVIO_BLOCOS * np.sqrt(vetor_unitario.size)
+    blocos = (HU_MEDIA_BLOCOS + escala * vetor_unitario).reshape(lado_blocos, lado_blocos)
+    pixels = np.kron(blocos, np.ones((LADO_BLOCO_GEMEOS, LADO_BLOCO_GEMEOS)))
+    pixels = pixels + HU_DESVIO_TEXTURA * gerador.standard_normal(pixels.shape)
+    return np.rint(pixels).astype(np.int16)
+
+
+def _representacao_de_referencia(hu):
+    """Representacao D-84 por caminho de codigo PROPRIO, independente do modulo.
+
+    Janela WL 40/WW 80 em [0, 1] e media de cada bloco 8x8 por laco explicito
+    (o modulo usa `reshape` + `mean`): se os dois concordam, e por calcularem a
+    mesma coisa, nao por compartilharem a implementacao.
+    """
+    janela = np.clip(hu.astype(np.float64) / 80.0, 0.0, 1.0)
+    lado = LADO_GEMEOS // LADO_BLOCO_GEMEOS
+    medias = np.empty((lado, lado), dtype=np.float64)
+    for linha in range(lado):
+        for coluna in range(lado):
+            bloco = janela[
+                linha * LADO_BLOCO_GEMEOS : (linha + 1) * LADO_BLOCO_GEMEOS,
+                coluna * LADO_BLOCO_GEMEOS : (coluna + 1) * LADO_BLOCO_GEMEOS,
+            ]
+            medias[linha, coluna] = bloco.sum() / bloco.size
+    return medias.ravel()
+
+
+@pytest.fixture
+def cache_sintetico_com_gemeos(tmp_path):
+    """Cache 512x512 com pares quase identicos e duas assinaturas, sem a base real.
+
+    Existe para provar o grafo de pseudo-pacientes da D-84 sem os 5 GiB do cache
+    real. Reusada pelos planos 06.1-05 (calibracao) e 06.1-09 (split v2).
+
+    Desenho (S1 e S2 sao assinaturas de aquisicao diferentes):
+
+    - `base` (Bleeding, S1): campo suave com estrutura, HU 0-80.
+    - `gemeo_forte` (Bleeding, S1): gemeo de `base` com r >= 0,98.
+    - `gemeo_fraco` (Ischemia, S1): gemeo de `base` com 0,90 <= r < 0,95.
+    - `copia_assinatura_distinta` (Bleeding, **S2**): pixels identicos aos de
+      `base`; a assinatura diferente NAO pode deixar virar aresta.
+    - `independente` (Ischemia, S1) e `externo_gemeo` (External_Test, S1):
+      gemeo de `independente` com r >= 0,98; o par cruza interno/externo (D-85).
+    - `normal` (Normal, S1): imagem independente de todas.
+
+    `r_referencia` (chave `frozenset({id_a, id_b})`) vem de `np.corrcoef` sobre
+    uma implementacao propria e inline da representacao. A fixture CONFERE que
+    cada par planejado caiu na faixa pretendida e que nenhum par fica perto do
+    piso 0,90: se o ruido escolhido nao produzir a faixa, ela levanta em vez de
+    deixar um teste passar por acaso. Os ids sao unicos na base real, entao o
+    `frozenset` de ids basta como chave.
+    """
+    from preprocessamento.materializar import (
+        COLUNAS_INDICE,
+        NOME_INDICE,
+        escrever_csv,
+        raiz_do_cache,
+    )
+
+    gerador = np.random.default_rng(SEMENTE_GEMEOS)
+    lado_blocos = LADO_GEMEOS // LADO_BLOCO_GEMEOS
+
+    base = _unitario(_campo_suave(gerador, lado_blocos).ravel())
+    ruido_1 = _ortogonal_unitario(_campo_suave(gerador, lado_blocos).ravel(), [base])
+    ruido_2 = _ortogonal_unitario(
+        _campo_suave(gerador, lado_blocos).ravel(), [base, ruido_1]
+    )
+    independente = _unitario(_campo_suave(gerador, lado_blocos).ravel())
+    ruido_3 = _ortogonal_unitario(
+        _campo_suave(gerador, lado_blocos).ravel(), [independente]
+    )
+    normal = _unitario(_campo_suave(gerador, lado_blocos).ravel())
+
+    campos = {
+        "base": base,
+        "gemeo_forte": base + T_GEMEO_FORTE * ruido_1,
+        "gemeo_fraco": base + T_GEMEO_FRACO * ruido_2,
+        "copia_assinatura_distinta": base,
+        "independente": independente,
+        "externo_gemeo": independente + T_GEMEO_FORTE * ruido_3,
+        "normal": normal,
+    }
+    # nome -> (id, grupo, rotulo, assinatura, retangulo da lesao).
+    descricao = {
+        "base": ("90101", "Bleeding", 1, ASSINATURA_S1, (180, 230, 200, 260)),
+        "gemeo_forte": ("90102", "Bleeding", 1, ASSINATURA_S1, (181, 231, 201, 261)),
+        "gemeo_fraco": ("90103", "Ischemia", 1, ASSINATURA_S1, (150, 200, 300, 350)),
+        "copia_assinatura_distinta": (
+            "90104", "Bleeding", 1, ASSINATURA_S2, (180, 230, 200, 260),
+        ),
+        "independente": ("90105", "Ischemia", 1, ASSINATURA_S1, (250, 301, 120, 177)),
+        "externo_gemeo": (
+            "90106", "External_Test", 1, ASSINATURA_S1, (251, 300, 121, 176),
+        ),
+        "normal": ("90107", "Normal", 0, ASSINATURA_S1, None),
+    }
+
+    raiz_saida = tmp_path / "saida"
+    raiz_cache = raiz_do_cache(raiz_saida, VERSAO_CACHE_GEMEOS)
+    raiz_cache.mkdir(parents=True, exist_ok=True)
+
+    hu_por_nome: dict[str, np.ndarray] = {}
+    linhas_indice: list[dict[str, str]] = []
+    linhas_assinaturas: list[dict[str, str]] = []
+    for nome, vetor in campos.items():
+        identificador, grupo, rotulo, assinatura, retangulo = descricao[nome]
+        if nome == "copia_assinatura_distinta":
+            hu = hu_por_nome["base"].copy()  # pixels identicos, so a assinatura muda
+        else:
+            hu = _hu_de_blocos(vetor, gerador, lado_blocos)
+        hu_por_nome[nome] = hu
+
+        mascara = np.zeros((LADO_GEMEOS, LADO_GEMEOS), dtype=np.uint8)
+        if retangulo is not None:
+            li, lf, ci, cf = retangulo
+            mascara[li:lf, ci:cf] = 1
+        area_px = int(mascara.sum())
+
+        caminho_hu = f"hu/{grupo}/{identificador}.npy"
+        caminho_mascara = f"mascara/{grupo}/{identificador}.npy"
+        for relativo, arranjo in ((caminho_hu, hu), (caminho_mascara, mascara)):
+            destino = raiz_cache / relativo
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            np.save(destino, arranjo)
+
+        linhas_indice.append(
+            {
+                "id": identificador,
+                "grupo": grupo,
+                "caminho_origem": f"{grupo}/DICOM/{identificador}.dcm",
+                "caminho_hu": caminho_hu,
+                "caminho_mascara": caminho_mascara,
+                "linhas_originais": str(LADO_GEMEOS),
+                "colunas_originais": str(LADO_GEMEOS),
+                "linhas_validas": str(LADO_GEMEOS),
+                "colunas_validas": str(LADO_GEMEOS),
+                "spacing_linha_nativo": "0.488300",
+                "spacing_coluna_nativo": "0.488300",
+                "spacing_efetivo_linha": "0.488300",
+                "spacing_efetivo_coluna": "0.488300",
+                "area_px": str(area_px),
+                "area_mm2": f"{area_px * 0.4883 * 0.4883:.4f}",
+                "fracao_area": f"{area_px / (LADO_GEMEOS * LADO_GEMEOS):.8f}",
+                "rotulo": str(rotulo),
+                "sha256_origem": hashlib.sha256(identificador.encode()).hexdigest(),
+                "sha256_pixeldata": hashlib.sha256(hu.tobytes()).hexdigest(),
+            }
+        )
+        partes = assinatura.split("|")
+        linhas_assinaturas.append(
+            {
+                "id": identificador,
+                "grupo": grupo,
+                "rows": partes[0],
+                "columns": partes[1],
+                "espacamento_linha": partes[2],
+                "espacamento_coluna": partes[3],
+                "espessura": partes[4],
+                "intercepto": partes[5],
+                "assinatura": assinatura,
+            }
+        )
+
+    caminho_indice = raiz_cache / NOME_INDICE
+    escrever_csv(caminho_indice, COLUNAS_INDICE, linhas_indice)
+    colunas_assinaturas = (
+        "id", "grupo", "rows", "columns", "espacamento_linha",
+        "espacamento_coluna", "espessura", "intercepto", "assinatura",
+    )
+    caminho_assinaturas = tmp_path / "assinaturas.csv"
+    escrever_csv(caminho_assinaturas, colunas_assinaturas, linhas_assinaturas)
+
+    # --- Pearson de referencia, por caminho de codigo independente do modulo ---
+    ids = {nome: descricao[nome][0] for nome in campos}
+    representacoes = {
+        nome: _representacao_de_referencia(hu) for nome, hu in hu_por_nome.items()
+    }
+    nomes = list(campos)
+    r_referencia: dict[frozenset, float] = {}
+    for posicao, nome_a in enumerate(nomes):
+        for nome_b in nomes[posicao + 1 :]:
+            r = float(np.corrcoef(representacoes[nome_a], representacoes[nome_b])[0, 1])
+            r_referencia[frozenset({ids[nome_a], ids[nome_b]})] = r
+
+    def r_do_par(nome_a: str, nome_b: str) -> float:
+        return r_referencia[frozenset({ids[nome_a], ids[nome_b]})]
+
+    # Faixas planejadas, [minimo, maximo): a fixture levanta se o ruido nao as produz.
+    faixas = {
+        ("base", "gemeo_forte"): (0.98, 1.0),
+        ("base", "gemeo_fraco"): (0.90, 0.95),
+        ("independente", "externo_gemeo"): (0.98, 1.0),
+        ("base", "copia_assinatura_distinta"): (0.999999, 1.000001),
+    }
+    for (nome_a, nome_b), (minimo, maximo) in faixas.items():
+        r = r_do_par(nome_a, nome_b)
+        if not minimo <= r < maximo:
+            raise AssertionError(
+                f"fixture com gemeos: r({nome_a}, {nome_b}) = {r:.4f} fora da "
+                f"faixa planejada [{minimo}, {maximo}); ajuste o ruido"
+            )
+    familia_base = {"base", "gemeo_forte", "gemeo_fraco", "copia_assinatura_distinta"}
+    familia_independente = {"independente", "externo_gemeo"}
+    for posicao, nome_a in enumerate(nomes):
+        for nome_b in nomes[posicao + 1 :]:
+            r = r_do_par(nome_a, nome_b)
+            par = {nome_a, nome_b}
+            if not (par <= familia_base or par <= familia_independente) and r >= 0.5:
+                raise AssertionError(
+                    f"fixture com gemeos: r({nome_a}, {nome_b}) = {r:.4f} entre "
+                    "imagens que deveriam ser independentes"
+                )
+            if abs(r - 0.90) < 1e-3:
+                raise AssertionError(
+                    f"fixture com gemeos: r({nome_a}, {nome_b}) = {r:.6f} colado "
+                    "no piso 0,90; a fixture ficaria sensivel a ruido numerico"
+                )
+
+    return {
+        "raiz_saida": raiz_saida,
+        "versao": VERSAO_CACHE_GEMEOS,
+        "caminho_indice": caminho_indice,
+        "caminho_assinaturas": caminho_assinaturas,
+        "ids": ids,
+        "grupos": {descricao[nome][0]: descricao[nome][1] for nome in campos},
+        "assinaturas": {descricao[nome][0]: descricao[nome][3] for nome in campos},
+        "r_referencia": r_referencia,
+    }
+
+
 @pytest.fixture
 def flags_torch_restaurados():
     """Salva e restaura o estado global de determinismo do torch.
