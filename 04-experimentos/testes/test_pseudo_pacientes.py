@@ -14,12 +14,15 @@ blocos), nunca importada do módulo. Sem GPU e sem a base real.
 from __future__ import annotations
 
 import csv
+import hashlib
+from pathlib import Path
 
 import numpy as np
 import pytest
-from pydicom.dataset import Dataset
+from pydicom.dataset import Dataset, FileMetaDataset
+from pydicom.uid import UID, CTImageStorage, ExplicitVRLittleEndian
 
-from preprocessamento.materializar import raiz_do_cache
+from preprocessamento.materializar import COLUNAS_INDICE, raiz_do_cache
 from preprocessamento.pseudo_pacientes import (
     CAMPOS_ASSINATURA,
     CASAS_R,
@@ -29,6 +32,7 @@ from preprocessamento.pseudo_pacientes import (
     componentes,
     formatar_assinatura,
     ler_arestas,
+    principal,
     representacao,
 )
 
@@ -296,3 +300,222 @@ def test_ler_arestas_converte_r_em_float(tmp_path):
         {"grupo_a": "Ischemia", "id_a": "90105", "grupo_b": "External_Test", "id_b": "90106", "r": 0.98876},
     ]
     assert isinstance(arestas[0]["r"], float)
+
+
+# --- CLI: subcomandos `assinaturas` e `arestas` ---------------------------------
+
+COLUNAS_ASSINATURAS = (
+    "id,grupo,rows,columns,espacamento_linha,espacamento_coluna,"
+    "espessura,intercepto,assinatura"
+)
+
+
+def _gravar_dicom(destino: Path, **sobrescritas) -> None:
+    """DICOM mínimo (só cabeçalho, sem PixelData) com os campos da assinatura."""
+    conjunto = _conjunto(**sobrescritas)
+    conjunto.file_meta = FileMetaDataset()
+    conjunto.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    conjunto.file_meta.MediaStorageSOPClassUID = CTImageStorage
+    conjunto.file_meta.MediaStorageSOPInstanceUID = UID("1.2.826.0.1.3680043.8.498.1")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    conjunto.save_as(destino, enforce_file_format=True)
+
+
+def _gravar_indice(destino: Path, linhas: list[dict[str, str]]) -> None:
+    """CSV com o cabeçalho completo do índice do cache; colunas não usadas ficam vazias."""
+    with destino.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=COLUNAS_INDICE, lineterminator="\n")
+        escritor.writeheader()
+        for linha in linhas:
+            escritor.writerow({coluna: linha.get(coluna, "") for coluna in COLUNAS_INDICE})
+
+
+def _ler_linhas(caminho: Path) -> list[dict[str, str]]:
+    with caminho.open("r", encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def test_cli_assinaturas_le_dicom(tmp_path):
+    raiz = tmp_path / "dataset"
+    _gravar_dicom(
+        raiz / "Normal/DICOM/20002.dcm",
+        PixelSpacing=[0.4883, 0.4883],
+        SliceThickness="5.000000",
+    )
+    _gravar_dicom(raiz / "Bleeding/DICOM/10033.dcm", PixelSpacing=[0.5, 0.5])
+    _gravar_dicom(
+        raiz / "Bleeding/DICOM/10002.dcm",
+        PixelSpacing=[0.4, 0.5],
+        SliceThickness=5.0,
+        RescaleIntercept=-8192,
+    )
+    indice = tmp_path / "indice_cache.csv"
+    # Fora de ordem de propósito: a saída tem de sair ordenada por (grupo, int(id)).
+    _gravar_indice(
+        indice,
+        [
+            {"id": "20002", "grupo": "Normal", "caminho_origem": "Normal/DICOM/20002.dcm"},
+            {"id": "10033", "grupo": "Bleeding", "caminho_origem": "Bleeding/DICOM/10033.dcm"},
+            {"id": "10002", "grupo": "Bleeding", "caminho_origem": "Bleeding/DICOM/10002.dcm"},
+        ],
+    )
+    destino = tmp_path / "v2" / "assinaturas.csv"
+
+    codigo = principal(
+        ["assinaturas", "--indice", str(indice), "--raiz-dataset", str(raiz), "--destino", str(destino)]
+    )
+
+    assert codigo == 0
+    conteudo = destino.read_bytes()
+    assert b"\r" not in conteudo and conteudo.endswith(b"\n")
+    assert conteudo.decode("utf-8").splitlines()[0] == COLUNAS_ASSINATURAS
+    linhas = _ler_linhas(destino)
+    assert [(linha["grupo"], linha["id"]) for linha in linhas] == [
+        ("Bleeding", "10002"),
+        ("Bleeding", "10033"),
+        ("Normal", "20002"),
+    ]
+    assert linhas[0] == {
+        "id": "10002",
+        "grupo": "Bleeding",
+        "rows": "512",
+        "columns": "512",
+        "espacamento_linha": "0.4",
+        "espacamento_coluna": "0.5",
+        "espessura": "5.0",
+        "intercepto": "-8192.0",
+        "assinatura": "512|512|0.4|0.5|5.0|-8192.0",
+    }
+    assert linhas[2]["assinatura"] == "512|512|0.4883|0.4883|5.0|-1024.0"
+
+
+def test_cli_assinaturas_recusa_caminho_origem_fora_da_raiz(tmp_path):
+    """T-06.1-01: `caminho_origem` vem de CSV e não pode escapar da raiz do dataset."""
+    raiz = tmp_path / "dataset"
+    raiz.mkdir()
+    indice = tmp_path / "indice_cache.csv"
+    _gravar_indice(
+        indice,
+        [{"id": "1", "grupo": "Normal", "caminho_origem": "../fora.dcm"}],
+    )
+    with pytest.raises(ValueError, match="escaparia da raiz"):
+        principal(
+            ["assinaturas", "--indice", str(indice), "--raiz-dataset", str(raiz),
+             "--destino", str(tmp_path / "saida.csv")]
+        )
+
+
+def _argumentos_arestas(fixture: dict, destino: Path) -> list[str]:
+    return [
+        "arestas",
+        "--indice", str(fixture["caminho_indice"]),
+        "--raiz-saida", str(fixture["raiz_saida"]),
+        "--versao-cache", fixture["versao"],
+        "--assinaturas", str(fixture["caminho_assinaturas"]),
+        "--destino", str(destino),
+    ]
+
+
+def test_cli_arestas_sobre_a_fixture(cache_sintetico_com_gemeos, tmp_path):
+    fixture = cache_sintetico_com_gemeos
+    destino = tmp_path / "v2" / "arestas.csv"
+
+    assert principal(_argumentos_arestas(fixture, destino)) == 0
+
+    assert destino.read_text(encoding="utf-8").splitlines()[0] == "grupo_a,id_a,grupo_b,id_b,r"
+    arestas = ler_arestas(destino)
+    assinatura_de = fixture["assinaturas"]
+    esperado = {
+        par
+        for par, r in fixture["r_referencia"].items()
+        if r >= R_MINIMO_ARESTA and len({assinatura_de[i] for i in par}) == 1
+    }
+    obtido = {frozenset({a["id_a"], a["id_b"]}): a for a in arestas}
+    assert set(obtido) == esperado
+    assert len(arestas) == len(obtido)
+    for par, aresta in obtido.items():
+        assert aresta["grupo_a"] == fixture["grupos"][aresta["id_a"]]
+        assert aresta["grupo_b"] == fixture["grupos"][aresta["id_b"]]
+        assert abs(aresta["r"] - fixture["r_referencia"][par]) <= 0.5e-6 + 1e-9
+    # Ordem dos nós = (grupo, int(id)); `a` vem antes de `b` e as linhas saem em ordem.
+    chaves = [
+        ((a["grupo_a"], int(a["id_a"])), (a["grupo_b"], int(a["id_b"]))) for a in arestas
+    ]
+    assert all(origem < alvo for origem, alvo in chaves)
+    assert chaves == sorted(chaves)
+    # O par que cruza interno/externo (D-85) aparece como aresta.
+    assert any("External_Test" in (a["grupo_a"], a["grupo_b"]) for a in arestas)
+
+
+def test_cli_arestas_byte_identica(cache_sintetico_com_gemeos, tmp_path):
+    fixture = cache_sintetico_com_gemeos
+    primeiro = tmp_path / "primeiro" / "arestas.csv"
+    segundo = tmp_path / "segundo" / "arestas.csv"
+    assert principal(_argumentos_arestas(fixture, primeiro)) == 0
+    assert principal(_argumentos_arestas(fixture, segundo)) == 0
+
+    bytes_primeiro = primeiro.read_bytes()
+    assert (
+        hashlib.sha256(bytes_primeiro).hexdigest()
+        == hashlib.sha256(segundo.read_bytes()).hexdigest()
+    )
+    assert b"\r" not in bytes_primeiro and bytes_primeiro.endswith(b"\n")
+
+
+def test_cli_arestas_usa_tcc_raiz_saida_na_ausencia_da_flag(
+    cache_sintetico_com_gemeos, tmp_path, monkeypatch
+):
+    """D-12: `--raiz-saida` ausente cai em TCC_RAIZ_SAIDA; sem as duas, erro (sem default)."""
+    fixture = cache_sintetico_com_gemeos
+    com_flag = tmp_path / "com_flag.csv"
+    assert principal(_argumentos_arestas(fixture, com_flag)) == 0
+
+    argumentos = _argumentos_arestas(fixture, tmp_path / "sem_flag.csv")
+    posicao = argumentos.index("--raiz-saida")
+    sem_flag = argumentos[:posicao] + argumentos[posicao + 2 :]
+
+    monkeypatch.setenv("TCC_RAIZ_SAIDA", str(fixture["raiz_saida"]))
+    assert principal(sem_flag) == 0
+    assert (tmp_path / "sem_flag.csv").read_bytes() == com_flag.read_bytes()
+
+    monkeypatch.delenv("TCC_RAIZ_SAIDA")
+    with pytest.raises(ValueError, match="raiz de saída"):
+        principal(sem_flag)
+
+
+def test_cli_recusa_id_duplicado(cache_sintetico_com_gemeos, tmp_path):
+    """Os ids são únicos na base; dois grupos com o mesmo id é índice corrompido."""
+    fixture = cache_sintetico_com_gemeos
+    linhas = _ler_linhas(fixture["caminho_indice"])
+    duplicada = dict(next(linha for linha in linhas if linha["id"] == "90101"))
+    duplicada["grupo"] = "Ischemia"
+    _gravar_indice(fixture["caminho_indice"], linhas + [duplicada])
+
+    with pytest.raises(ValueError, match="90101"):
+        principal(_argumentos_arestas(fixture, tmp_path / "arestas.csv"))
+
+
+def test_cli_recusa_assinatura_faltante(cache_sintetico_com_gemeos, tmp_path):
+    """Imagem do índice sem linha em assinaturas.csv: falha fechada, citando (grupo, id)."""
+    fixture = cache_sintetico_com_gemeos
+    linhas = [
+        linha for linha in _ler_linhas(fixture["caminho_assinaturas"]) if linha["id"] != "90102"
+    ]
+    with fixture["caminho_assinaturas"].open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=list(linhas[0]), lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+
+    with pytest.raises(ValueError, match=r"Bleeding.*90102"):
+        principal(_argumentos_arestas(fixture, tmp_path / "arestas.csv"))
+
+
+def test_cli_arestas_recusa_caminho_hu_fora_da_raiz(cache_sintetico_com_gemeos, tmp_path):
+    """T-06.1-01: `caminho_hu` vem de CSV e não pode escapar da raiz do cache."""
+    fixture = cache_sintetico_com_gemeos
+    linhas = _ler_linhas(fixture["caminho_indice"])
+    linhas[0]["caminho_hu"] = "../../fora.npy"
+    _gravar_indice(fixture["caminho_indice"], linhas)
+
+    with pytest.raises(ValueError, match="escaparia da raiz"):
+        principal(_argumentos_arestas(fixture, tmp_path / "arestas.csv"))
