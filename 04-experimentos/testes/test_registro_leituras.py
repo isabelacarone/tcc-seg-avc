@@ -39,6 +39,7 @@ from avaliacao.registro_leituras import (
     chave_de_leitura,
     consultar_leitura,
     exigir_checkpoint_treinado_neste_split,
+    principal,
     raiz_do_registro,
     reservar_leitura,
     sha256_de_arquivo,
@@ -434,3 +435,190 @@ def test_importar_o_modulo_nao_carrega_torch():
         timeout=60,
     )
     assert resultado.returncode == 0, resultado.stderr
+
+
+# ---------------------------------------------------------------------------
+# CLI `semear` / `listar` (semeadura retroativa das leituras v1, D-91)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def checkpoint_de_fantasia(tmp_path) -> Path:
+    """`.pth` de fantasia: a semeadura só hasheia bytes, nunca desserializa."""
+    caminho = tmp_path / "melhor.pth"
+    caminho.write_bytes(b"pesos-de-fantasia")
+    return caminho
+
+
+def _semear(raiz_registro: Path, csv_de_split: Path, *extras: str) -> int:
+    return principal(
+        [
+            "semear",
+            "--raiz-registro", str(raiz_registro),
+            "--caminho-split", str(csv_de_split),
+            "--split", "teste",
+            "--etapa", "inferencia",
+            "--descricao", "leitura v1 do 05-01",
+            *extras,
+        ]
+    )
+
+
+def _semear_sem_raiz(csv_de_split: Path) -> int:
+    return principal(
+        [
+            "semear",
+            "--caminho-split", str(csv_de_split),
+            "--split", "teste",
+            "--etapa", "inferencia",
+            "--sha256-checkpoint", HASH_A,
+            "--descricao", "via ambiente",
+        ]
+    )
+
+
+def test_semear_grava_origem_retroativa(raiz_registro, csv_de_split, checkpoint_de_fantasia):
+    codigo = _semear(raiz_registro, csv_de_split, "--checkpoint", str(checkpoint_de_fantasia))
+
+    assert codigo == 0
+    (arquivo,) = list(raiz_registro.iterdir())
+    corpo = json.loads(arquivo.read_text(encoding="utf-8"))
+    assert corpo["origem"] == "retroativa"
+    assert corpo["sha256_checkpoint"] == sha256_de_arquivo(checkpoint_de_fantasia)
+    assert corpo["sha256_split"] == sha256_de_arquivo(csv_de_split)
+    assert corpo["descricao"] == "leitura v1 do 05-01"
+    assert corpo["caminho_checkpoint"] == checkpoint_de_fantasia.as_posix()
+    assert corpo["split"] == "teste" and corpo["etapa"] == "inferencia"
+
+
+def test_semear_aceita_sha256_explicito(raiz_registro, csv_de_split, checkpoint_de_fantasia):
+    assert _semear(raiz_registro, csv_de_split, "--sha256-checkpoint", HASH_B) == 0
+    (arquivo,) = list(raiz_registro.iterdir())
+    corpo = json.loads(arquivo.read_text(encoding="utf-8"))
+    assert corpo["sha256_checkpoint"] == HASH_B
+    assert corpo["origem"] == "retroativa"
+
+    # --checkpoint e --sha256-checkpoint são mutuamente exclusivos: dois
+    # critérios de identidade do modelo poderiam discordar sem ninguém notar.
+    with pytest.raises(SystemExit) as saida:
+        _semear(
+            raiz_registro, csv_de_split,
+            "--checkpoint", str(checkpoint_de_fantasia), "--sha256-checkpoint", HASH_B,
+        )
+    assert saida.value.code == 2
+
+
+def test_semear_exige_um_dos_dois_identificadores_de_modelo(raiz_registro, csv_de_split):
+    with pytest.raises(SystemExit) as saida:
+        _semear(raiz_registro, csv_de_split)
+    assert saida.value.code == 2
+    assert not raiz_registro.exists()
+
+
+def test_semear_checkpoint_inexistente_nao_reserva(raiz_registro, csv_de_split, tmp_path, capsys):
+    codigo = _semear(raiz_registro, csv_de_split, "--checkpoint", str(tmp_path / "nao-existe.pth"))
+    assert codigo == 1
+    assert "nao-existe.pth" in capsys.readouterr().err
+    assert not raiz_registro.exists() or not list(raiz_registro.iterdir())
+
+
+def test_semear_sha256_invalido_nao_reserva(raiz_registro, csv_de_split, capsys):
+    assert _semear(raiz_registro, csv_de_split, "--sha256-checkpoint", "abc123") == 1
+    assert "abc123" in capsys.readouterr().err
+    assert not raiz_registro.exists() or not list(raiz_registro.iterdir())
+
+
+def test_semear_duplicada_e_recusada(raiz_registro, csv_de_split, checkpoint_de_fantasia, capsys):
+    assert _semear(raiz_registro, csv_de_split, "--checkpoint", str(checkpoint_de_fantasia)) == 0
+    capsys.readouterr()
+
+    codigo = _semear(raiz_registro, csv_de_split, "--checkpoint", str(checkpoint_de_fantasia))
+
+    assert codigo == 1
+    mensagem = capsys.readouterr().err
+    assert "já foi lido" in mensagem and "leitura v1 do 05-01" in mensagem
+    assert len(list(raiz_registro.iterdir())) == 1
+
+
+def test_a_semeadura_fecha_a_releitura(raiz_registro, csv_de_split, checkpoint_de_fantasia):
+    """O objetivo da semeadura: uma leitura posterior da mesma chave é recusada."""
+    _semear(raiz_registro, csv_de_split, "--checkpoint", str(checkpoint_de_fantasia))
+
+    with pytest.raises(LeituraJaRegistrada):
+        reservar_leitura(
+            raiz_registro,
+            caminho_split=csv_de_split,
+            split="teste",
+            sha256_checkpoint=sha256_de_arquivo(checkpoint_de_fantasia),
+            etapa="inferencia",
+            contexto={"destino": "qualquer-outro"},
+        )
+
+
+def test_listar_mostra_as_reservas(raiz_registro, csv_de_split, checkpoint_de_fantasia, capsys):
+    _semear(raiz_registro, csv_de_split, "--checkpoint", str(checkpoint_de_fantasia))
+    _reservar(raiz_registro, csv_de_split, etapa="avaliacao", sha256_checkpoint=HASH_B)
+    capsys.readouterr()
+
+    codigo = principal(["listar", "--raiz-registro", str(raiz_registro)])
+
+    assert codigo == 0
+    linhas = [linha for linha in capsys.readouterr().out.splitlines() if linha.strip()]
+    assert len(linhas) == 2, "uma linha por reserva, sem cabeçalho nem rodapé"
+    retroativa = next(linha for linha in linhas if "retroativa" in linha)
+    assert "inferencia" in retroativa and "teste" in retroativa
+    assert sha256_de_arquivo(checkpoint_de_fantasia)[:16] in retroativa
+    assert sha256_de_arquivo(csv_de_split)[:16] in retroativa
+    assert csv_de_split.as_posix() in retroativa
+    cli = next(linha for linha in linhas if "retroativa" not in linha)
+    assert " cli " in cli and "avaliacao" in cli and HASH_B[:16] in cli
+
+
+def test_listar_registro_inexistente_e_vazio_e_nao_cria_nada(raiz_registro, capsys):
+    assert principal(["listar", "--raiz-registro", str(raiz_registro)]) == 0
+    assert capsys.readouterr().out.strip() == ""
+    assert not raiz_registro.exists()
+
+
+def test_listar_aponta_reserva_vazia(raiz_registro, capsys):
+    raiz_registro.mkdir(parents=True)
+    (raiz_registro / "teste__inferencia__split-aaaa__ckpt-bbbb.json").write_bytes(b"")
+
+    principal(["listar", "--raiz-registro", str(raiz_registro)])
+
+    assert "reserva vazia" in capsys.readouterr().out
+
+
+def test_raiz_registro_ausente_usa_tcc_raiz_saida(tmp_path, monkeypatch, capsys, csv_de_split):
+    raiz_saida = tmp_path / "saida-env"
+    monkeypatch.setenv("TCC_RAIZ_SAIDA", str(raiz_saida))
+    assert _semear_sem_raiz(csv_de_split) == 0
+    assert len(list(raiz_do_registro(raiz_saida).iterdir())) == 1
+
+    capsys.readouterr()
+    assert principal(["listar"]) == 0
+    assert "retroativa" in capsys.readouterr().out
+
+
+def test_sem_raiz_e_sem_ambiente_nao_assume_default(csv_de_split, monkeypatch, capsys):
+    monkeypatch.delenv("TCC_RAIZ_SAIDA", raising=False)
+    assert principal(["listar"]) == 1
+    assert "TCC_RAIZ_SAIDA" in capsys.readouterr().err
+    assert _semear_sem_raiz(csv_de_split) == 1
+
+
+def test_semear_nao_le_o_teste():
+    """A semeadura só hasheia arquivos: nenhum carregador de split é alcançável daqui."""
+    arvore = ast.parse(SCRIPT.read_text(encoding="utf-8"), filename=str(SCRIPT))
+    nomes = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Name):
+            nomes.add(no.id)
+        elif isinstance(no, ast.Attribute):
+            nomes.add(no.attr)
+        elif isinstance(no, (ast.Import, ast.ImportFrom)):
+            nomes.update(alias.name.split(".")[-1] for alias in no.names)
+    assert not {n for n in nomes if n.startswith("carregar_split")}, (
+        "o registro não pode alcançar o carregador de split: semear não lê o teste"
+    )
+    assert not {n for n in nomes if n in {"Image", "imread", "pydicom", "dcmread"}}
