@@ -498,3 +498,109 @@ def test_sampler_recusa_negativas_insuficientes_citando_os_dois_numeros():
         list(amostrador)
     mensagem = str(erro.value)
     assert str(len(positivos)) in mensagem and str(len(negativos)) in mensagem
+
+
+# ---------------------------------------------------------------------------
+# Trilha A (Phase 6, plano 06-02): rótulos por tarefa e Dataset de alvo escalar.
+# ---------------------------------------------------------------------------
+
+import inspect as _inspect  # noqa: E402
+
+from treinamento.conjunto_dados import (  # noqa: E402
+    ConjuntoClassificacao,
+    pesos_de_classe,
+    rotulos_da_tarefa,
+)
+from treinamento.configuracao import ConfiguracaoJanelas as _Janelas, Janela as _Janela  # noqa: E402
+from treinamento.dados import carregar_split as _carregar_split  # noqa: E402
+from treinamento.modelo_classificacao import normalizar_imagenet as _normalizar  # noqa: E402
+
+_JANELAS_3 = _Janelas(
+    parenquima=_Janela(centro=40, largura=80),
+    ampla=_Janela(centro=80, largura=200),
+    terceira=_Janela(centro=100, largura=50),
+)
+
+
+def _registros_de_treino(cache):
+    return _carregar_split(cache.caminho_csv, "treino")
+
+
+def test_rotulos_da_tarefa_binaria(cache_sintetico_classificacao):
+    regs = _registros_de_treino(cache_sintetico_classificacao)
+    selecionados, rotulos, nomes = rotulos_da_tarefa(regs, "binaria")
+    assert selecionados == regs
+    assert rotulos == [r.rotulo for r in regs]
+    assert nomes == ("Normal", "AVC")
+
+
+def test_rotulos_da_tarefa_ternaria(cache_sintetico_classificacao):
+    regs = _registros_de_treino(cache_sintetico_classificacao)
+    selecionados, rotulos, nomes = rotulos_da_tarefa(regs, "ternaria")
+    mapa = {"Normal": 0, "Ischemia": 1, "Bleeding": 2}
+    assert len(selecionados) == len(regs)
+    assert rotulos == [mapa[r.classe] for r in selecionados]
+    assert nomes == ("Normal", "Ischemia", "Bleeding")
+
+
+def test_rotulos_da_tarefa_subtipo_exclui_normal(cache_sintetico_classificacao):
+    regs = _registros_de_treino(cache_sintetico_classificacao)
+    selecionados, rotulos, nomes = rotulos_da_tarefa(regs, "subtipo")
+    assert all(r.classe != "Normal" for r in selecionados)
+    assert len(selecionados) == len(rotulos) == sum(r.classe != "Normal" for r in regs)
+    assert rotulos == [{"Ischemia": 0, "Bleeding": 1}[r.classe] for r in selecionados]
+    assert nomes == ("Ischemia", "Bleeding")
+
+
+def test_tarefa_desconhecida_e_erro(cache_sintetico_classificacao):
+    regs = _registros_de_treino(cache_sintetico_classificacao)
+    with pytest.raises(ValueError, match=r"'subtipos'.*|.*binaria.*ternaria.*subtipo"):
+        rotulos_da_tarefa(regs, "subtipos")
+
+
+def _conjunto(cache, tarefa="ternaria"):
+    regs, rotulos, _ = rotulos_da_tarefa(_registros_de_treino(cache), tarefa)
+    return ConjuntoClassificacao(
+        regs, rotulos, cache.raiz_cache, _JANELAS_3, normalizar=_normalizar
+    )
+
+
+def test_conjunto_classificacao_devolve_canais_e_escalar(cache_sintetico_classificacao):
+    conjunto = _conjunto(cache_sintetico_classificacao)
+    canais, alvo = conjunto[0]
+    lado = cache_sintetico_classificacao.esperado["lado"]
+    assert canais.shape == (3, lado, lado) and canais.dtype == torch.float32
+    assert alvo.dtype == torch.int64 and alvo.ndim == 0
+    # Normalizado pelo ImageNet: o ar (0 em todas as janelas) vira -média/desvio.
+    assert float(canais[0, 0, 0]) == pytest.approx(-0.485 / 0.229, rel=1e-5)
+
+
+def test_conjunto_classificacao_sem_mascara(cache_sintetico_classificacao):
+    cache = cache_sintetico_classificacao
+    conjunto = _conjunto(cache)
+    for mascara in (cache.raiz_cache / "mascara").rglob("*.npy"):
+        mascara.unlink()
+    for indice in range(len(conjunto)):
+        conjunto[indice]
+
+
+def test_conjunto_classificacao_com_augmentacao(cache_sintetico_classificacao):
+    from treinamento.configuracao import ConfiguracaoAugmentacao
+
+    cache = cache_sintetico_classificacao
+    regs, rotulos, _ = rotulos_da_tarefa(_registros_de_treino(cache), "binaria")
+    conjunto = ConjuntoClassificacao(
+        regs, rotulos, cache.raiz_cache, _JANELAS_3,
+        normalizar=_normalizar, augmentacao=ConfiguracaoAugmentacao(p_flip=1.0),
+    )
+    canais, _ = conjunto[2]
+    assert canais.shape[0] == 3
+
+
+def test_pesos_inversos_so_do_treino():
+    pesos = pesos_de_classe([0, 0, 0, 1], 2)
+    assert pesos[1] / pesos[0] == pytest.approx(3.0)
+    assert sum(pesos) / 2 == pytest.approx(1.0)
+    assert list(_inspect.signature(pesos_de_classe).parameters) == ["rotulos_de_treino", "n_classes"]
+    with pytest.raises(ValueError, match=r"\[3, 0\]"):
+        pesos_de_classe([0, 0, 0], 2)

@@ -120,30 +120,32 @@ def aplicar_janela(hu: np.ndarray, centro: int, largura: int) -> np.ndarray:
 
 
 def montar_canais(hu: np.ndarray, janelas: ConfiguracaoJanelas) -> np.ndarray:
-    """Empilha as duas janelas do protocolo em (2, H, W) float32 (D-28, PREP-02).
+    """Empilha as janelas do protocolo em (2, H, W) ou (3, H, W) float32.
 
-    Ordem fixa: canal 0 = parênquima, canal 1 = ampla. A ordem é parte do
-    contrato — trocá-la depois do cache materializado inverteria os canais sem
-    quebrar nada.
+    Ordem fixa: canal 0 = parênquima, canal 1 = ampla e, quando declarada,
+    canal 2 = terceira janela. A ordem é parte do contrato — trocá-la depois
+    do cache materializado inverteria os canais sem quebrar nada.
 
     As janelas chegam pela `ConfiguracaoJanelas` carregada do YAML versionado
     (D-11). Não há constante de janela neste módulo de propósito: janela é
     parâmetro de experimento, não detalhe de implementação.
 
-    Pendência declarada para a Phase 6: 2 canais vs. ResNet-50
-    ----------------------------------------------------------
-    D-28 produz 2 canais e os pesos pré-treinados do ResNet-50 da Trilha A
-    esperam 3. A decisão de planejamento desta fase é **não** acrescentar uma
-    terceira janela aqui: isso seria mudança de protocolo disfarçada de detalhe
-    de implementação. A adaptação (replicar um canal, somar os pesos de `conv1`,
-    ou acrescentar uma janela ao protocolo) é assunto da Phase 6. A U-Net da
-    Trilha B não é afetada: `ConfiguracaoModelo.canais_entrada` já é parâmetro.
+    Terceira janela (D-62/D-63, fechada por D-65A)
+    -----------------------------------------------
+    A Trilha A (ResNet-50) recebe uma terceira janela de protocolo, declarada
+    no YAML dela, para os 3 canais que os pesos pré-treinados esperam. A
+    Trilha B não declara `terceira` e continua em 2 canais (D-28), com os
+    mesmos números de antes.
     """
-    parenquima = aplicar_janela(
-        hu, janelas.parenquima.centro, janelas.parenquima.largura
-    )
-    ampla = aplicar_janela(hu, janelas.ampla.centro, janelas.ampla.largura)
-    return np.stack([parenquima, ampla]).astype(np.float32)
+    canais = [
+        aplicar_janela(hu, janelas.parenquima.centro, janelas.parenquima.largura),
+        aplicar_janela(hu, janelas.ampla.centro, janelas.ampla.largura),
+    ]
+    if janelas.terceira is not None:
+        canais.append(
+            aplicar_janela(hu, janelas.terceira.centro, janelas.terceira.largura)
+        )
+    return np.stack(canais).astype(np.float32)
 
 
 def ler_bruto(caminho: Path) -> tuple[np.ndarray, float, float]:

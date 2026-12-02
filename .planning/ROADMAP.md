@@ -14,10 +14,10 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 - [x] **Phase 1: Fundação e Reprodutibilidade** - Ambiente pinado, manifesto de integridade e infra de experimentos (seeds, configs, checkpoints fora do sync) (completed 2026-11-11)
 - [x] **Phase 2: Pré-processamento e Splits Congelados** - DICOM→HU, janelas, dedup por hash, máscaras derivadas e CSVs de split versionados com teste congelado (completed 2026-11-12)
 - [x] **Phase 3: Trilha B — U-Net de Referência** - Dataset/dataloader, treino com PerdaCombinada e inferência determinística (completed 2026-11-13)
-- [x] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência (9/9 planos; fechamento bloqueado pelo arquivamento em D: pendente)
+- [x] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência (9/9 planos; concluída em 2026-11-19, com UAT 3/3 e arquivamento em D:)
  (completed 2026-11-19)
 - [x] **Phase 5: Avaliação de Segmentação** - Dice, FP em negativas, erro de área, HD95, ASSD, ICs por bootstrap e relatório com limitações (completed 2026-12-01)
-- [ ] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs
+- [x] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs (completed 2026-12-01)
 - [ ] **Phase 7: Análises Exploratórias** - Isquemia e posição da lesão, documentadas conforme o protocolo
 
 ## Phase Details
@@ -164,10 +164,61 @@ Plans:
 
 Plans:
 
-- [ ] 06-01: Fundações — terceira janela no YAML tipado, PENDENTE-06A e VRAM medida
-- [ ] 06-02: Infra de classificação — modelo, rótulos por tarefa, métricas e laço irmão
-- [ ] 06-03: Três configurações versionadas e os três treinos (binária, ternária, subtipo)
-- [ ] 06-04: Avaliação das três tarefas com ICs no teste congelado e externo da binária
+- [x] 06-01: Fundações — terceira janela no YAML tipado, PENDENTE-06A e VRAM medida
+- [x] 06-02: Infra de classificação — modelo, rótulos por tarefa, métricas e laço irmão
+- [x] 06-03: Três configurações versionadas e os três treinos (binária, ternária, subtipo)
+- [x] 06-04: Avaliação das três tarefas com ICs no teste congelado e externo da binária
+
+### Phase 06.1: Protocolo v2 — split agrupado por pseudo-paciente (INSERTED)
+
+**Goal:** Medir e fechar o vazamento entre pacientes: calibrar pseudo-pacientes só em treino/val e decidir o gate D-71. Se passar, split v2 agrupado, 5 modelos retreinados com os mesmos hiperparâmetros, teste v2 lido uma vez e tabelas v2 das duas trilhas; se falhar, caminho A documentado.
+**Requirements**: re-satisfaz no split v2: PREP-03, PREP-05, PREP-06, SEG-01, SEG-02, SEG-03, SEG-04a, SEG-04b, AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05, CLS-01, CLS-02, CLS-03, CLS-04, REPRO-03
+**Depends on:** Phase 6
+**Success Criteria** (what must be TRUE):
+  1. Gate D-71 decidido pela auditoria às cegas registrada (planilha, τ pela regra D-83) antes de qualquer uso de τ
+  2. Split v2 em `02-dados/splits/v2/` passa o aceite D-75 (zero gêmeos r ≥ τ entre treino e val/teste) e o v1 fica intacto (hash conferido)
+  3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
+  4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
+**Plans:** 18 plans (ramo B: 01-09, 11-18; ramo A: 01-08, 10 — o gate D-71 do 06.1-06 decide)
+
+Plans:
+**Wave 1**
+- [ ] 06.1-01-PLAN.md — Pseudo-pacientes: assinatura DICOM, representação 64x64, arestas e componentes; assinaturas.csv e arestas.csv (D-84)
+- [ ] 06.1-02-PLAN.md — Registro global de leituras (D-80/D-91), guarda de split do checkpoint (D-92) e semeadura retroativa do v1
+- [ ] 06.1-03-PLAN.md — grupos= no único bootstrap.py, estratificado pela classe do grupo (D-79)
+
+**Wave 2**
+- [ ] 06.1-04-PLAN.md — Registro e guarda D-92 nas quatro CLIs de leitura do teste; --config obrigatório
+- [ ] 06.1-05-PLAN.md — Auditoria às cegas: regras D-71/D-83/D-89 em código, 60 pares e commit de pré-registro
+
+**Wave 3**
+- [ ] 06.1-06-PLAN.md — Julgamento dos 60 pares, calibração de τ e aprovação do gate (decide o ramo)
+
+**Wave 4**
+- [ ] 06.1-07-PLAN.md — Diagnóstico do vazamento na Trilha B v1, sem modelo (D-86)
+- [ ] 06.1-08-PLAN.md — Externo contra o pool inteiro; exclusões paciente_externo (D-85) ou relatório a r fixo (D-90)
+- [ ] 06.1-09-PLAN.md — [ramo B] Gerador do split v2 por grupos e validador de aceite D-75
+
+**Wave 5**
+- [ ] 06.1-10-PLAN.md — [ramo A] Fechamento pelo caminho A: relatório de sensibilidade e documentos
+- [ ] 06.1-11-PLAN.md — [ramo B] Gerar, validar, aprovar e congelar o split v2
+
+**Wave 6**
+- [ ] 06.1-12-PLAN.md — [ramo B] Quatro YAMLs *-v2 com teste das três chaves (D-77/D-87)
+- [ ] 06.1-13-PLAN.md — [ramo B] IC por pseudo-paciente em avaliar.py e avaliar_classificacao.py
+- [ ] 06.1-18-PLAN.md — [ramo B] nnU-Net parametrizado para o Dataset502 (splits.py, caminhos.py, lançador, agendador) e --config obrigatório no exportar_predicoes.py (D-92)
+
+**Wave 7**
+- [ ] 06.1-14-PLAN.md — [ramo B] Dataset502 convertido e replanejado; lançadores e agendamento das noites de GPU
+
+**Wave 8**
+- [ ] 06.1-15-PLAN.md — [ramo B] Noites de GPU (U-Net + 3 ResNets; nnU-Net 502) e conferência dos 5 retreinos
+
+**Wave 9**
+- [ ] 06.1-16-PLAN.md — [ramo B] Leitura única do teste v2 sob o registro e tabelas v2 das duas trilhas
+
+**Wave 10**
+- [ ] 06.1-17-PLAN.md — [ramo B] Relatório v2, revisão do protocolo com v1 secundário (D-78), fechamento e arquivamento
 
 ### Phase 7: Análises Exploratórias
 
@@ -199,5 +250,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 3. Trilha B — U-Net de Referência | 7/7 | Complete   | 2026-11-13 |
 | 4. Trilha B — nnU-Net 2D | 9/9 | Complete    | 2026-11-19 |
 | 5. Avaliação de Segmentação | 3/3 | Complete | 2026-12-01 |
-| 6. Trilha A — Classificação ResNet-50 | 0/3 | Not started | - |
+| 6. Trilha A — Classificação ResNet-50 | 4/4 | Complete   | 2026-12-01 |
 | 7. Análises Exploratórias | 0/2 | Not started | - |

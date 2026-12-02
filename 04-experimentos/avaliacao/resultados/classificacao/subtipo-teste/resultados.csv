@@ -1,0 +1,5 @@
+tarefa,split,linha,metrica,valor,inferior,superior,n_descartes
+subtipo,teste,global,sensibilidade,0.9444444444444444,0.9074074074074074,0.9753086419753086,0
+subtipo,teste,global,especificidade,0.9940476190476191,0.9821428571428571,1.0,0
+subtipo,teste,global,auc,0.9991549088771311,0.9979423868312758,0.9999265138154028,0
+subtipo,teste,global,acuracia_no_limiar_0.70,0.9696969696969697,0.9515151515151515,0.9878787878787879,0

@@ -18,12 +18,19 @@ HD95, ASSD e intervalos de confiança por bootstrap, com o conjunto de teste con
 | 2 | Pré-processamento DICOM → HU → janelas, deduplicação e splits congelados | concluída |
 | 3 | Trilha B: U-Net de referência | concluída |
 | 4 | Trilha B: nnU-Net 2D | concluída |
-| 5 | Avaliação de segmentação (Dice, HD95, ASSD, ICs) | a fazer |
-| 6 | Trilha A: classificação com ResNet-50 | em andamento |
-| 7 | Análises exploratórias (isquemia, posição da lesão) | a fazer |
+| 5 | Avaliação de segmentação (Dice, HD95, ASSD, ICs) | concluída (split v1) |
+| 6 | Trilha A: classificação com ResNet-50 | concluída (split v1) |
+| 6.1 | Protocolo v2: split agrupado por pseudo-paciente, retreino e teste v2 | planejada |
+| 7 | Análises exploratórias (isquemia, posição da lesão) | a fazer, depois da 6.1 |
 
-O estado detalhado e as decisões de cada fase ficam em [.planning/](.planning/): `ROADMAP.md`,
-`STATE.md` e uma pasta por fase.
+**Revisão do protocolo (dezembro de 2026).** Uma auditoria independente achou fatias do mesmo
+paciente no treino e no teste do split v1, que é por imagem. Os números v1 estão corretos, mas são
+otimistas. A Fase 6.1 refaz o split agrupando por pseudo-paciente e retreina os cinco modelos com
+os mesmos hiperparâmetros. O v2 será o resultado principal, e o v1 entra como análise secundária.
+
+O resumo de cada retorno, com números e decisões, está em [ANDAMENTO.md](ANDAMENTO.md). O estado
+detalhado e as decisões de cada fase ficam em [.planning/](.planning/): `ROADMAP.md`, `STATE.md` e
+uma pasta por fase.
 
 ## Estrutura
 
@@ -38,7 +45,7 @@ O estado detalhado e as decisões de cada fase ficam em [.planning/](.planning/)
   integridade/         geração e verificação do manifesto de hashes
   treinamento/         U-Net: configuração, dados, modelo, perdas, laço, inferência, métricas
   nnunet_trilha_b/     conversão para o formato nnU-Net, splits impostos e exportação das predições
-  avaliacao/           leitura das predições para a Fase 5
+  avaliacao/           leitura única do teste, métricas, bootstrap e tabelas de resultados
   configuracoes/       YAML dos experimentos e artefatos citáveis do nnU-Net (plans, fingerprint, logs)
   medicoes/            medições de VRAM que fixam batch_size
   testes/              suíte pytest
@@ -79,10 +86,15 @@ source 01-ambiente/guarda_ambiente.sh && uv run python \
 
 Regras do protocolo que o código impõe:
 
-- O split é **por imagem**, nunca por paciente: os DICOM são anonimizados e não trazem PatientID.
-  Isso é declarado como limitação.
-- O split é 70/15/15, estratificado, com semente 42. O **teste fica congelado** e só é tocado na
-  avaliação final.
+- Os DICOM são anonimizados e não trazem PatientID.
+  - O split v1 (`02-dados/splits/`) é **por imagem**. Por isso ele deixa fatias do mesmo paciente
+    em lados diferentes, o que é declarado como limitação.
+  - O split v2 (`02-dados/splits/v2/`, Fase 6.1) agrupa as imagens em pseudo-pacientes, montados
+    por similaridade de pixels e por assinatura de aquisição DICOM. Cada grupo vai inteiro para um
+    lado.
+  - O split v1 nunca é sobrescrito.
+- O split é 70/15/15, estratificado, com semente 42.
+- O **teste fica congelado** e é lido uma única vez por modelo, só pelas CLIs de `avaliacao/`.
 - Duplicatas (mesmo hash de PixelData) são removidas antes do split.
 
 ## Como rodar

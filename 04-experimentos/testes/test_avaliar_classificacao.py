@@ -1,0 +1,539 @@
+"""Testes da avaliação da Trilha A no teste congelado (`avaliacao.avaliar_classificacao`) — CLS-04.
+
+O que este módulo prova, e por que cada prova é estrutural
+-----------------------------------------------------------
+O teste congelado é lido UMA vez por modelo, e esta leitura não tem conserto.
+Seis propriedades sustentam a promessa, e cada uma tem teste aqui, porque
+instrução em README não é guarda:
+
+1. o split vem de `dados_avaliacao.carregar_split_de_avaliacao`, nunca de
+   `treinamento.dados` (varredura AST, a recíproca da guarda da D-22);
+2. a segunda execução no mesmo destino é barrada por erro, e não existe opção
+   que a libere;
+3. o limiar vem do checkpoint (D-44) — checkpoint sem limiar é erro;
+4. árvore git suja é recusada ANTES de qualquer registro ser lido (D-13);
+5. a inferência usa a precisão da calibração do limiar, e `--device`
+   divergente é erro;
+6. o externo só existe para a binária (D-61), e a tabela dele não é quebrada
+   por classe.
+
+Por que os checkpoints daqui não são treinados
+----------------------------------------------
+A avaliação consome o CONTRATO do checkpoint, não o laço que o produziu. Cada
+checkpoint é gravado por `laco_classificacao.salvar_checkpoint`, o mesmo
+escritor do treino, sobre uma ResNet-50 de pesos aleatórios: o formato é o
+real, e a suíte não paga uma época de treino por teste. O cache é o sintético
+da Trilha A; um CSV-cópia remarca as seis linhas de validação como `teste` e
+outro, irmão, como `externo`.
+"""
+
+from __future__ import annotations
+
+import ast
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+from avaliacao import avaliar_classificacao as modulo
+from avaliacao.bootstrap import N_REAMOSTRAGENS, NIVEL_CONFIANCA
+from testes.test_modelo_classificacao import gravar_yaml_classificacao
+from treinamento.configuracao import carregar_configuracao
+from treinamento.conjunto_dados import rotulos_da_tarefa  # noqa: F401  (contrato documentado)
+from treinamento.laco_classificacao import salvar_checkpoint
+from treinamento.metricas_classificacao import auc_ovr_macro
+from treinamento.modelo_classificacao import construir_resnet50
+
+SCRIPT = Path(modulo.__file__).resolve()
+REPAMOSTRAGENS_DE_TESTE = 30
+IDS_DE_VALIDACAO = ("91007", "91008", "91009", "91010", "91011", "91012")
+NOMES = {
+    "binaria": ("Normal", "AVC"),
+    "ternaria": ("Normal", "Ischemia", "Bleeding"),
+    "subtipo": ("Ischemia", "Bleeding"),
+}
+N_CLASSES = {"binaria": 2, "ternaria": 3, "subtipo": 2}
+
+
+def _csv_remarcado(origem: Path, destino: Path, novo_split: str) -> None:
+    """Cópia do split com as linhas de validação do cache sintético remarcadas."""
+    with origem.open(encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        colunas = list(leitor.fieldnames or [])
+        linhas = list(leitor)
+    remarcadas = [l for l in linhas if l["id"] in IDS_DE_VALIDACAO]
+    assert len(remarcadas) == len(IDS_DE_VALIDACAO)
+    for linha in remarcadas:
+        linha["split"] = novo_split
+    with destino.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(remarcadas)
+
+
+class Cenario:
+    """Config, cache e repositório git prontos; checkpoints sob demanda."""
+
+    def __init__(self, tmp_path, cache, repositorio):
+        self.tmp_path = tmp_path
+        self.cache = cache
+        self.repositorio = repositorio
+        pasta = tmp_path / "splits"
+        pasta.mkdir()
+        self.csv_interno = pasta / "split_interno.csv"
+        _csv_remarcado(cache.caminho_csv, self.csv_interno, "teste")
+        _csv_remarcado(cache.caminho_csv, pasta / "split_externo.csv", "externo")
+
+    def config(self, tarefa: str):
+        yaml = gravar_yaml_classificacao(self.tmp_path, tarefa, N_CLASSES[tarefa])
+        overrides = [
+            f"saida.raiz={self.cache.raiz_saida}",
+            f"preprocessamento.versao_cache={self.cache.versao}",
+            f"preprocessamento.caminho_split_interno={self.csv_interno}",
+            "treino.device=cpu",
+            "treino.usar_amp=false",
+            "treino.n_workers=0",
+            "treino.batch_size=3",
+        ]
+        return carregar_configuracao(str(yaml), overrides)
+
+    def checkpoint(self, tarefa: str, *, limiar="padrao", extras="cpu", config=None) -> Path:
+        """Checkpoint no formato real do laço. `extras="cpu"` grava a precisão da calibração."""
+        config = config or self.config(tarefa)
+        torch.manual_seed(0)
+        modelo = construir_resnet50(N_CLASSES[tarefa], None)
+        if limiar == "padrao":
+            limiar = None if N_CLASSES[tarefa] == 3 else 0.4
+        destino = self.tmp_path / f"melhor-{tarefa}.pth"
+        extras_gravados = (
+            {"split_calibracao": "validacao", "amp_calibracao": False, "device_calibracao": "cpu"}
+            if extras == "cpu"
+            else None
+        )
+        salvar_checkpoint(
+            destino, modelo=modelo, config=config, nomes_classes=NOMES[tarefa], epoca=3,
+            melhor_auc=0.9, limiar=limiar, commit_git="abc1234",
+            nome_execucao=f"resnet50-{tarefa}-x", extras=extras_gravados,
+        )
+        return destino
+
+    def avaliar(self, tarefa: str, *, split="teste", destino=None, **kwargs):
+        config = kwargs.pop("config", None) or self.config(tarefa)
+        ckpt = kwargs.pop("ckpt", None) or self.checkpoint(tarefa, config=config)
+        return modulo.avaliar(
+            ckpt, config, split=split, destino=destino or self.tmp_path / "avaliado",
+            repositorio=self.repositorio, n_reamostragens=REPAMOSTRAGENS_DE_TESTE, **kwargs,
+        )
+
+
+@pytest.fixture
+def cenario(cache_sintetico_classificacao, repositorio_git, tmp_path):
+    return Cenario(tmp_path, cache_sintetico_classificacao, repositorio_git)
+
+
+def _resultados(raiz_predicoes: Path) -> dict:
+    caminho = raiz_predicoes.parent.parent / "resultados" / raiz_predicoes.name / "resultados.json"
+    return json.loads(caminho.read_text(encoding="utf-8"))
+
+
+def _nomes_chamados(caminho: Path) -> set[str]:
+    nomes: set[str] = set()
+    for no in ast.walk(ast.parse(caminho.read_text(encoding="utf-8"))):
+        if isinstance(no, ast.Call):
+            if isinstance(no.func, ast.Name):
+                nomes.add(no.func.id)
+            elif isinstance(no.func, ast.Attribute):
+                nomes.add(no.func.attr)
+    return nomes
+
+
+def _nomes_definidos(caminho: Path) -> set[str]:
+    return {
+        no.name
+        for no in ast.walk(ast.parse(caminho.read_text(encoding="utf-8")))
+        if isinstance(no, (ast.FunctionDef, ast.ClassDef))
+    }
+
+
+# --- D-22, no sentido avaliacao -> treinamento ---------------------------------
+
+
+def test_split_vem_de_dados_avaliacao():
+    """O único caminho ao teste é o de `avaliacao/`; nenhum outro é conhecido."""
+    chamados = _nomes_chamados(SCRIPT)
+    assert "carregar_split_de_avaliacao" in chamados
+    assert "carregar_split" not in chamados
+    assert "ler_registros" not in chamados
+    importados = {
+        alias.name
+        for no in ast.walk(ast.parse(SCRIPT.read_text(encoding="utf-8")))
+        if isinstance(no, ast.ImportFrom)
+        for alias in no.names
+    }
+    assert "carregar_split" not in importados
+    assert "ler_registros" not in importados
+
+
+def test_metricas_e_bootstrap_sao_importados_nao_reimplementados():
+    definidos = _nomes_definidos(SCRIPT)
+    assert not {"sensibilidade", "especificidade", "auc_binaria", "auc_ovr_macro", "ic_de_metrica"} & definidos
+    assert "ic_de_metrica" in _nomes_chamados(SCRIPT)
+    # As constantes do bootstrap vêm importadas: a Trilha A não pode divergir da B.
+    assert modulo.N_REAMOSTRAGENS == N_REAMOSTRAGENS
+    atribuidos = {
+        alvo.id
+        for no in ast.walk(ast.parse(SCRIPT.read_text(encoding="utf-8")))
+        if isinstance(no, ast.Assign)
+        for alvo in no.targets
+        if isinstance(alvo, ast.Name)
+    }
+    assert not {"N_REAMOSTRAGENS", "NIVEL_CONFIANCA", "METODO"} & atribuidos
+
+
+def test_nao_existe_forcar_nem_limiar_nem_tarefa():
+    parser = modulo.construir_parser()
+    for flag in ("--forcar", "--limiar", "--tarefa"):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["--checkpoint", "x.pth", "--config", "x.yaml", flag, "1"])
+    opcoes = parser.parse_args(["--checkpoint", "x.pth", "--config", "x.yaml"])
+    assert opcoes.split == "teste"
+
+
+def test_split_de_treino_ou_validacao_e_recusado():
+    for split in ("treino", "validacao"):
+        with pytest.raises(ValueError, match="teste"):
+            modulo.exigir_split_da_cli(split)
+    with pytest.raises(SystemExit):
+        modulo.construir_parser().parse_args(
+            ["--checkpoint", "x.pth", "--config", "x.yaml", "--split", "validacao"]
+        )
+
+
+# --- trava de segunda execução --------------------------------------------------
+
+
+def test_segunda_execucao_e_barrada(cenario, monkeypatch):
+    cenario.avaliar("binaria")
+    leituras: list[str] = []
+    original = modulo.carregar_split_de_avaliacao
+    monkeypatch.setattr(
+        modulo, "carregar_split_de_avaliacao",
+        lambda *a, **k: leituras.append("lido") or original(*a, **k),
+    )
+    with pytest.raises(ValueError, match="já foi avaliado"):
+        cenario.avaliar("binaria")
+    assert leituras == [], "a segunda tentativa leu o teste antes de ser barrada"
+
+
+def test_falha_apos_a_leitura_deixa_o_destino_e_barra_a_repeticao(cenario, monkeypatch):
+    """O diretório nasce antes da leitura: uma falha no meio não vira segunda leitura."""
+    def falha(*args, **kwargs):
+        raise RuntimeError("falha simulada depois de iniciar a leitura")
+
+    monkeypatch.setattr(modulo, "carregar_split_de_avaliacao", falha)
+    with pytest.raises(RuntimeError, match="simulada"):
+        cenario.avaliar("binaria")
+    assert (cenario.tmp_path / "avaliado" / "predicoes" / "teste").is_dir()
+    monkeypatch.undo()
+    with pytest.raises(ValueError, match="já foi avaliado"):
+        cenario.avaliar("binaria")
+
+
+# --- limiar e coerência com o checkpoint ------------------------------------------
+
+
+def test_limiar_vem_do_checkpoint(cenario):
+    ckpt = cenario.checkpoint("binaria", limiar=None)
+    with pytest.raises(ValueError, match="limiar"):
+        cenario.avaliar("binaria", ckpt=ckpt)
+    assert not (cenario.tmp_path / "avaliado").exists()
+
+
+def test_limiar_do_checkpoint_chega_ao_artefato(cenario):
+    raiz = cenario.avaliar("binaria")
+    meta = json.loads((raiz / "predicoes.json").read_text(encoding="utf-8"))
+    assert meta["limiar"] == pytest.approx(0.4)
+    assert meta["regra_de_decisao"] == "limiar_na_positiva"
+    assert _resultados(raiz)["limiar"] == pytest.approx(0.4)
+
+
+def test_config_de_outra_tarefa_e_recusada(cenario):
+    ckpt = cenario.checkpoint("binaria")
+    with pytest.raises(ValueError, match="tarefa"):
+        cenario.avaliar("subtipo", ckpt=ckpt)
+
+
+def test_checkpoint_ausente_e_recusado(cenario):
+    with pytest.raises(FileNotFoundError):
+        cenario.avaliar("binaria", ckpt=cenario.tmp_path / "nao-existe.pth")
+
+
+# --- logits ------------------------------------------------------------------------
+
+
+def test_logits_sao_gravados(cenario):
+    raiz = cenario.avaliar("ternaria")
+    with (raiz / "predicoes.csv").open(encoding="utf-8", newline="") as fh:
+        linhas = list(csv.DictReader(fh))
+    colunas = list(linhas[0])
+    assert {"logit_0", "logit_1", "logit_2"} <= set(colunas)
+    assert not {"predito", "classe_predita"} & set(colunas), "só a classe predita não basta"
+    assert len(linhas) == len(IDS_DE_VALIDACAO)
+    _l, rotulos, logits, meta = modulo.ler_predicoes(raiz)
+    assert logits.shape == (len(IDS_DE_VALIDACAO), 3) and logits.dtype == np.float32
+    assert meta["logits_gravados"] is True
+    probabilidades = torch.softmax(torch.from_numpy(logits), dim=1).numpy().astype(np.float64)
+    assert np.allclose(probabilidades.sum(axis=1), 1.0, atol=1e-6)
+    # A AUC one-vs-rest roda sobre o softmax dos logits gravados (não levanta).
+    assert 0.0 <= auc_ovr_macro(rotulos, probabilidades) <= 1.0
+
+
+def test_logit_volta_bit_a_bit_do_csv(cenario):
+    """O CSV grava `repr` do float: o float32 volta exato, e o IC é refazível."""
+    raiz = cenario.avaliar("binaria")
+    _l, _r, logits, _m = modulo.ler_predicoes(raiz)
+    texto = [repr(float(v)) for v in logits.ravel()]
+    assert np.array([float(t) for t in texto], dtype=np.float32).tobytes() == logits.tobytes()
+
+
+# --- tabelas -----------------------------------------------------------------------
+
+
+def test_ternaria_reporta_tres_linhas_mais_macro(cenario):
+    raiz = cenario.avaliar("ternaria")
+    resultado = _resultados(raiz)
+    nomes = [linha["nome"] for linha in resultado["linhas"]]
+    assert nomes == ["Normal", "Ischemia", "Bleeding", modulo.NOME_DA_LINHA_MACRO]
+    assert "OvR" in modulo.NOME_DA_LINHA_MACRO
+    assert resultado["esquema_multiclasse"] == "OvR"
+    assert resultado["limiar"] is None and resultado["regra_de_decisao"] == "argmax"
+    for linha in resultado["linhas"]:
+        assert set(linha["metricas"]) == {"sensibilidade", "especificidade", "auc"}
+    tabela = (raiz.parent.parent / "resultados" / "teste" / "TABELA.md").read_text(encoding="utf-8")
+    assert "Ischemia" in tabela and "OvR" in tabela and "weighted" in tabela
+    # `weighted` só aparece para dizer que NÃO é reportado.
+    assert "sem `weighted`" in tabela
+
+
+def test_binaria_e_subtipo_reportam_uma_linha_global(cenario):
+    for tarefa in ("binaria", "subtipo"):
+        resultado = _resultados(cenario.avaliar(tarefa, destino=cenario.tmp_path / f"saida-{tarefa}"))
+        assert [l["nome"] for l in resultado["linhas"]] == ["global"]
+        assert set(resultado["linhas"][0]["metricas"]) == {"sensibilidade", "especificidade", "auc"}
+
+
+def test_subtipo_declara_bleeding_como_positiva(cenario):
+    raiz = cenario.avaliar("subtipo")
+    tabela = (raiz.parent.parent / "resultados" / "teste" / "TABELA.md").read_text(encoding="utf-8")
+    assert "Bleeding = 1" in tabela
+    assert "isquemia vs. hemorragia" in tabela
+
+
+def test_todas_as_metricas_tem_ic(cenario):
+    for tarefa in ("binaria", "ternaria", "subtipo"):
+        resultado = _resultados(cenario.avaliar(tarefa, destino=cenario.tmp_path / f"s-{tarefa}"))
+        celulas = [m for l in resultado["linhas"] for m in l["metricas"].values()]
+        celulas += list(resultado["acuracia"].values())
+        assert celulas, tarefa
+        for celula in celulas:
+            assert {"valor", "inferior", "superior"} <= set(celula), (tarefa, celula)
+            assert celula["inferior"] <= celula["superior"]
+            assert celula["n_descartes"] == 0, "estratificação evita réplica sem classe"
+        assert resultado["bootstrap"]["n_reamostragens"] == REPAMOSTRAGENS_DE_TESTE
+        assert resultado["bootstrap"]["nivel_confianca"] == NIVEL_CONFIANCA
+        assert resultado["bootstrap"]["unidade_de_reamostragem"] == "imagem"
+
+
+def test_acuracia_nomeia_a_regra(cenario):
+    binaria = _resultados(cenario.avaliar("binaria"))
+    assert list(binaria["acuracia"]) == ["acuracia_no_limiar_0.40"]
+    ternaria = _resultados(cenario.avaliar("ternaria", destino=cenario.tmp_path / "t"))
+    assert list(ternaria["acuracia"]) == ["acuracia_argmax"]
+    for resultado in (binaria, ternaria):
+        assert "acuracia" not in {m for l in resultado["linhas"] for m in l["metricas"]}
+        assert "acuracia" not in resultado["acuracia"]
+    assert modulo.nome_da_acuracia(0.14) == "acuracia_no_limiar_0.14"
+    assert modulo.nome_da_acuracia(None) == "acuracia_argmax"
+
+
+def test_calculo_conhecido_de_sensibilidade_e_especificidade():
+    """10 negativos (8 TN, 2 FP) e 10 positivos (7 TP, 3 FN) no limiar 0,5."""
+    rotulos = np.array([0] * 10 + [1] * 10)
+    logits = np.zeros((20, 2), dtype=np.float32)
+    logits[:8, 0] = 2.0  # TN
+    logits[8:10, 1] = 2.0  # FP
+    logits[10:17, 1] = 2.0  # TP
+    logits[17:, 0] = 2.0  # FN
+    resultado = modulo.calcular_resultados(
+        rotulos, logits, nomes_classes=("Normal", "AVC"), limiar=0.5, n_reamostragens=200
+    )
+    metricas = resultado["linhas"][0]["metricas"]
+    assert metricas["sensibilidade"]["valor"] == pytest.approx(0.7)
+    assert metricas["especificidade"]["valor"] == pytest.approx(0.8)
+    assert metricas["sensibilidade"]["inferior"] <= 0.7 <= metricas["sensibilidade"]["superior"]
+    assert resultado["acuracia"]["acuracia_no_limiar_0.50"]["valor"] == pytest.approx(0.75)
+    assert resultado["matriz_de_confusao"] == [[8, 2], [3, 7]]
+
+
+def test_logits_de_forma_errada_levantam():
+    with pytest.raises(ValueError, match="forma"):
+        modulo.calcular_resultados(
+            [0, 1], np.zeros((2, 3)), nomes_classes=("a", "b"), limiar=0.5
+        )
+
+
+# --- externo (D-61) ---------------------------------------------------------------
+
+
+def test_externo_so_na_binaria(cenario):
+    for tarefa in ("ternaria", "subtipo"):
+        with pytest.raises(ValueError, match="externo"):
+            cenario.avaliar(tarefa, split="externo", destino=cenario.tmp_path / f"e-{tarefa}")
+    assert not list(cenario.tmp_path.glob("e-*"))
+
+    raiz = cenario.avaliar("binaria", split="externo", destino=cenario.tmp_path / "e-binaria")
+    resultado = _resultados(raiz)
+    assert resultado["identificacao"]["split"] == "externo"
+    # Nunca quebrada por classe: uma única linha, sem coluna de classe no CSV.
+    assert [l["nome"] for l in resultado["linhas"]] == ["global"]
+    caminho_csv = raiz.parent.parent / "resultados" / "externo" / "resultados.csv"
+    with caminho_csv.open(encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        assert "classe" not in leitor.fieldnames
+        assert {linha["linha"] for linha in leitor} == {"global"}
+    tabela = (raiz.parent.parent / "resultados" / "externo" / "TABELA.md").read_text(encoding="utf-8")
+    assert "sem quebra por classe" in tabela and "D-61" in tabela
+
+
+def test_externo_le_o_csv_irmao_do_interno(cenario):
+    config = cenario.config("binaria")
+    caminho = modulo.caminho_do_split(config, "externo", cenario.repositorio)
+    assert caminho == cenario.csv_interno.with_name("split_externo.csv")
+    assert modulo.caminho_do_split(config, "teste", cenario.repositorio) == cenario.csv_interno
+
+
+# --- D-13: árvore limpa -----------------------------------------------------------
+
+
+def test_arvore_suja_e_recusada(cenario, monkeypatch):
+    """Árvore suja para a execução ANTES de qualquer registro do teste ser lido."""
+    (cenario.repositorio / "nao_rastreado.py").write_text("x = 1\n", encoding="utf-8")
+    chamadas: list[str] = []
+
+    def espiao(caminho, split):
+        chamadas.append(split)
+        raise AssertionError("o teste congelado foi lido com a árvore suja")
+
+    monkeypatch.setattr(modulo, "carregar_split_de_avaliacao", espiao)
+    config = cenario.config("binaria")
+    with pytest.raises(RuntimeError) as erro:
+        modulo.avaliar(
+            cenario.tmp_path / "inexistente.pth", config,
+            destino=cenario.tmp_path / "saida-suja", repositorio=cenario.repositorio,
+        )
+    assert "nao_rastreado.py" in str(erro.value)
+    assert chamadas == []
+    assert not (cenario.tmp_path / "saida-suja").exists()
+
+
+def test_proveniencia_registra_arvore_limpa_e_commit(cenario):
+    raiz = cenario.avaliar("binaria")
+    meta = json.loads((raiz / "predicoes.json").read_text(encoding="utf-8"))
+    assert meta["arvore_suja_avaliacao"] is False
+    assert len(meta["commit_git_avaliacao"]) >= 7
+    assert meta["commit_git_treino"] == "abc1234"
+    assert meta["checkpoint_sha256"] and meta["sha256_split"]
+    assert _resultados(raiz)["proveniencia_das_metricas"]["arvore_suja"] is False
+
+
+# --- precisão da calibração (T-06-16) ---------------------------------------------
+
+
+def test_precisao_igual_a_da_calibracao(cenario):
+    # Checkpoint novo: a precisão sai de `device_calibracao`/`amp_calibracao`.
+    raiz = cenario.avaliar("binaria")
+    meta = json.loads((raiz / "predicoes.json").read_text(encoding="utf-8"))
+    assert (meta["device"], meta["amp"], meta["origem_da_precisao"]) == ("cpu", False, "checkpoint")
+    assert (meta["device_calibracao"], meta["amp_calibracao"]) == ("cpu", False)
+    assert "device `cpu`" in (
+        raiz.parent.parent / "resultados" / "teste" / "TABELA.md"
+    ).read_text(encoding="utf-8")
+
+
+def test_checkpoint_anterior_usa_a_configuracao_gravada(cenario):
+    # Execuções de 18-19/11: sem `amp_calibracao`; vale `treino.usar_amp`/`device`.
+    ckpt = cenario.checkpoint("binaria", extras=None)
+    raiz = cenario.avaliar("binaria", ckpt=ckpt)
+    meta = json.loads((raiz / "predicoes.json").read_text(encoding="utf-8"))
+    assert (meta["device"], meta["amp"]) == ("cpu", False)
+    assert meta["origem_da_precisao"] == "configuracao_gravada"
+    assert meta["device_calibracao"] is None
+
+
+def test_precisao_da_configuracao_gravada_em_cuda(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    ckpt = {"configuracao": {"treino": {"device": "cuda", "usar_amp": True}}}
+    precisao = modulo.resolver_precisao(ckpt, None)
+    assert (precisao.device, precisao.amp, precisao.origem) == ("cuda", True, "configuracao_gravada")
+    # AMP só vale em cuda: `usar_amp` em cpu é efetivamente desligado.
+    ckpt_cpu = {"configuracao": {"treino": {"device": "cpu", "usar_amp": True}}}
+    assert modulo.resolver_precisao(ckpt_cpu, None).amp is False
+    # O checkpoint novo manda sobre a configuração.
+    ckpt_novo = {
+        "device_calibracao": "cuda", "amp_calibracao": False,
+        "configuracao": {"treino": {"device": "cpu", "usar_amp": True}},
+    }
+    precisao = modulo.resolver_precisao(ckpt_novo, "cuda:0")
+    assert (precisao.device, precisao.amp, precisao.origem) == ("cuda", False, "checkpoint")
+
+
+def test_device_diferente_do_da_calibracao_e_recusado(cenario):
+    with pytest.raises(ValueError, match="calibra"):
+        cenario.avaliar("binaria", device="cuda")
+    assert not (cenario.tmp_path / "avaliado").exists()
+
+
+def test_calibracao_em_cuda_sem_cuda_e_recusada(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    ckpt = {"device_calibracao": "cuda", "amp_calibracao": True, "configuracao": {}}
+    with pytest.raises(ValueError, match="CUDA"):
+        modulo.resolver_precisao(ckpt, None)
+
+
+def test_checkpoint_sem_precisao_alguma_e_recusado():
+    with pytest.raises(ValueError, match="precisão"):
+        modulo.resolver_precisao({"configuracao": {"treino": {}}}, None)
+
+
+# --- --so-metricas: refazer tabelas sem ler o teste ---------------------------------
+
+
+def test_so_metricas_nao_le_o_teste_nem_sobrescreve(cenario, monkeypatch, capsys):
+    raiz = cenario.avaliar("binaria")
+    resultados = raiz.parent.parent / "resultados" / "teste"
+    with pytest.raises(ValueError, match="não sobrescreve"):
+        modulo.principal(
+            ["--checkpoint", str(cenario.tmp_path / "melhor-binaria.pth"), "--config", "x.yaml",
+             "--destino", str(cenario.tmp_path / "avaliado"), "--so-metricas"]
+        )
+    antigo = (resultados / "resultados.json").read_text(encoding="utf-8")
+    for arquivo in resultados.iterdir():
+        arquivo.unlink()
+    resultados.rmdir()
+
+    def proibido(*args, **kwargs):
+        raise AssertionError("--so-metricas leu o split de avaliação")
+
+    monkeypatch.setattr(modulo, "carregar_split_de_avaliacao", proibido)
+    codigo = modulo.principal(
+        ["--checkpoint", str(cenario.tmp_path / "melhor-binaria.pth"), "--config", "x.yaml",
+         "--destino", str(cenario.tmp_path / "avaliado"), "--so-metricas"]
+    )
+    assert codigo == 0
+    novo = json.loads((resultados / "resultados.json").read_text(encoding="utf-8"))
+    anterior = json.loads(antigo)
+    assert novo["linhas"] == anterior["linhas"] and novo["acuracia"] == anterior["acuracia"]
+    assert "Trilha A" in capsys.readouterr().out

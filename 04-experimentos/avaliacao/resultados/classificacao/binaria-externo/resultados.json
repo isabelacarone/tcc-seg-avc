@@ -1,0 +1,106 @@
+{
+  "linhas": [
+    {
+      "nome": "global",
+      "metricas": {
+        "sensibilidade": {
+          "valor": 0.9,
+          "inferior": 0.8285714285714286,
+          "superior": 0.9571428571428572,
+          "n_descartes": 0
+        },
+        "especificidade": {
+          "valor": 0.9384615384615385,
+          "inferior": 0.8923076923076924,
+          "superior": 0.9769230769230769,
+          "n_descartes": 0
+        },
+        "auc": {
+          "valor": 0.9810989010989012,
+          "inferior": 0.962857142857143,
+          "superior": 0.9936263736263736,
+          "n_descartes": 0
+        }
+      }
+    }
+  ],
+  "acuracia": {
+    "acuracia_no_limiar_0.14": {
+      "valor": 0.925,
+      "inferior": 0.89,
+      "superior": 0.96,
+      "n_descartes": 0
+    }
+  },
+  "matriz_de_confusao": [
+    [
+      122,
+      8
+    ],
+    [
+      7,
+      63
+    ]
+  ],
+  "contagens_verdadeiras": [
+    130,
+    70
+  ],
+  "regra_de_decisao": "limiar_na_positiva",
+  "limiar": 0.14,
+  "identificacao": {
+    "tarefa": "binaria",
+    "split": "externo",
+    "n_imagens": 200,
+    "nomes_classes": [
+      "Normal",
+      "AVC"
+    ],
+    "device": "cuda",
+    "amp": true
+  },
+  "bootstrap": {
+    "n_reamostragens": 2000,
+    "metodo": "percentil",
+    "nivel_confianca": 0.95,
+    "unidade_de_reamostragem": "imagem",
+    "semente": 42,
+    "estratificado_por": "rotulo_verdadeiro"
+  },
+  "proveniencia_das_predicoes": {
+    "tarefa": "binaria",
+    "nomes_classes": [
+      "Normal",
+      "AVC"
+    ],
+    "n_classes": 2,
+    "split": "externo",
+    "n_imagens": 200,
+    "limiar": 0.14,
+    "regra_de_decisao": "limiar_na_positiva",
+    "logits_gravados": true,
+    "device": "cuda",
+    "amp": true,
+    "origem_da_precisao": "configuracao_gravada",
+    "device_calibracao": null,
+    "amp_calibracao": null,
+    "batch_size": 12,
+    "semente": 42,
+    "checkpoint": "D:\\tcc-runs\\resnet50-binaria-20261118-224933\\melhor.pth",
+    "checkpoint_sha256": "630623be51739fc5b36b46cdb5b5cb31718d540c837c396c65fbca6021979eb0",
+    "epoca_do_checkpoint": 32,
+    "nome_execucao": "resnet50-binaria-20261118-224933",
+    "commit_git_treino": "b93eed885c02f5f699d66fca5efa00a7675a400a",
+    "commit_git_avaliacao": "d03cfd559946f79025440b8425e3ec0120a7141d",
+    "arvore_suja_avaliacao": false,
+    "versao_torch": "2.14.1+cu130",
+    "caminho_split": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\split_externo.csv",
+    "sha256_split": "999fc3535c72520b376019f95d4c2b8d76eb6ee4964e06562292c2ee6818a770",
+    "gerado_em": "2026-12-01T17:17:18+00:00"
+  },
+  "proveniencia_das_metricas": {
+    "commit_git": "d03cfd559946f79025440b8425e3ec0120a7141d",
+    "arvore_suja": false,
+    "gerado_em": "2026-12-01T17:17:26+00:00"
+  }
+}

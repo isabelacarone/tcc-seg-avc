@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_plan
-stopped_at: Phase 05 complete (3/3) — ready to discuss Phase 06
-last_updated: 2026-12-01T14:13:12.248Z
-last_activity: 2026-12-01 -- Phase 05 concluída e verificada (passed)
+status: executing
+stopped_at: Phase 06.1 context gathered
+last_updated: "2026-12-02T11:59:00.333Z"
+last_activity: 2026-12-02 -- Phase 06.1 planning complete
 progress:
-  total_phases: 7
-  completed_phases: 5
-  total_plans: 31
-  completed_plans: 27
-  percent: 57
+  total_phases: 8
+  completed_phases: 6
+  total_plans: 49
+  completed_plans: 31
+  percent: 63
 ---
 
 # Project State
@@ -21,13 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-10)
 
 **Core value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
-**Current focus:** Phase 06 — trilha a classifica o resnet 50
+**Current focus:** Phase 06 — Trilha A, Classificação ResNet-50
 
 ## Current Position
 
 Phase: 06
-Plan: Not started
-Status: Ready to plan
+Plan: 06-04 concluído (Phase 06 4/4); próximo: /gsd-discuss-phase 06.1
+Phase 6 (branch feature/fase-06-..., já com a master da Phase 05 mergeada em 2026-12-01; o 05-02 que o 06-04 esperava está disponível): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); 06-03 concluido em 2026-11-30 (tres treinos de 18-19/11 conferidos de forma independente e aprovados: binaria AUC val 0,9932 ep 32, ternaria 0,9938 ep 29, subtipo 0,9979 ep 36; arvore suja so com o .docx, aceita); proximo: 06-04, que espera o 05-02 e a revisao do PLAN (pendencia de arvore limpa e precisao da calibracao)
+Status: Ready to execute
         **Phase 05 CONCLUÍDA e verificada em 2026-12-01:** 4/4 critérios e 17/17
         verdades (`05-VERIFICATION.md`, status passed); revisão de código com 0
         críticos, 8 warnings e 4 infos, nenhum mudando número (`05-REVIEW.md`).
@@ -115,7 +116,7 @@ Status: Ready to plan
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-12-01 -- Phase 05 concluída e verificada (passed)
+Last activity: 2026-12-02 -- Phase 06.1 planning complete
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -127,7 +128,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [█████████░] 87%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -174,6 +175,10 @@ Progress: [█████████░] 87%
 | Phase 05 P03 | 19 s de avaliação (Tasks 1-2 em 2026-12-01) | 3 tasks | 7 files |
 
 ## Accumulated Context
+
+### Roadmap Evolution
+
+- Phase 06.1 inserted after Phase 6: Protocolo v2 (split agrupado por pseudo-paciente). A auditoria independente do 06-04, feita em 2026-12-01, achou vazamento entre pacientes: 193/994 imagens do teste têm gêmeo r>=0,95 no treino, com 0 erros nelas; 33/200 imagens externas têm gêmeo no treino, e 3 pares do mesmo paciente foram confirmados visualmente. A pesquisadora decidiu pelo caminho B (re-split agrupado e retreino com os mesmos YAMLs). Gate: se o critério de pseudo-paciente não for confiável, cair para o caminho A (manter o split e declarar a sensibilidade). Não reler o teste v1; tau calibrado só em treino/val. (URGENT)
 
 ### Decisions
 
@@ -230,10 +235,12 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-03: `metricas.componentes_do_dice` é a fonte única de 2|P∩R| e |P|+|R|; dice_binario e dice_agregado refatorados sobre ela sem mudar nenhum número
 - [Phase 05]: 05-03: IC pareado do Dice agregado por `bootstrap.ic_de_metrica` sobre os índices das imagens (mesmo sorteio para os dois modelos), porque `ic_percentil_pareado` só serve a diferença de médias
 - [Phase 05]: 05-03: conferência AVAL-05 aprovada pela pesquisadora (N efetivo junto de toda distância; "não é evidência de superioridade"; bootstrap por imagem subestima a largura do IC sem PatientID)
+- [Phase 06]: Caminho B: split v2 agrupado por pseudo-paciente e retreino dos 5 modelos com os mesmos YAMLs (Phase 06.1); números v1 do 06-04 viram análise secundária — Auditoria do 06-04 achou vazamento entre pacientes no split por imagem (193/994 do teste com gêmeo no treino, 0 erros nelas; externo também contaminado)
 
 ### Pending Todos
 
-None yet.
+Lista viva em `.planning/todos/pending/` (`/gsd-capture --list`); desde 2026-11-30 o STATE não é atualizado a cada captura.
+A `grade-declarativa-preprocessamento.md` que ainda aparece lá já foi resolvida na branch `feature/guarda-declarativa-preprocessamento` e sai quando ela for mergeada.
 
 ### Blockers/Concerns
 
@@ -269,6 +276,10 @@ None yet.
 | Date | Slug | What | Commit |
 |------|------|------|--------|
 | 2026-11-11 | backup-ssd | Backup verificado para SSD versionado em `01-ambiente/backup-ssd.ps1` + estratégia de três pernas e evidência do sync no `AMBIENTE.md` | `a377afb` |
+| 2026-11-30 | calibracao-declara-precisao | Calibração da Trilha A grava split, AMP/device e as duas acurácias (JSON e `melhor.pth`) | `c45809f`, `6876dc6` |
+| 2026-11-30 | arvore-limpa-na-avaliacao | 06-04 exige árvore limpa, precisão da calibração e acurácia com regra; 05-01 exige árvore limpa (branch `feature/plano-05-01-arvore-limpa`) | `c5eab80`, `bc8d8cf` |
+| 2026-11-30 | guarda-declarativa-preprocessamento | `ConfiguracaoPreprocessamento` recusa override de `limiar_diferenca`/`hu_minimo`/`hu_maximo` (branch `feature/guarda-declarativa-preprocessamento`) | `ef48232`, `fbdf8be`, `6ab1985` |
+| 2026-11-30 | custo-gsd-capture | `/gsd-capture` lê só o workflow do modo e não abre o STATE; patch durável no `sync-gsd.ps1` (configuração global, fora do git) | — |
 
 ## Deferred Items
 
@@ -280,6 +291,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-01T13:50:49.000Z
-Stopped at: Completed 05-03-PLAN.md; Phase 05 com 3/3 planos, aguardando revisão de código e verificação
-Resume file: None
+Last session: 2026-12-01T22:04:17.585Z
+Stopped at: Phase 06.1 context gathered
+Resume file: .planning/phases/06.1-protocolo-v2-split-agrupado-por-pseudo-paciente/06.1-CONTEXT.md

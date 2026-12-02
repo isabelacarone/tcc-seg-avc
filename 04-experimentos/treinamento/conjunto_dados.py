@@ -48,7 +48,7 @@ artigo.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -416,3 +416,142 @@ class AmostradorBalanceado(Sampler[int]):
         indices = [*self._positivos, *(self._negativos[i] for i in sorted(sorteadas))]
         ordem = gerador.permutation(len(indices))
         return iter([indices[i] for i in ordem])
+
+
+# ---------------------------------------------------------------------------
+# Trilha A — classificação (D-60, D-62). Irmãos de `ConjuntoSegmentacao`; nada
+# acima desta linha foi alterado pela Phase 6.
+# ---------------------------------------------------------------------------
+
+TAREFAS: tuple[str, ...] = ("binaria", "ternaria", "subtipo")
+
+_MAPAS_DA_TAREFA: dict[str, dict[str, int]] = {
+    "ternaria": {"Normal": 0, "Ischemia": 1, "Bleeding": 2},
+    # D-60: subtipo é isquemia vs. hemorragia; Normal não entra.
+    "subtipo": {"Ischemia": 0, "Bleeding": 1},
+}
+
+
+def rotulos_da_tarefa(
+    registros: Sequence[RegistroSplit], tarefa: str
+) -> tuple[list[RegistroSplit], list[int], tuple[str, ...]]:
+    """Registros, rótulos e nomes de classe de uma tarefa da Trilha A. Pura.
+
+    Os três saem JUNTOS de propósito: a tarefa `subtipo` REMOVE registros
+    (D-60), e separar o filtro da rotulagem os deixaria desalinhados por um
+    descuido de índice — sem erro, com rótulos trocados.
+
+    - `binaria`: todos; o rótulo é o `rotulo` 0/1 do CSV; classes `(Normal, AVC)`.
+    - `ternaria`: todos; `Normal=0, Ischemia=1, Bleeding=2`.
+    - `subtipo`: só `Ischemia` e `Bleeding`; `Ischemia=0, Bleeding=1`.
+    """
+    if tarefa not in TAREFAS:
+        raise ValueError(f"tarefa deve ser uma de {list(TAREFAS)}; recebido {tarefa!r}")
+    if tarefa == "binaria":
+        selecionados = list(registros)
+        return selecionados, [int(reg.rotulo) for reg in selecionados], ("Normal", "AVC")
+    mapa = _MAPAS_DA_TAREFA[tarefa]
+    ignoradas = {CLASSE_NEGATIVA} if tarefa == "subtipo" else set()
+    desconhecidas = sorted({reg.classe for reg in registros} - set(mapa) - ignoradas)
+    if desconhecidas:
+        raise ValueError(f"classes fora do mapa da tarefa {tarefa!r}; recebido {desconhecidas}")
+    selecionados = [reg for reg in registros if reg.classe in mapa]
+    return selecionados, [mapa[reg.classe] for reg in selecionados], tuple(mapa)
+
+
+def pesos_de_classe(rotulos_de_treino: Sequence[int], n_classes: int) -> list[float]:
+    """Pesos inversos à frequência, normalizados para média 1.
+
+    Recebe SÓ os rótulos de treino: calcular sobre a base inteira vazaria o
+    teste congelado para dentro do treino (regra registrada em `perdas.py`).
+    Uma classe ausente do treino é erro — o peso seria infinito.
+    """
+    contagens = np.bincount(
+        np.asarray(rotulos_de_treino, dtype=np.int64), minlength=n_classes
+    )
+    if contagens.shape[0] != n_classes or (contagens == 0).any():
+        raise ValueError(
+            f"toda classe precisa aparecer no treino; contagens recebidas {contagens.tolist()}"
+        )
+    inversos = contagens.sum() / (n_classes * contagens.astype(np.float64))
+    return (inversos / inversos.mean()).tolist()
+
+
+class ConjuntoClassificacao(Dataset):
+    """`Dataset` da Trilha A: canais normalizados + alvo escalar, sem máscara.
+
+    Ordem do `__getitem__`: `np.load(hu)` → (treino) `aumentar_par` →
+    `montar_canais(hu, janelas)` → `normalizar` → tensor. Mesma justificativa
+    física de `ConjuntoSegmentacao` para aumentar sobre HU.
+
+    `aumentar_par` exige uma máscara e não é alterado; passamos uma máscara
+    nula e a descartamos. A máscara do cache NUNCA é lida.
+
+    A normalização é INJETADA (`normalizar`), não importada de
+    `modelo_classificacao`: este módulo não passa a depender de torchvision.
+    O conjunto nunca lê o CSV (D-22): recebe registros de `carregar_split`.
+    """
+
+    def __init__(
+        self,
+        registros: Sequence[RegistroSplit],
+        rotulos: Sequence[int],
+        raiz_cache: Path,
+        janelas: ConfiguracaoJanelas,
+        *,
+        normalizar: Callable[[np.ndarray], np.ndarray],
+        augmentacao: ConfiguracaoAugmentacao | None = None,
+    ) -> None:
+        if not registros:
+            raise ValueError("conjunto vazio: nenhum registro de split recebido")
+        if len(registros) != len(rotulos):
+            raise ValueError(
+                f"registros e rótulos desalinhados; recebido {len(registros)} e {len(rotulos)}"
+            )
+        self._registros = list(registros)
+        self._rotulos = [int(r) for r in rotulos]
+        self._raiz_cache = Path(raiz_cache)
+        self._janelas = janelas
+        self._normalizar = normalizar
+        self._augmentacao = augmentacao
+
+    def __len__(self) -> int:
+        return len(self._registros)
+
+    def _validar_forma(self, arranjo: np.ndarray, caminho: Path) -> None:
+        """Falha fechada (D-18), como na irmã de segmentação."""
+        if arranjo.ndim != 2 or arranjo.shape[0] != arranjo.shape[1]:
+            raise ValueError(
+                f"esperado array 2D quadrado em {caminho}; recebido shape {arranjo.shape}"
+            )
+
+    def __getitem__(self, indice: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Devolve `(C, H, W) float32` e alvo `int64` escalar."""
+        registro = self._registros[indice]
+        caminho_hu = resolver_contido(
+            self._raiz_cache,
+            registro.caminho_hu,
+            descricao=f"caminho_hu do registro {registro.id!r}",
+        )
+        hu = np.load(caminho_hu).astype(np.float32)
+        self._validar_forma(hu, caminho_hu)
+        if self._augmentacao is not None:
+            hu, _ = aumentar_par(
+                hu,
+                np.zeros(hu.shape, dtype=np.uint8),
+                gerador=self._gerador(indice),
+                p_flip=self._augmentacao.p_flip,
+                p_rotacao=self._augmentacao.p_rotacao,
+                graus_max=self._augmentacao.graus_max,
+                p_escala=self._augmentacao.p_escala,
+                escala_max=self._augmentacao.escala_max,
+            )
+        canais = self._normalizar(montar_canais(hu, self._janelas))
+        return (
+            torch.from_numpy(np.ascontiguousarray(canais, dtype=np.float32)),
+            torch.tensor(self._rotulos[indice], dtype=torch.int64),
+        )
+
+    def _gerador(self, indice: int) -> np.random.Generator:
+        """Mesmo RNG derivado do worker de `ConjuntoSegmentacao._gerador`."""
+        return np.random.default_rng([torch.initial_seed() % 2**32, indice])

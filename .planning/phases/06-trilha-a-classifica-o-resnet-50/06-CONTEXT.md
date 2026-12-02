@@ -80,6 +80,8 @@ pode contorná-la**. A leitura do teste acontece exclusivamente pelo ponto de en
   calibração de HU entre aparelhos. Se o canal 2 se mostrar ruído na prática, isso é achado a
   reportar, não defeito a esconder.
   O valor entra no YAML versionado (D-11), nunca no código.
+  **Variante "treinar com A e com B e comparar a AUC de validação": recusada pela usuária em
+  18/11/2026** (resposta literal: "Recuso"). O plano 06-03 treina só com a *stroke window*.
 
 - **PENDENTE-06A (FECHADA por D-65A):** o registro de como a decisão foi estreitada — é
   mudança de protocolo, não detalhe de implementação. A pesquisa de 16/11 estreitou o espaço e

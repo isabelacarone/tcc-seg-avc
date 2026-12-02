@@ -89,6 +89,21 @@ def test_funcao_de_avaliacao_le_teste_e_externo(tmp_path):
         carregar_split_de_avaliacao(caminho, "treino")
 
 
+def test_carregar_split_de_avaliacao_externo():
+    """D-61: o split externo carrega as 200 imagens da External_Test.
+
+    Lê só o CSV (metadados), nunca uma imagem. A função já aceitava "externo";
+    faltava a prova sobre o arquivo real.
+    """
+    caminho = (
+        Path(__file__).resolve().parents[2] / "02-dados" / "splits" / "split_externo.csv"
+    )
+    registros = carregar_split_de_avaliacao(caminho, "externo")
+    assert len(registros) == 200
+    assert {reg.split for reg in registros} == {"externo"}
+    assert sum(reg.rotulo for reg in registros) == 70
+
+
 def test_nenhum_modulo_de_treinamento_importa_avaliacao():
     """A guarda que não depende de ninguém ler a docstring (D-22)."""
     modulos = sorted(PASTA_TREINAMENTO.glob("*.py"))

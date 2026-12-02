@@ -379,3 +379,92 @@ def test_precondicoes_dos_blocos_novos_citam_o_valor(override, trecho):
     with pytest.raises(ValueError) as erro:
         carregar_configuracao(YAML_REFERENCIA, overrides=[override])
     assert trecho in str(erro.value)
+
+
+# ---------------------------------------------------------------------------
+# Phase 6 (D-62/D-63, D-64): recursão de `_construir` em Optional e em listas.
+# Os valores de janela abaixo são arbitrários de propósito — a terceira janela
+# do protocolo (D-65A) só entra em YAML no plano 06-03.
+# ---------------------------------------------------------------------------
+
+from dataclasses import dataclass as _dataclass  # noqa: E402
+
+from treinamento.configuracao import Janela, _construir  # noqa: E402
+
+
+@_dataclass(frozen=True)
+class _Item:
+    nome: str
+    valor: int
+
+    def __post_init__(self) -> None:
+        if self.valor <= 0:
+            raise ValueError(f"valor deve ser > 0; recebido {self.valor}")
+
+
+@_dataclass(frozen=True)
+class _ComLista:
+    itens: list[_Item]
+    numeros: list[int]
+    opcionais: list[_Item] | None = None
+
+
+def test_terceira_janela_vira_dataclass():
+    dados = carregar_yaml(YAML_REFERENCIA)
+    dados["janela"]["terceira"] = {"centro": 100, "largura": 50}
+    config = construir_configuracao(dados)
+    assert isinstance(config.janela.terceira, Janela)
+    assert config.janela.terceira == Janela(centro=100, largura=50)
+
+
+def test_terceira_janela_ausente_e_none():
+    assert carregar_configuracao(YAML_REFERENCIA).janela.terceira is None
+
+
+def test_terceira_janela_valida_largura():
+    dados = carregar_yaml(YAML_REFERENCIA)
+    dados["janela"]["terceira"] = {"centro": 100, "largura": 0}
+    with pytest.raises(ValueError, match=r"recebido 0"):
+        construir_configuracao(dados)
+
+
+def _carregar_com_lista(tmp_path, texto):
+    caminho = tmp_path / "lista.yaml"
+    caminho.write_text(texto, encoding="utf-8")
+    return _construir(_ComLista, carregar_yaml(caminho), "")
+
+
+def test_lista_de_dataclasses_vira_dataclass(tmp_path):
+    config = _carregar_com_lista(
+        tmp_path,
+        "itens:\n  - {nome: a, valor: 1}\n  - {nome: b, valor: 2}\n"
+        "numeros: [1, 2]\nopcionais:\n  - {nome: c, valor: 3}\n",
+    )
+    assert all(isinstance(item, _Item) for item in config.itens)
+    assert config.itens[1] == _Item(nome="b", valor=2)
+    assert isinstance(config.opcionais[0], _Item)
+
+
+def test_lista_de_dataclasses_valida_cada_item(tmp_path):
+    with pytest.raises(ValueError, match=r"recebido -5"):
+        _carregar_com_lista(
+            tmp_path,
+            "itens:\n  - {nome: a, valor: 1}\n  - {nome: b, valor: -5}\nnumeros: []\n",
+        )
+    with pytest.raises(ValueError, match=r"itens\[1\]"):
+        _carregar_com_lista(
+            tmp_path,
+            "itens:\n  - {nome: a, valor: 1}\n  - {nome: b, extra: 1}\nnumeros: []\n",
+        )
+
+
+def test_lista_de_dataclasses_exige_lista(tmp_path):
+    with pytest.raises(ValueError, match=r"recebido dict"):
+        _carregar_com_lista(tmp_path, "itens: {nome: a, valor: 1}\nnumeros: []\n")
+
+
+def test_lista_de_escalares_intacta(tmp_path):
+    config = _carregar_com_lista(tmp_path, "itens: []\nnumeros: [3, 4]\n")
+    assert config.numeros == [3, 4]
+    assert all(type(n) is int for n in config.numeros)
+    assert config.opcionais is None

@@ -279,14 +279,6 @@ def cache_sintetico(tmp_path):
     - **`esperado` e calculado** da geometria dos retangulos, nunca literal — a
       fixture nao pode discordar de si mesma.
     """
-    from preprocessamento.materializar import raiz_do_cache
-    from treinamento.dados import RegistroSplit
-    from treinamento.imagem import HU_MINIMO
-
-    raiz_saida = tmp_path / "saida"
-    raiz_cache = raiz_do_cache(raiz_saida, VERSAO_CACHE_SINTETICO)
-    raiz_cache.mkdir(parents=True, exist_ok=True)
-
     # (id, grupo, classe, rotulo, split, retangulo) — retangulo None = sem lesao.
     # Lados feios de proposito; area redonda nao prova conta nenhuma.
     especificacao = (
@@ -299,6 +291,19 @@ def cache_sintetico(tmp_path):
         ("90007", "Normal", "Normal", 0, "validacao", None),
         ("90008", "Normal", "Normal", 0, "validacao", None),
     )
+
+    return _construir_cache_sintetico(tmp_path, especificacao)
+
+
+def _construir_cache_sintetico(tmp_path, especificacao):
+    """Materializa o cache sintetico descrito por `especificacao` (ver `cache_sintetico`)."""
+    from preprocessamento.materializar import raiz_do_cache
+    from treinamento.dados import RegistroSplit
+    from treinamento.imagem import HU_MINIMO
+
+    raiz_saida = tmp_path / "saida"
+    raiz_cache = raiz_do_cache(raiz_saida, VERSAO_CACHE_SINTETICO)
+    raiz_cache.mkdir(parents=True, exist_ok=True)
 
     area_do_pixel_mm2 = SPACING_SINTETICO_LINHA * SPACING_SINTETICO_COLUNA
     total_de_pixels = LADO_SINTETICO * LADO_SINTETICO
@@ -387,6 +392,33 @@ def cache_sintetico(tmp_path):
         caminho_csv=caminho_csv,
         esperado=esperado,
     )
+
+
+
+@pytest.fixture
+def cache_sintetico_classificacao(tmp_path):
+    """Cache sintetico da Trilha A: 2 imagens de cada classe em treino e em validacao.
+
+    Mesmo principio da `cache_sintetico` — compoe o mesmo construtor, nunca o
+    layout a mao. As tres classes aparecem nos DOIS splits porque a AUC de
+    validacao (criterio de parada da Trilha A) nao existe se faltar uma classe,
+    e a tarefa de subtipo precisa de Ischemia e Bleeding em cada lado.
+    """
+    especificacao = (
+        ("91001", "Normal", "Normal", 0, "treino", None),
+        ("91002", "Normal", "Normal", 0, "treino", None),
+        ("91003", "Ischemia", "Ischemia", 1, "treino", (17, 34, 17, 36)),
+        ("91004", "Ischemia", "Ischemia", 1, "treino", (11, 26, 29, 47)),
+        ("91005", "Bleeding", "Bleeding", 1, "treino", (13, 30, 21, 44)),
+        ("91006", "Bleeding", "Bleeding", 1, "treino", (9, 22, 33, 52)),
+        ("91007", "Normal", "Normal", 0, "validacao", None),
+        ("91008", "Normal", "Normal", 0, "validacao", None),
+        ("91009", "Ischemia", "Ischemia", 1, "validacao", (19, 37, 15, 33)),
+        ("91010", "Ischemia", "Ischemia", 1, "validacao", (21, 40, 23, 41)),
+        ("91011", "Bleeding", "Bleeding", 1, "validacao", (25, 44, 11, 28)),
+        ("91012", "Bleeding", "Bleeding", 1, "validacao", (15, 31, 27, 49)),
+    )
+    return _construir_cache_sintetico(tmp_path, especificacao)
 
 
 @pytest.fixture

@@ -29,6 +29,11 @@ from avaliacao.bootstrap import (
     ic_percentil,
     ic_percentil_pareado,
 )
+from treinamento.metricas_classificacao import (
+    auc_binaria,
+    matriz_de_confusao,
+    sensibilidade,
+)
 
 
 def _valores_variaveis(n: int = 20) -> np.ndarray:
@@ -273,3 +278,104 @@ def test_resultado_serializa():
         "nivel_confianca",
         "n_descartes",
     }
+
+
+# ---------------------------------------------------------------------------
+# Trilha A (Phase 6, plano 06-04, CLS-04): `ic_de_metrica` sobre métricas de
+# classificação. A máquina é a única do repositório, a do plano 05-02; estes
+# casos provam o que a classificação exige dela, sem reimplementar nada.
+# ---------------------------------------------------------------------------
+
+
+def _escores_de_separador_perfeito(n_por_classe: int = 40):
+    """Rótulos 0/1 e escores que separam as classes sem sobreposição."""
+    rotulos = np.array([0] * n_por_classe + [1] * n_por_classe)
+    escores = np.concatenate(
+        [np.linspace(0.01, 0.40, n_por_classe), np.linspace(0.60, 0.99, n_por_classe)]
+    )
+    return rotulos, escores
+
+
+def test_ic_de_metrica_com_auc_binaria():
+    rotulos, escores = _escores_de_separador_perfeito()
+    unidades = np.column_stack([rotulos, escores])
+
+    def metrica(subconjunto):
+        return auc_binaria(subconjunto[:, 0].astype(int), subconjunto[:, 1])
+
+    resultado = ic_de_metrica(
+        unidades, metrica, semente=SEMENTE_PADRAO, n_reamostragens=300,
+        estratificar_por=rotulos,
+    )
+    assert resultado.inferior <= 1.0 <= resultado.superior
+    assert resultado.estimativa == pytest.approx(1.0)
+    assert resultado.n_descartes == 0
+
+
+def test_ic_de_metrica_com_sensibilidade_conhecida():
+    # p = 0,7 em 1.000 unidades: 700 acertos entre os positivos.
+    verdadeiros = np.ones(1000, dtype=int)
+    preditos = np.array([1] * 700 + [0] * 300)
+    unidades = np.column_stack([verdadeiros, preditos])
+
+    def sensibilidade_da_amostra(subconjunto):
+        matriz = matriz_de_confusao(
+            subconjunto[:, 0], subconjunto[:, 1], 2
+        )
+        return sensibilidade(matriz, 1)
+
+    resultado = ic_de_metrica(unidades, sensibilidade_da_amostra, n_reamostragens=500)
+    assert resultado.estimativa == pytest.approx(0.7)
+    assert resultado.inferior <= 0.7 <= resultado.superior
+    assert resultado.inferior < resultado.superior
+
+
+def test_semente_fixa_reproduz_o_ic_de_classificacao():
+    rotulos, escores = _escores_de_separador_perfeito(30)
+    # Embaralhar os escores tira a separação perfeita e abre o IC.
+    escores = np.random.default_rng(3).permutation(escores)
+    unidades = np.column_stack([rotulos, escores])
+
+    def metrica(subconjunto):
+        return auc_binaria(subconjunto[:, 0].astype(int), subconjunto[:, 1])
+
+    um = ic_de_metrica(unidades, metrica, semente=11, n_reamostragens=200,
+                       estratificar_por=rotulos)
+    outro = ic_de_metrica(unidades, metrica, semente=11, n_reamostragens=200,
+                          estratificar_por=rotulos)
+    diferente = ic_de_metrica(unidades, metrica, semente=12, n_reamostragens=200,
+                              estratificar_por=rotulos)
+    assert (um.inferior, um.superior) == (outro.inferior, outro.superior)
+    assert (um.inferior, um.superior) != (diferente.inferior, diferente.superior)
+
+
+def test_estratificacao_evita_auc_indefinida():
+    # Conjunto pequeno e muito desbalanceado: 2 positivos em 40.
+    rotulos = np.array([0] * 38 + [1] * 2)
+    escores = np.concatenate([np.linspace(0.05, 0.5, 38), [0.7, 0.9]])
+    unidades = np.column_stack([rotulos, escores])
+
+    def metrica(subconjunto):
+        return auc_binaria(subconjunto[:, 0].astype(int), subconjunto[:, 1])
+
+    sem = ic_de_metrica(unidades, metrica, n_reamostragens=500)
+    com = ic_de_metrica(unidades, metrica, n_reamostragens=500, estratificar_por=rotulos)
+    assert sem.n_descartes > 0
+    assert com.n_descartes == 0
+
+
+def test_parametros_sao_os_da_d67():
+    # Contra as constantes importadas do módulo, nunca literais locais: a
+    # Trilha A e a Trilha B não podem divergir sem que este teste fale.
+    from avaliacao import bootstrap as modulo
+
+    assert modulo.N_REAMOSTRAGENS == N_REAMOSTRAGENS
+    assert modulo.METODO == METODO
+    assert modulo.UNIDADE_DE_REAMOSTRAGEM == UNIDADE_DE_REAMOSTRAGEM
+    assert modulo.NIVEL_CONFIANCA == NIVEL_CONFIANCA
+    resultado = ic_de_metrica(
+        np.array([0.1, 0.4, 0.6, 0.9]), np.mean, n_reamostragens=N_REAMOSTRAGENS
+    )
+    assert resultado.n_reamostragens == N_REAMOSTRAGENS
+    assert resultado.metodo == METODO
+    assert resultado.nivel_confianca == NIVEL_CONFIANCA
