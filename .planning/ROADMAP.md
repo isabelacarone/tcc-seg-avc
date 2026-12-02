@@ -179,11 +179,11 @@ Plans:
   2. Split v2 em `02-dados/splits/v2/` passa o aceite D-75 (zero gêmeos r ≥ τ entre treino e val/teste) e o v1 fica intacto (hash conferido)
   3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
   4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
-**Plans:** 18 plans (ramo B: 01-09, 11-18; ramo A: 01-08, 10 — o gate D-71 do 06.1-06 decide)
+**Plans:** 1/18 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 06.1-01-PLAN.md — Pseudo-pacientes: assinatura DICOM, representação 64x64, arestas e componentes; assinaturas.csv e arestas.csv (D-84)
+- [x] 06.1-01-PLAN.md — Pseudo-pacientes: assinatura DICOM, representação 64x64, arestas e componentes; assinaturas.csv e arestas.csv (D-84)
 - [ ] 06.1-02-PLAN.md — Registro global de leituras (D-80/D-91), guarda de split do checkpoint (D-92) e semeadura retroativa do v1
 - [ ] 06.1-03-PLAN.md — grupos= no único bootstrap.py, estratificado pela classe do grupo (D-79)
 
