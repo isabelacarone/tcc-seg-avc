@@ -47,12 +47,15 @@ jobs:
           source 01-ambiente/guarda_ambiente.sh
           uv sync --frozen --group nnunet
 
+      # `python -m pytest`, e não `uv run pytest`: o pytest.exe que o uv gera no venv não é
+      # assinado, e o Smart App Control do mini PC passou a bloqueá-lo (os error 4551) sem
+      # nenhuma mudança no venv. O python.exe do venv é o oficial, assinado.
       - name: Smoke test de CPU
         run: |
           source 01-ambiente/guarda_ambiente.sh
-          uv run pytest -m smoke
+          uv run python -m pytest -m smoke
 
       - name: Suíte completa
         run: |
           source 01-ambiente/guarda_ambiente.sh
-          uv run pytest
+          uv run python -m pytest
