@@ -13,6 +13,10 @@ Uso
         --checkpoint <raiz_saida>/<execucao>/melhor.pth \\
         --config 04-experimentos/configuracoes/unet-base.yaml
 
+O `--config` é OBRIGATÓRIO e não tem padrão (D-92): o YAML decide qual split é
+lido, e um padrão silencioso em `unet-base.yaml` (v1) lia o teste v1 sempre que
+o argumento era esquecido.
+
 POR QUE ESTA CLI MORA EM `avaliacao/`, E NÃO EM `treinamento/` (D-22)
 --------------------------------------------------------------------
 O teste congelado só é legível por `avaliacao.dados_avaliacao`, e a direção de
@@ -54,6 +58,18 @@ artigo sem rastreio até um commit, e a leitura única não tem conserto. Não h
 opção que contorne. Origem: a rodada de treino da Trilha A de 18-19/11 rodou
 com a árvore suja (só o `.docx` do artigo) e o aviso ficou nos artefatos.
 
+REGISTRO GLOBAL E GUARDA DE SPLIT (Phase 06.1: D-80, D-91, D-92)
+----------------------------------------------------------------
+A trava por diretório acima só vale para o MESMO `--destino`: quem relia o teste
+com outro destino passava (WR-01 do 05-REVIEW). Por isso, depois das validações
+baratas e ANTES de `carregar_split_de_avaliacao`, esta CLI (1) recusa checkpoint
+treinado noutro split que o do `--config` (`exigir_checkpoint_treinado_neste_split`:
+as checagens de compatibilidade ignoram o caminho do split de propósito) e
+(2) reserva a leitura no registro global (`reservar_leitura`, etapa
+`inferencia`). A recusa de (1) não consome a reserva; uma falha DEPOIS de (2)
+mantém a reserva, porque o teste pode ter sido tocado. Não existe opção que
+reabra a leitura.
+
 Falha fechada (D-18): nenhum `try/except` largo.
 """
 
@@ -79,6 +95,13 @@ import torch  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from avaliacao.dados_avaliacao import carregar_split_de_avaliacao  # noqa: E402
+from avaliacao.registro_leituras import (  # noqa: E402
+    caminho_split_do_checkpoint,
+    exigir_checkpoint_treinado_neste_split,
+    raiz_do_registro,
+    reservar_leitura,
+    sha256_de_arquivo,
+)
 from preprocessamento.materializar import escrever_csv, raiz_do_cache  # noqa: E402
 from treinamento.configuracao import (  # noqa: E402
     ConfiguracaoExperimento,
@@ -101,8 +124,6 @@ from treinamento.inferencia import (  # noqa: E402
 )
 from treinamento.proveniencia import commit_git, estado_da_arvore  # noqa: E402
 from treinamento.sementes import fixar_sementes  # noqa: E402
-
-CONFIGURACAO_PADRAO = "04-experimentos/configuracoes/unet-base.yaml"
 
 # Derivada da localização deste módulo, nunca do cwd.
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
@@ -152,15 +173,20 @@ def inferir_teste(
     device: str | None = None,
     split: str = SPLIT_DESTA_CLI,
     repositorio: Path = RAIZ_REPOSITORIO,
+    raiz_registro: Path,
 ) -> Path:
     """Infere o teste congelado uma única vez e devolve `<destino>/predicoes/teste`.
 
-    A ordem é parte do contrato: split, árvore limpa, checkpoint e trava de
-    execução única são conferidos ANTES de `carregar_split_de_avaliacao` — um
-    erro em qualquer um deles não pode custar a leitura.
+    A ordem é parte do contrato: split, árvore limpa, checkpoint, trava de
+    execução única por diretório, guarda de split do checkpoint (D-92) e reserva
+    no registro global (D-80) são conferidos ANTES de
+    `carregar_split_de_avaliacao` — um erro em qualquer um deles não pode custar
+    a leitura. A reserva é a última: as recusas de pré-condição não a consomem.
 
     `repositorio` é parâmetro para que os testes apontem para um repositório
-    git temporário (mesma razão de `treinamento.proveniencia`).
+    git temporário (mesma razão de `treinamento.proveniencia`). `raiz_registro`
+    é obrigatório e sem padrão: quem chama diz onde mora o registro global, e
+    esquecê-lo é erro de chamada, e não um registro criado em lugar nenhum.
     """
     _exigir_split_desta_cli(split)
     exigir_arvore_limpa(Path(repositorio))
@@ -187,8 +213,25 @@ def inferir_teste(
 
     commit_inferencia = commit_git(Path(repositorio))["commit"]
 
-    # A ÚNICA leitura do split congelado neste módulo.
     caminho_split = _resolver_caminho(config.preprocessamento.caminho_split_interno)
+    # D-92, ANTES da reserva: o checkpoint foi treinado neste mesmo split? As
+    # checagens de `exigir_configuracao_compativel` ignoram o caminho do split.
+    exigir_checkpoint_treinado_neste_split(
+        caminho_split_config=caminho_split,
+        caminho_split_checkpoint=caminho_split_do_checkpoint(ckpt),
+        repositorio=Path(repositorio),
+    )
+    # D-80: a trava é do split lido e do modelo que o lê, não do `--destino`.
+    reservar_leitura(
+        raiz_registro,
+        caminho_split=caminho_split,
+        split=split,
+        sha256_checkpoint=sha256_de_arquivo(caminho_checkpoint),
+        etapa="inferencia",
+        contexto={"destino": str(destino), "commit_git": commit_inferencia},
+    )
+
+    # A ÚNICA leitura do split congelado neste módulo.
     registros = carregar_split_de_avaliacao(caminho_split, split)
 
     raiz_cache = raiz_do_cache(
@@ -265,8 +308,12 @@ def construir_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--config",
-        default=CONFIGURACAO_PADRAO,
-        help="YAML do experimento; janela e pré-processamento são comparados com o checkpoint",
+        required=True,
+        help=(
+            "YAML do experimento (obrigatório, sem padrão: D-92); o split que ele "
+            "declara tem de ser o mesmo em que o checkpoint foi treinado. Janela "
+            "e pré-processamento são comparados com o checkpoint"
+        ),
     )
     parser.add_argument(
         "--split",
@@ -307,6 +354,7 @@ def principal(argumentos: list[str] | None = None) -> int:
         destino=Path(opcoes.destino) if opcoes.destino else None,
         device=opcoes.device,
         split=opcoes.split,
+        raiz_registro=raiz_do_registro(resolver_raiz_saida(config.saida.raiz)),
     )
     print(f"inferir_teste: máscaras do teste congelado em {raiz_split} (sem probabilidade)")
     return 0
