@@ -61,6 +61,27 @@ erro algum — e o modelo já teria visto, no treino, imagens que o v2 põe no
 teste. `exigir_checkpoint_treinado_neste_split` é ADICIONAL àquelas checagens:
 os checkpoints v1 continuam legíveis pelo caminho v1.
 
+SEMEADURA RETROATIVA (D-91)
+---------------------------
+As leituras v1 (U-Net, nnU-Net, três ResNets e o externo da binária) foram
+feitas ANTES do registro existir, então "o teste v1 não é relido" só valia por
+disciplina. `semear` cria, a posteriori, a reserva de cada uma, com origem
+`retroativa`. Ela só HASHEIA arquivos (o CSV do split e o checkpoint): nunca abre
+imagem nem chama o carregador de split, então semear não lê o teste. O registro
+mora em `tcc-runs` (fora do git); o que fica versionado é a tabela no SUMMARY.
+
+Linha de comando (`--raiz-registro` ausente usa `<TCC_RAIZ_SAIDA>/registro-leituras`;
+sem a variável de ambiente é erro, nenhum default é assumido, D-12):
+
+    uv run python 04-experimentos/avaliacao/registro_leituras.py semear \\
+        --caminho-split 02-dados/splits/split_interno.csv --split teste \\
+        --checkpoint <melhor.pth> --etapa inferencia --descricao "leitura v1 do 05-01"
+    uv run python 04-experimentos/avaliacao/registro_leituras.py listar
+
+`--sha256-checkpoint <hex>` substitui `--checkpoint` quando o `.pth` já não está
+no disco (os dois são mutuamente exclusivos: dois critérios de identidade do
+modelo poderiam discordar sem ninguém notar).
+
 IMPORTS
 -------
 Só biblioteca padrão. Este módulo não traz torch nem importa as CLIs de
@@ -75,15 +96,20 @@ direção é de cá para lá, nunca o contrário.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 SUBPASTA_REGISTRO = "registro-leituras"
+# Mesmo nome de `treinamento.configuracao.VAR_AMBIENTE_RAIZ_SAIDA`, redeclarado de
+# propósito: importar aquele módulo traria o torch por `treinamento.sementes`.
+VAR_AMBIENTE_RAIZ_SAIDA = "TCC_RAIZ_SAIDA"
 
 # Só estes dois splits passam pelo registro: treino e validação são lidos à
 # vontade (D-22), o teste e o externo uma vez por modelo.
@@ -354,3 +380,105 @@ def exigir_checkpoint_treinado_neste_split(
             f"\n  no checkpoint:  {Path(caminho_split_checkpoint).as_posix()}"
             f"\n  no --config:    {Path(caminho_split_config).as_posix()}"
         )
+
+
+def listar_reservas(raiz_registro: Path) -> list[tuple[str, dict[str, Any]]]:
+    """Todas as reservas do registro, ordenadas pelo nome do arquivo. Só leitura."""
+    raiz_registro = Path(raiz_registro)
+    if not raiz_registro.is_dir():
+        return []
+    return [(arquivo.name, _ler_reserva(arquivo)) for arquivo in sorted(raiz_registro.glob("*.json"))]
+
+
+def _linha_da_reserva(nome: str, corpo: dict[str, Any]) -> str:
+    if corpo.get(MARCADOR_RESERVA_VAZIA) or corpo.get(MARCADOR_RESERVA_ILEGIVEL):
+        return f"{nome}  ({_resumo_da_reserva(corpo)})"
+    linha = (
+        f"{corpo.get('split', '?'):<8} {corpo.get('etapa', '?'):<22} "
+        f"{corpo.get('origem', '?'):<11} "
+        f"split={str(corpo.get('sha256_split', '?'))[:_TAMANHO_PREFIXO_HASH]} "
+        f"ckpt={str(corpo.get('sha256_checkpoint', '?'))[:_TAMANHO_PREFIXO_HASH]} "
+        f"{corpo.get('caminho_split', '?')}"
+    )
+    quem = corpo.get("descricao") or corpo.get("destino")
+    return f"{linha} | {quem}" if quem else linha
+
+
+def _raiz_do_registro_da_cli(valor: Path | None) -> Path:
+    if valor is not None:
+        return valor
+    bruto = os.environ.get(VAR_AMBIENTE_RAIZ_SAIDA)
+    if not bruto:
+        raise ValueError(
+            f"raiz do registro não definida: informe --raiz-registro ou defina "
+            f"{VAR_AMBIENTE_RAIZ_SAIDA}. Nenhum default é assumido de propósito (D-12)."
+        )
+    return raiz_do_registro(Path(bruto).expanduser())
+
+
+def _construir_analisador() -> argparse.ArgumentParser:
+    analisador = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    subcomandos = analisador.add_subparsers(dest="comando", required=True)
+
+    semear = subcomandos.add_parser(
+        "semear",
+        help="registra, sem ler o teste, uma leitura anterior ao registro (origem retroativa)",
+    )
+    semear.add_argument(
+        "--raiz-registro", type=Path, default=None,
+        help="diretório do registro; na ausência usa <TCC_RAIZ_SAIDA>/registro-leituras",
+    )
+    semear.add_argument(
+        "--caminho-split", type=Path, required=True,
+        help="CSV do split que foi lido (só o sha256 dele é calculado)",
+    )
+    semear.add_argument("--split", choices=sorted(SPLITS_REGISTRADOS), required=True)
+    modelo = semear.add_mutually_exclusive_group(required=True)
+    modelo.add_argument("--checkpoint", type=Path, help=".pth do modelo que fez a leitura (só hasheado)")
+    modelo.add_argument("--sha256-checkpoint", help="sha256 do .pth, quando o arquivo não está mais no disco")
+    semear.add_argument("--etapa", choices=sorted(ETAPAS), required=True)
+    semear.add_argument("--descricao", required=True, help="que leitura foi esta (plano, CLI, data)")
+
+    listar = subcomandos.add_parser("listar", help="uma linha por reserva do registro")
+    listar.add_argument(
+        "--raiz-registro", type=Path, default=None,
+        help="diretório do registro; na ausência usa <TCC_RAIZ_SAIDA>/registro-leituras",
+    )
+    return analisador
+
+
+def principal(argumentos: list[str] | None = None) -> int:
+    parsed = _construir_analisador().parse_args(argumentos)
+    try:
+        raiz_registro = _raiz_do_registro_da_cli(parsed.raiz_registro)
+        if parsed.comando == "listar":
+            for nome, corpo in listar_reservas(raiz_registro):
+                print(_linha_da_reserva(nome, corpo))
+            return 0
+
+        contexto: dict[str, Any] = {"descricao": parsed.descricao}
+        if parsed.checkpoint is not None:
+            sha256_checkpoint = sha256_de_arquivo(parsed.checkpoint)
+            contexto["caminho_checkpoint"] = parsed.checkpoint.as_posix()
+        else:
+            sha256_checkpoint = parsed.sha256_checkpoint.strip().lower()
+        caminho = reservar_leitura(
+            raiz_registro,
+            caminho_split=parsed.caminho_split,
+            split=parsed.split,
+            sha256_checkpoint=sha256_checkpoint,
+            etapa=parsed.etapa,
+            contexto=contexto,
+            origem=ORIGEM_RETROATIVA,
+        )
+    except (ValueError, OSError) as erro:
+        # LeituraJaRegistrada é um ValueError: a recusa sai como mensagem e código 1,
+        # sem traceback — é o resultado esperado de uma releitura, não um defeito.
+        print(f"erro: {erro}", file=sys.stderr)
+        return 1
+    print(f"reserva retroativa gravada: {caminho}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(principal())
