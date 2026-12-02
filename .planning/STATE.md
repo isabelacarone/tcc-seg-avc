@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: Phase 06 concluída; Phase 06.1 inserida, aguardando discuss
+status: executing
 stopped_at: Phase 06.1 context gathered
-last_updated: "2026-12-01T22:04:17.621Z"
-last_activity: 2026-12-01 -- Phase 05 concluída e verificada (passed)
+last_updated: "2026-12-02T11:59:00.333Z"
+last_activity: 2026-12-02 -- Phase 06.1 planning complete
 progress:
   total_phases: 8
   completed_phases: 6
-  total_plans: 31
+  total_plans: 49
   completed_plans: 31
-  percent: 75
+  percent: 63
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 Phase: 06
 Plan: 06-04 concluído (Phase 06 4/4); próximo: /gsd-discuss-phase 06.1
 Phase 6 (branch feature/fase-06-..., já com a master da Phase 05 mergeada em 2026-12-01; o 05-02 que o 06-04 esperava está disponível): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); 06-03 concluido em 2026-11-30 (tres treinos de 18-19/11 conferidos de forma independente e aprovados: binaria AUC val 0,9932 ep 32, ternaria 0,9938 ep 29, subtipo 0,9979 ep 36; arvore suja so com o .docx, aceita); proximo: 06-04, que espera o 05-02 e a revisao do PLAN (pendencia de arvore limpa e precisao da calibracao)
-Status: Phase 06 concluída; Phase 06.1 inserida, aguardando discuss
+Status: Ready to execute
         **Phase 05 CONCLUÍDA e verificada em 2026-12-01:** 4/4 critérios e 17/17
         verdades (`05-VERIFICATION.md`, status passed); revisão de código com 0
         críticos, 8 warnings e 4 infos, nenhum mudando número (`05-REVIEW.md`).
@@ -116,7 +116,7 @@ Status: Phase 06 concluída; Phase 06.1 inserida, aguardando discuss
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-12-01 -- Phase 05 concluída e verificada (passed)
+Last activity: 2026-12-02 -- Phase 06.1 planning complete
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão

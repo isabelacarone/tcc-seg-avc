@@ -172,17 +172,53 @@ Plans:
 ### Phase 06.1: Protocolo v2 — split agrupado por pseudo-paciente (INSERTED)
 
 **Goal:** Medir e fechar o vazamento entre pacientes: calibrar pseudo-pacientes só em treino/val e decidir o gate D-71. Se passar, split v2 agrupado, 5 modelos retreinados com os mesmos hiperparâmetros, teste v2 lido uma vez e tabelas v2 das duas trilhas; se falhar, caminho A documentado.
-**Requirements**: TBD
+**Requirements**: re-satisfaz no split v2: PREP-03, PREP-05, PREP-06, SEG-01, SEG-02, SEG-03, SEG-04a, SEG-04b, AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05, CLS-01, CLS-02, CLS-03, CLS-04, REPRO-03
 **Depends on:** Phase 6
 **Success Criteria** (what must be TRUE):
   1. Gate D-71 decidido pela auditoria às cegas registrada (planilha, τ pela regra D-83) antes de qualquer uso de τ
   2. Split v2 em `02-dados/splits/v2/` passa o aceite D-75 (zero gêmeos r ≥ τ entre treino e val/teste) e o v1 fica intacto (hash conferido)
   3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
   4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
-**Plans:** 0 plans
+**Plans:** 18 plans (ramo B: 01-09, 11-18; ramo A: 01-08, 10 — o gate D-71 do 06.1-06 decide)
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 06.1 to break down)
+**Wave 1**
+- [ ] 06.1-01-PLAN.md — Pseudo-pacientes: assinatura DICOM, representação 64x64, arestas e componentes; assinaturas.csv e arestas.csv (D-84)
+- [ ] 06.1-02-PLAN.md — Registro global de leituras (D-80/D-91), guarda de split do checkpoint (D-92) e semeadura retroativa do v1
+- [ ] 06.1-03-PLAN.md — grupos= no único bootstrap.py, estratificado pela classe do grupo (D-79)
+
+**Wave 2**
+- [ ] 06.1-04-PLAN.md — Registro e guarda D-92 nas quatro CLIs de leitura do teste; --config obrigatório
+- [ ] 06.1-05-PLAN.md — Auditoria às cegas: regras D-71/D-83/D-89 em código, 60 pares e commit de pré-registro
+
+**Wave 3**
+- [ ] 06.1-06-PLAN.md — Julgamento dos 60 pares, calibração de τ e aprovação do gate (decide o ramo)
+
+**Wave 4**
+- [ ] 06.1-07-PLAN.md — Diagnóstico do vazamento na Trilha B v1, sem modelo (D-86)
+- [ ] 06.1-08-PLAN.md — Externo contra o pool inteiro; exclusões paciente_externo (D-85) ou relatório a r fixo (D-90)
+- [ ] 06.1-09-PLAN.md — [ramo B] Gerador do split v2 por grupos e validador de aceite D-75
+
+**Wave 5**
+- [ ] 06.1-10-PLAN.md — [ramo A] Fechamento pelo caminho A: relatório de sensibilidade e documentos
+- [ ] 06.1-11-PLAN.md — [ramo B] Gerar, validar, aprovar e congelar o split v2
+
+**Wave 6**
+- [ ] 06.1-12-PLAN.md — [ramo B] Quatro YAMLs *-v2 com teste das três chaves (D-77/D-87)
+- [ ] 06.1-13-PLAN.md — [ramo B] IC por pseudo-paciente em avaliar.py e avaliar_classificacao.py
+- [ ] 06.1-18-PLAN.md — [ramo B] nnU-Net parametrizado para o Dataset502 (splits.py, caminhos.py, lançador, agendador) e --config obrigatório no exportar_predicoes.py (D-92)
+
+**Wave 7**
+- [ ] 06.1-14-PLAN.md — [ramo B] Dataset502 convertido e replanejado; lançadores e agendamento das noites de GPU
+
+**Wave 8**
+- [ ] 06.1-15-PLAN.md — [ramo B] Noites de GPU (U-Net + 3 ResNets; nnU-Net 502) e conferência dos 5 retreinos
+
+**Wave 9**
+- [ ] 06.1-16-PLAN.md — [ramo B] Leitura única do teste v2 sob o registro e tabelas v2 das duas trilhas
+
+**Wave 10**
+- [ ] 06.1-17-PLAN.md — [ramo B] Relatório v2, revisão do protocolo com v1 secundário (D-78), fechamento e arquivamento
 
 ### Phase 7: Análises Exploratórias
 
