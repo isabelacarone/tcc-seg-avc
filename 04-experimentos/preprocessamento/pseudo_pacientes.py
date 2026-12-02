@@ -34,11 +34,30 @@ Propriedades que valem por construção, não por disciplina:
    baixa da auditoria (D-82), então as arestas servem a qualquer τ ≥ 0,90 e os
    componentes se refazem por `connected_components`. Quem escolhe τ é a
    calibração (06.1-06), só com treino e validação.
+
+Linha de comando (duas etapas, cada uma grava um CSV versionado em
+`02-dados/splits/v2/`; as duas dependem só do índice do cache v1):
+
+    uv run python 04-experimentos/preprocessamento/pseudo_pacientes.py assinaturas \\
+        --indice "$TCC_RAIZ_SAIDA/preproc/v1/indice_cache.csv" \\
+        --raiz-dataset 02-dados/dataset/Brain_Stroke_CT_Dataset \\
+        --destino 02-dados/splits/v2/assinaturas.csv
+    uv run python 04-experimentos/preprocessamento/pseudo_pacientes.py arestas \\
+        --indice "$TCC_RAIZ_SAIDA/preproc/v1/indice_cache.csv" \\
+        --assinaturas 02-dados/splits/v2/assinaturas.csv \\
+        --destino 02-dados/splits/v2/arestas.csv
+
+Os nós do grafo seguem a ordem do índice ordenado por `(grupo, int(id))`, e os
+CSVs saem com `\\n`, UTF-8 e sem carimbo de tempo: regerar dá o mesmo arquivo,
+byte a byte. Todo caminho lido do índice passa por `resolver_contido`
+(T-04-01): o CSV é dado externo e não pode apontar para fora da raiz.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
+import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
@@ -46,6 +65,14 @@ import numpy as np
 import pydicom
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from preprocessamento.materializar import escrever_csv, raiz_do_cache  # noqa: E402
+from treinamento.configuracao import (  # noqa: E402
+    resolver_contido,
+    resolver_raiz_saida,
+)
 
 # Campos DICOM que compõem a assinatura de aquisição (D-84).
 CAMPOS_ASSINATURA = (
@@ -83,6 +110,22 @@ NORMA_MINIMA = 1e-8
 PARES_POR_LOTE = 2048
 
 COLUNAS_ARESTAS = ("grupo_a", "id_a", "grupo_b", "id_b", "r")
+COLUNAS_ASSINATURAS = (
+    "id",
+    "grupo",
+    "rows",
+    "columns",
+    "espacamento_linha",
+    "espacamento_coluna",
+    "espessura",
+    "intercepto",
+    "assinatura",
+)
+# Colunas do `indice_cache.csv` que este módulo lê; as demais não lhe dizem respeito.
+COLUNAS_INDICE_USADAS = ("id", "grupo", "caminho_origem", "caminho_hu")
+VERSAO_CACHE_PADRAO = "v1"
+# Imagens por mensagem de progresso: a primeira leitura a frio do cache leva minutos.
+PASSO_PROGRESSO = 1000
 
 
 def _numero(conjunto, campo: str, tipo):
@@ -286,3 +329,197 @@ def ler_arestas(caminho: Path) -> list[dict]:
             {**{coluna: linha[coluna] for coluna in COLUNAS_ARESTAS[:-1]}, "r": float(linha["r"])}
             for linha in leitor
         ]
+
+
+def _chave_do_no(linha: dict[str, str]) -> tuple[str, int]:
+    """Ordem dos nós: `(grupo, int(id))`, a mesma de `materializar.escrever_csv`."""
+    try:
+        return linha["grupo"], int(linha["id"])
+    except ValueError as erro:
+        raise ValueError(
+            f"id não numérico no índice: ({linha['grupo']}, {linha['id']!r})"
+        ) from erro
+
+
+def _ler_indice(caminho: Path) -> list[dict[str, str]]:
+    """Linhas do `indice_cache.csv` ordenadas por `(grupo, int(id))`, falha fechada.
+
+    A ordem do índice é a ordem dos nós, e é ela (não a de leitura de arquivos)
+    que torna o CSV de arestas reproduzível. Os ids são únicos na base (as
+    exclusões do v1 são chaveadas só por `id`): id repetido em dois grupos é
+    índice corrompido e o `frozenset` de ids deixaria de identificar um par.
+    """
+    caminho = Path(caminho)
+    with caminho.open("r", encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        ausentes = [c for c in COLUNAS_INDICE_USADAS if c not in (leitor.fieldnames or ())]
+        if ausentes:
+            raise ValueError(f"{caminho}: colunas ausentes no índice do cache: {ausentes}")
+        linhas = list(leitor)
+    if not linhas:
+        raise ValueError(f"{caminho}: índice do cache vazio")
+    grupo_do_id: dict[str, str] = {}
+    for linha in linhas:
+        identificador = linha["id"]
+        if identificador in grupo_do_id:
+            raise ValueError(
+                f"id {identificador} duplicado no índice {caminho} (grupos "
+                f"{grupo_do_id[identificador]} e {linha['grupo']}): os ids são únicos na base"
+            )
+        grupo_do_id[identificador] = linha["grupo"]
+    return sorted(linhas, key=_chave_do_no)
+
+
+def _ler_assinaturas(caminho: Path) -> dict[tuple[str, str], str]:
+    """`(grupo, id) -> texto da assinatura` lido do `assinaturas.csv`."""
+    caminho = Path(caminho)
+    with caminho.open("r", encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        if tuple(leitor.fieldnames or ()) != COLUNAS_ASSINATURAS:
+            raise ValueError(
+                f"{caminho}: cabeçalho deve ser {','.join(COLUNAS_ASSINATURAS)}; "
+                f"recebido {leitor.fieldnames}"
+            )
+        assinaturas: dict[tuple[str, str], str] = {}
+        for linha in leitor:
+            chave = (linha["grupo"], linha["id"])
+            if chave in assinaturas:
+                raise ValueError(f"{caminho}: (grupo, id) {chave} repetido")
+            assinaturas[chave] = linha["assinatura"]
+    return assinaturas
+
+
+def gerar_assinaturas(indice: Path, raiz_dataset: Path, destino: Path) -> int:
+    """Grava o `assinaturas.csv` das imagens do índice, lidas dos DICOM.
+
+    `caminho_origem` é relativo à raiz do dataset (como em `materializar.py`) e
+    passa por `resolver_contido`. Devolve o número de linhas gravadas.
+    """
+    linhas = _ler_indice(indice)
+    saida: list[dict[str, str]] = []
+    for posicao, linha in enumerate(linhas, start=1):
+        caminho = resolver_contido(
+            Path(raiz_dataset), linha["caminho_origem"], descricao="caminho_origem do índice do cache"
+        )
+        texto = formatar_assinatura(ler_assinatura_dicom(caminho))
+        rows, columns, linha_mm, coluna_mm, espessura, intercepto = texto.split("|")
+        saida.append(
+            {
+                "id": linha["id"],
+                "grupo": linha["grupo"],
+                "rows": rows,
+                "columns": columns,
+                "espacamento_linha": linha_mm,
+                "espacamento_coluna": coluna_mm,
+                "espessura": espessura,
+                "intercepto": intercepto,
+                "assinatura": texto,
+            }
+        )
+        if posicao % PASSO_PROGRESSO == 0:
+            print(f"  {posicao}/{len(linhas)} cabeçalhos lidos")
+    return escrever_csv(Path(destino), COLUNAS_ASSINATURAS, saida)
+
+
+def gerar_arestas(indice: Path, raiz_cache: Path, assinaturas: Path, destino: Path) -> int:
+    """Grava o `arestas.csv` (mesma assinatura, r >= `R_MINIMO_ARESTA`) do cache.
+
+    Falha fechada: id duplicado no índice, imagem sem linha em `assinaturas`
+    e imagem de variância zero interrompem a geração em vez de produzir um
+    grafo com nó faltando. Devolve o número de arestas gravadas.
+    """
+    linhas = _ler_indice(indice)
+    assinatura_de = _ler_assinaturas(assinaturas)
+    chaves = [(linha["grupo"], linha["id"]) for linha in linhas]
+    sem_assinatura = [chave for chave in chaves if chave not in assinatura_de]
+    if sem_assinatura:
+        raise ValueError(
+            f"{len(sem_assinatura)} imagem(ns) do índice sem linha em {assinaturas}: "
+            f"(grupo, id) = {sem_assinatura[:5]}"
+        )
+
+    matriz: np.ndarray | None = None
+    for posicao, linha in enumerate(linhas):
+        origem = resolver_contido(
+            Path(raiz_cache), linha["caminho_hu"], descricao="caminho_hu do índice do cache"
+        )
+        try:
+            vetor = representacao(np.load(origem))
+        except ValueError as erro:
+            raise ValueError(f"({linha['grupo']}, {linha['id']}): {erro}") from erro
+        if matriz is None:
+            matriz = np.empty((len(linhas), vetor.size), dtype=np.float64)
+        elif vetor.size != matriz.shape[1]:
+            raise ValueError(
+                f"({linha['grupo']}, {linha['id']}): representação de {vetor.size} "
+                f"posições, esperadas {matriz.shape[1]}"
+            )
+        matriz[posicao] = vetor
+        if (posicao + 1) % PASSO_PROGRESSO == 0:
+            print(f"  {posicao + 1}/{len(linhas)} imagens lidas")
+
+    arestas = arestas_candidatas(matriz, [assinatura_de[chave] for chave in chaves])
+
+    destino = Path(destino)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    # newline="" é obrigatório no Windows: sem isso o csv grava "\r\r\n".
+    with destino.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=COLUNAS_ARESTAS, lineterminator="\n")
+        escritor.writeheader()
+        for i, j, r in arestas:
+            escritor.writerow(
+                {
+                    "grupo_a": chaves[i][0],
+                    "id_a": chaves[i][1],
+                    "grupo_b": chaves[j][0],
+                    "id_b": chaves[j][1],
+                    "r": f"{r:.{CASAS_R}f}",
+                }
+            )
+    return len(arestas)
+
+
+def principal(argumentos: list[str] | None = None) -> int:
+    analisador = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    subcomandos = analisador.add_subparsers(dest="comando", required=True)
+
+    ass = subcomandos.add_parser(
+        "assinaturas", help="lê a assinatura de aquisição de cada DICOM do índice"
+    )
+    ass.add_argument("--indice", type=Path, required=True, help="indice_cache.csv do cache v1")
+    ass.add_argument(
+        "--raiz-dataset",
+        type=Path,
+        required=True,
+        help="raiz da base a que `caminho_origem` é relativo (a mesma passada ao materializar.py)",
+    )
+    ass.add_argument("--destino", type=Path, required=True, help="assinaturas.csv a gravar")
+
+    are = subcomandos.add_parser(
+        "arestas", help="pares de mesma assinatura com r de Pearson >= 0,90"
+    )
+    are.add_argument("--indice", type=Path, required=True, help="indice_cache.csv do cache v1")
+    are.add_argument(
+        "--raiz-saida",
+        default=None,
+        help="raiz de saída do cache; na ausência usa TCC_RAIZ_SAIDA (D-12, sem default)",
+    )
+    are.add_argument(
+        "--versao-cache", default=VERSAO_CACHE_PADRAO, help="versão do cache (subpasta de preproc/)"
+    )
+    are.add_argument("--assinaturas", type=Path, required=True, help="assinaturas.csv já gerado")
+    are.add_argument("--destino", type=Path, required=True, help="arestas.csv a gravar")
+
+    parsed = analisador.parse_args(argumentos)
+    if parsed.comando == "assinaturas":
+        total = gerar_assinaturas(parsed.indice, parsed.raiz_dataset, parsed.destino)
+        print(f"{total} assinaturas gravadas em {parsed.destino}")
+    else:
+        raiz_cache = raiz_do_cache(resolver_raiz_saida(parsed.raiz_saida), parsed.versao_cache)
+        total = gerar_arestas(parsed.indice, raiz_cache, parsed.assinaturas, parsed.destino)
+        print(f"{total} arestas gravadas em {parsed.destino}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(principal())
