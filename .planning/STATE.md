@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 06.1-02-PLAN.md
-last_updated: "2026-12-02T14:31:10.324Z"
+stopped_at: Completed 06.1-03-PLAN.md
+last_updated: "2026-12-02T15:27:31.337Z"
 last_activity: 2026-12-02
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 49
-  completed_plans: 33
-  percent: 67
+  completed_plans: 34
+  percent: 69
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 06.1 (protocolo-v2-split-agrupado-por-pseudo-paciente) — EXECUTING
-Plan: 3 of 18 (06.1-02 concluído em 2026-12-02: registro global de leituras em `avaliacao/registro_leituras.py` — chave (sha256 do CSV, split, sha256 do checkpoint, etapa) por `O_CREAT|O_EXCL`, guarda D-92 e 8 reservas retroativas das leituras v1 semeadas em `tcc-runs/registro-leituras/`; a ligação nas quatro CLIs é o 06.1-04. 06.1-01 concluído em 2026-12-02: grafo de pseudo-pacientes versionado em `02-dados/splits/v2/` — 328 assinaturas, 3.852 arestas, 150 tocam o externo; 2.637 pares treino/val com a regra da D-84, não os 3.149 da pesquisa, que não exigiam mesma assinatura)
+Plan: 4 of 18 (06.1-03 concluído em 2026-12-02: `grupos=` nas quatro funções do único `avaliacao/bootstrap.py` (D-79) — reamostra pseudo-pacientes com reposição, estratificado pela classe do grupo e validada como constante dentro dele; com `grupos=None` as 300 comparações contra o módulo anterior são idênticas bit a bit, e `ResultadoIC.n_grupos` é omitido do dicionário quando `None`; a ligação nas CLIs de avaliação é o 06.1-13. 06.1-02 concluído em 2026-12-02: registro global de leituras em `avaliacao/registro_leituras.py` — chave (sha256 do CSV, split, sha256 do checkpoint, etapa) por `O_CREAT|O_EXCL`, guarda D-92 e 8 reservas retroativas das leituras v1 semeadas em `tcc-runs/registro-leituras/`; a ligação nas quatro CLIs é o 06.1-04. 06.1-01 concluído em 2026-12-02: grafo de pseudo-pacientes versionado em `02-dados/splits/v2/` — 328 assinaturas, 3.852 arestas, 150 tocam o externo; 2.637 pares treino/val com a regra da D-84, não os 3.149 da pesquisa, que não exigiam mesma assinatura)
 Phase 6 (branch feature/fase-06-..., já com a master da Phase 05 mergeada em 2026-12-01; o 05-02 que o 06-04 esperava está disponível): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); 06-03 concluido em 2026-11-30 (tres treinos de 18-19/11 conferidos de forma independente e aprovados: binaria AUC val 0,9932 ep 32, ternaria 0,9938 ep 29, subtipo 0,9979 ep 36; arvore suja so com o .docx, aceita); proximo: 06-04, que espera o 05-02 e a revisao do PLAN (pendencia de arvore limpa e precisao da calibracao)
 Status: Ready to execute
         **Phase 05 CONCLUÍDA e verificada em 2026-12-01:** 4/4 critérios e 17/17
@@ -128,7 +128,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [███████░░░] 67%
+Progress: [███████░░░] 69%
 
 ## Performance Metrics
 
@@ -175,6 +175,7 @@ Progress: [███████░░░] 67%
 | Phase 05 P03 | 19 s de avaliação (Tasks 1-2 em 2026-12-01) | 3 tasks | 7 files |
 | Phase 06.1 P01 | ~33min | 2 tasks | 5 files |
 | Phase 06.1 P02 | ~20min | 2 tasks | 2 files |
+| Phase 06.1 P03 | 25min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -242,6 +243,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-01: o 3.149 da pesquisa (pares treino/val r>=0,90) NAO exige mesma assinatura; com a regra da D-84 sao 2.637 (3.852 arestas no pool inteiro, 150 tocam o externo); 512 pares treino/val ficam fora so por assinatura diferente, 5 deles com r>=0,95
 - [Phase 06.1]: 06.1-02: chave do registro de leituras é de CONTEÚDO (sha256 do CSV lido e do .pth), não o rótulo v1/v2 nem o caminho; reabrir uma leitura é apagar o arquivo do registro à mão, sem opção de forçar; reserva vazia ou ilegível conta como reserva
 - [Phase 06.1]: 06.1-02: 8 leituras v1 semeadas em tcc-runs/registro-leituras (origem retroativa, sem ler o teste); sha256 dos 3 melhor.pth das ResNets batem com checkpoint_sha256 do 06-04; a CLI do registro não importa treinamento.configuracao (traria torch)
+- [Phase 06.1-03]: grupos= entra no unico bootstrap.py (D-79) com o caminho por imagem congelado: 300 comparacoes contra o modulo anterior identicas bit a bit com grupos=None; estratificar_por sem grupos recusado nas tres funcoes de media/razao (D-74 so vale para grupos)
+- [Phase 06.1-03]: n_grupos no ResultadoIC e omitido de como_dicionario() quando None, para o resultados.json v1 e as saidas sem grupos manterem as mesmas chaves; n continua sendo o numero de imagens
 
 ### Pending Todos
 
@@ -297,6 +300,6 @@ A `grade-declarativa-preprocessamento.md` que ainda aparece lá já foi resolvid
 
 ## Session Continuity
 
-Last session: 2026-12-02T14:31:10.305Z
-Stopped at: Completed 06.1-02-PLAN.md
+Last session: 2026-12-02T15:27:31.316Z
+Stopped at: Completed 06.1-03-PLAN.md
 Resume file: None
