@@ -46,7 +46,7 @@ estado global o IC passaria a depender da ordem em que as chamadas acontecem.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -83,6 +83,11 @@ class ResultadoIC:
     `n_reamostragens` é o número **pedido**; os limites saem das
     `n_reamostragens - n_descartes` réplicas válidas. `n_descartes` é 0 nos
     caminhos que não descartam nada (média, diferença pareada).
+
+    `n_grupos` só existe no IC por pseudo-paciente (D-79): é o número de grupos
+    distintos reamostrados, e `n` continua sendo o de imagens. `None` no IC por
+    imagem, e então `como_dicionario()` **omite** a chave, para o JSON do IC
+    principal permanecer idêntico ao anterior.
     """
 
     estimativa: float
@@ -94,10 +99,14 @@ class ResultadoIC:
     metodo: str
     nivel_confianca: float
     n_descartes: int
+    n_grupos: int | None = None
 
     def como_dicionario(self) -> dict[str, Any]:
         """Dicionário com tipos primitivos, serializável em JSON puro."""
-        return asdict(self)
+        dicionario = asdict(self)
+        if self.n_grupos is None:
+            del dicionario["n_grupos"]
+        return dicionario
 
 
 def _vetor(valores: Sequence[float] | np.ndarray, nome: str) -> np.ndarray:
@@ -227,7 +236,7 @@ def _preparar_grupos(
     *,
     n: int,
     nome: str,
-    semente: int,
+    rng: np.random.Generator,
     n_reamostragens: int,
 ) -> tuple[np.ndarray, int, np.ndarray]:
     """Códigos por unidade, número de grupos e contagens `(B, G)` por réplica."""
@@ -238,9 +247,27 @@ def _preparar_grupos(
         if estratificar_por is None
         else _estrato_por_grupo(codigos, rotulos_dos_grupos, estratificar_por)
     )
-    rng = np.random.default_rng(semente)
     contagens = _contagens_de_grupos(rng, n_grupos, estratos, n_reamostragens)
     return codigos, n_grupos, contagens
+
+
+def _indices_de_grupos(contagens: np.ndarray, codigos: np.ndarray) -> Iterator[np.ndarray]:
+    """Índices das unidades de cada réplica: os membros dos grupos sorteados.
+
+    O comprimento varia de réplica para réplica, porque os grupos têm números
+    diferentes de imagens. Cada grupo entra inteiro, tantas vezes quanto foi
+    sorteado; dentro do bloco, os membros ficam na ordem original.
+    """
+    n_grupos = contagens.shape[1]
+    ordem = np.argsort(codigos, kind="stable")
+    tamanhos = np.bincount(codigos, minlength=n_grupos)
+    inicios = np.cumsum(tamanhos) - tamanhos
+    for linha in contagens:
+        sorteados = np.repeat(np.arange(n_grupos), linha)
+        comprimentos = tamanhos[sorteados]
+        inicio_do_bloco = np.cumsum(comprimentos) - comprimentos
+        posicao = np.arange(int(comprimentos.sum())) - np.repeat(inicio_do_bloco, comprimentos)
+        yield ordem[np.repeat(inicios[sorteados], comprimentos) + posicao]
 
 
 def _resultado(
@@ -251,6 +278,7 @@ def _resultado(
     n_reamostragens: int,
     semente: int,
     n_descartes: int = 0,
+    n_grupos: int | None = None,
 ) -> ResultadoIC:
     inferior, superior = np.percentile(replicas, _PERCENTIS)
     return ResultadoIC(
@@ -263,6 +291,7 @@ def _resultado(
         metodo=METODO,
         nivel_confianca=NIVEL_CONFIANCA,
         n_descartes=int(n_descartes),
+        n_grupos=None if n_grupos is None else int(n_grupos),
     )
 
 
@@ -286,14 +315,14 @@ def ic_percentil(
     if grupos is not None:
         codigos, n_grupos, contagens = _preparar_grupos(
             grupos, estratificar_por, n=valores.size, nome="valores_por_imagem",
-            semente=semente, n_reamostragens=n_reamostragens,
+            rng=np.random.default_rng(semente), n_reamostragens=n_reamostragens,
         )
         soma_por_grupo = np.bincount(codigos, weights=valores, minlength=n_grupos)
         n_por_grupo = np.bincount(codigos, minlength=n_grupos)
         replicas = (contagens @ soma_por_grupo) / (contagens @ n_por_grupo)
         return _resultado(
             valores.mean(), replicas, n=valores.size,
-            n_reamostragens=n_reamostragens, semente=semente,
+            n_reamostragens=n_reamostragens, semente=semente, n_grupos=n_grupos,
         )
     _recusar_estratificacao_sem_grupos(estratificar_por)
     rng = np.random.default_rng(semente)
@@ -331,7 +360,7 @@ def ic_percentil_pareado(
     if grupos is not None:
         codigos, n_grupos, contagens = _preparar_grupos(
             grupos, estratificar_por, n=a.size, nome="valores_a e valores_b",
-            semente=semente, n_reamostragens=n_reamostragens,
+            rng=np.random.default_rng(semente), n_reamostragens=n_reamostragens,
         )
         soma_a = np.bincount(codigos, weights=a, minlength=n_grupos)
         soma_b = np.bincount(codigos, weights=b, minlength=n_grupos)
@@ -342,7 +371,7 @@ def ic_percentil_pareado(
         ) / tamanho_da_replica
         return _resultado(
             b.mean() - a.mean(), replicas, n=a.size,
-            n_reamostragens=n_reamostragens, semente=semente,
+            n_reamostragens=n_reamostragens, semente=semente, n_grupos=n_grupos,
         )
     _recusar_estratificacao_sem_grupos(estratificar_por)
     rng = np.random.default_rng(semente)
@@ -388,7 +417,7 @@ def ic_de_razao(
         codigos, n_grupos, contagens = _preparar_grupos(
             grupos, estratificar_por, n=numeradores.size,
             nome="numeradores_por_imagem e denominadores_por_imagem",
-            semente=semente, n_reamostragens=n_reamostragens,
+            rng=np.random.default_rng(semente), n_reamostragens=n_reamostragens,
         )
         soma_num = np.bincount(codigos, weights=numeradores, minlength=n_grupos)
         soma_den = np.bincount(codigos, weights=denominadores, minlength=n_grupos)
@@ -399,7 +428,7 @@ def ic_de_razao(
         return _resultado(
             numeradores.sum() / denominadores.sum(), replicas, n=numeradores.size,
             n_reamostragens=n_reamostragens, semente=semente,
-            n_descartes=int((~validas).sum()),
+            n_descartes=int((~validas).sum()), n_grupos=n_grupos,
         )
     _recusar_estratificacao_sem_grupos(estratificar_por)
     rng = np.random.default_rng(semente)
@@ -436,6 +465,7 @@ def ic_de_metrica(
     semente: int = SEMENTE_PADRAO,
     n_reamostragens: int = N_REAMOSTRAGENS,
     estratificar_por: Sequence[Any] | np.ndarray | None = None,
+    grupos: Sequence[Any] | np.ndarray | None = None,
 ) -> ResultadoIC:
     """IC percentil de uma métrica qualquer sobre unidades reamostradas.
 
@@ -451,6 +481,13 @@ def ic_de_metrica(
     estrato**, em ordem crescente de rótulo, preservando o tamanho de cada um:
     nenhuma réplica fica sem uma classe, e a métrica indefinida por classe
     ausente deixa de ser possível por construção.
+
+    `grupos` (um rótulo de pseudo-paciente por unidade, D-79) troca a unidade
+    reamostrada: sorteiam-se grupos com reposição e a réplica é a concatenação dos
+    membros dos grupos sorteados — uma lista de **tamanho variável**, que a métrica
+    recebe como recebe qualquer subconjunto. Com grupos, `estratificar_por` continua
+    sendo um rótulo por unidade, mas é a **classe do grupo** (D-74) e tem de ser
+    constante dentro dele; a reamostragem sorteia grupos dentro de cada classe.
 
     Uma réplica em que a métrica levanta `ValueError`/`ArithmeticError` ou
     devolve valor não finito é **descartada e contada** em `n_descartes` —
@@ -469,8 +506,15 @@ def ic_de_metrica(
             "valor não finito): não há estimativa pontual para cercar com um IC"
         )
 
+    n_grupos = None
     rng = np.random.default_rng(semente)
-    if estratificar_por is None:
+    if grupos is not None:
+        codigos, n_grupos, contagens = _preparar_grupos(
+            grupos, estratificar_por, n=n, nome="unidades",
+            rng=rng, n_reamostragens=n_reamostragens,
+        )
+        indices = _indices_de_grupos(contagens, codigos)
+    elif estratificar_por is None:
         indices = _indices(rng, n, n_reamostragens)
     else:
         rotulos = np.asarray(estratificar_por)
@@ -491,5 +535,5 @@ def ic_de_metrica(
         )
     return _resultado(
         estimativa, replicas, n=n, n_reamostragens=n_reamostragens,
-        semente=semente, n_descartes=n_descartes,
+        semente=semente, n_descartes=n_descartes, n_grupos=n_grupos,
     )
