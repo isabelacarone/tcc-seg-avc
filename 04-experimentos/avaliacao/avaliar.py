@@ -2,17 +2,24 @@
 
 Lê as máscaras do teste que o 05-01 congelou em disco — uma leitura por modelo,
 já feita — e as compara com a referência do cache. **Não toca pixel de
-imagem**: só máscaras binárias. Por isso, ao contrário de `inferir_teste.py`,
-esta CLI é reexecutável de propósito (ver "Escrita", abaixo). Os números do
-artigo saem todos daqui (regra P5 do `04-VALIDATION.md`), e a pergunta que eles
-respondem é "está na faixa?", não "qual ganhou?".
+imagem**: só máscaras binárias. Mas LÊ a referência do teste, então desde a
+Phase 06.1 passa pelo registro global como as outras portas de leitura (ver
+"Registro global", abaixo), e deixou de ser reexecutável (ver "Escrita"). Os
+números do artigo saem todos daqui (regra P5 do `04-VALIDATION.md`), e a
+pergunta que eles respondem é "está na faixa?", não "qual ganhou?".
 
 Uso
 ---
     source 01-ambiente/guarda_ambiente.sh && uv run python \\
         04-experimentos/avaliacao/avaliar.py \\
         --predicoes-a <execucao_unet>/predicoes/teste --rotulo-a U-Net \\
-        --predicoes-b <execucao_nnunet>/predicoes/teste --rotulo-b nnU-Net
+        --predicoes-b <execucao_nnunet>/predicoes/teste --rotulo-b nnU-Net \\
+        --config 04-experimentos/configuracoes/unet-base.yaml \\
+        --destino <pasta-nova>
+
+`--config` é OBRIGATÓRIO e não tem padrão (D-92): o YAML decide qual split é
+lido, e um padrão silencioso em `unet-base.yaml` (v1) lia o teste v1 sempre que
+o argumento era esquecido.
 
 O que é medido, e sobre quais imagens
 -------------------------------------
@@ -47,12 +54,28 @@ igualdade de conjuntos contra os registros do teste vindos de
 contrato: comparar a imagem *i* de um modelo com a *j* do outro alarga o IC
 pareado e transforma a conclusão em "nenhuma diferença", em silêncio.
 
+Registro global e guarda de split (Phase 06.1: D-80, D-91, D-92)
+----------------------------------------------------------------
+A referência do teste é lida aqui, e a trava por diretório não a protegia: uma
+avaliação com outro `--destino` relia o teste (WR-01 do 05-REVIEW). Antes de
+`carregar_split_de_avaliacao`, na ordem: (1) destino sem resultados; (2) para cada
+lado, `exigir_checkpoint_treinado_neste_split` — as predições foram inferidas
+sobre o split que o `predicoes.json` grava em `caminho_split_interno`, e ele tem
+de ser o do `--config`; (3) sha256 do `checkpoint` de cada `predicoes.json`;
+(4) `consultar_leitura` das DUAS chaves (etapa `avaliacao`) e só então
+`reservar_leitura` das duas, para que uma recusa de um lado não deixe a reserva
+do outro órfã. Recusa de (1) a (4) não consome reserva; uma falha DEPOIS dela a
+mantém. Os caminhos das duas reservas vão em `proveniencia.reservas_leitura`.
+
 Escrita
 -------
-`resultados.json` e `resultados.csv` são **sobrescritos por inteiro** a cada
-execução, nunca mesclados, e o resultado é determinístico pela semente: a
-sobrescrita é idempotente. Não há `exigir_predicoes_ausentes` aqui — aquela
-trava protege a leitura de pixel do teste, que esta etapa não faz.
+`resultados.json` e `resultados.csv` NUNCA são sobrescritos: um destino que já
+tem qualquer dos dois é recusado antes do registro (`_exigir_resultados_ausentes`).
+Era diferente até a Phase 05 (a CLI era reexecutável e sobrescrevia por
+inteiro); o v1 em `avaliacao/resultados/` é citado no artigo e fica byte a byte.
+Refazer os números num destino ocupado é apagar os arquivos à mão, decisão da
+pesquisadora, e ainda assim o registro recusa a segunda leitura dos mesmos
+checkpoints.
 
 Falha fechada (D-18): nenhum `try/except` largo.
 """
@@ -77,6 +100,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from avaliacao import bootstrap, distancias  # noqa: E402
 from avaliacao.dados_avaliacao import carregar_split_de_avaliacao  # noqa: E402
+from avaliacao.registro_leituras import (  # noqa: E402
+    LeituraJaRegistrada,
+    chave_de_leitura,
+    consultar_leitura,
+    exigir_checkpoint_treinado_neste_split,
+    raiz_do_registro,
+    reservar_leitura,
+    sha256_de_arquivo,
+)
 from preprocessamento.materializar import raiz_do_cache  # noqa: E402
 from treinamento import metricas  # noqa: E402
 from treinamento.configuracao import carregar_configuracao, resolver_raiz_saida  # noqa: E402
@@ -88,13 +120,14 @@ from treinamento.inferencia import (  # noqa: E402
 )
 from treinamento.proveniencia import commit_git, estado_da_arvore  # noqa: E402
 
-CONFIGURACAO_PADRAO = "04-experimentos/configuracoes/unet-base.yaml"
 DESTINO_PADRAO = "04-experimentos/avaliacao/resultados"
 
 # Derivada da localização deste módulo, nunca do cwd.
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
 
 SPLIT_AVALIADO: str = "teste"
+# Etapa da chave do registro (D-91): a releitura das predições já gravadas.
+ETAPA_REGISTRO: str = "avaliacao"
 ARQUIVO_RESULTADOS_JSON = "resultados.json"
 ARQUIVO_RESULTADOS_CSV = "resultados.csv"
 VERSAO_ESQUEMA = 1
@@ -622,8 +655,119 @@ COLUNAS_RESULTADOS_CSV = (
 )
 
 
+def _exigir_resultados_ausentes(destino: Path) -> None:
+    """Recusa um destino que já tem `resultados.json` ou `resultados.csv` (não sobrescreve)."""
+    ocupados = [
+        nome
+        for nome in (ARQUIVO_RESULTADOS_JSON, ARQUIVO_RESULTADOS_CSV)
+        if (Path(destino) / nome).exists()
+    ]
+    if ocupados:
+        raise ValueError(
+            f"o destino {destino} já tem {ocupados}; esta CLI não sobrescreve resultados "
+            "(os números do artigo saem daqui, e o v1 fica byte a byte). Use outro "
+            "--destino; apagar os arquivos à mão é decisão da pesquisadora."
+        )
+
+
+def _campo_das_predicoes(metadados: dict[str, Any], campo: str, rotulo: str) -> str:
+    """Campo de texto obrigatório do `predicoes.json`; ausente ou vazio é erro (falha fechada)."""
+    valor = metadados.get(campo)
+    if not isinstance(valor, str) or not valor.strip():
+        raise ValueError(
+            f"o predicoes.json de {rotulo} não grava {campo!r} (recebido {valor!r}); sem "
+            "ele não há como provar de que modelo e de que split vêm as predições "
+            "(D-91, D-92)."
+        )
+    return valor
+
+
+def _reservar_leituras(
+    raiz_registro: Path,
+    *,
+    caminho_split: Path,
+    destino: Path,
+    repositorio: Path,
+    commit: str,
+    lados: Sequence[tuple[str, Path, dict[str, Any]]],
+) -> dict[str, str]:
+    """Guarda D-92 e reserva do registro (D-80) para os dois lados; devolve rótulo -> reserva.
+
+    `lados` é `(rótulo, diretório das predições, metadados)`. A ordem é parte do
+    contrato e acontece TODA antes de `carregar_split_de_avaliacao`: guarda do
+    split dos dois lados, sha256 dos dois checkpoints, consulta das duas chaves e
+    só então as duas reservas — uma recusa de um lado não pode deixar a reserva
+    do outro órfã.
+    """
+    for rotulo, _raiz, metadados in lados:
+        exigir_checkpoint_treinado_neste_split(
+            caminho_split_config=caminho_split,
+            caminho_split_checkpoint=_campo_das_predicoes(metadados, "caminho_split_interno", rotulo),
+            repositorio=repositorio,
+            descricao=f"predições de {rotulo}",
+        )
+
+    sha256_split = sha256_de_arquivo(caminho_split)
+    checkpoints: dict[str, str] = {}
+    for rotulo, _raiz, metadados in lados:
+        caminho_checkpoint = Path(_campo_das_predicoes(metadados, "checkpoint", rotulo))
+        if not caminho_checkpoint.is_file():
+            raise FileNotFoundError(
+                f"checkpoint de {rotulo} ausente em {caminho_checkpoint}: o registro "
+                "identifica o modelo pelo sha256 do .pth que gerou as predições."
+            )
+        checkpoints[rotulo] = sha256_de_arquivo(caminho_checkpoint)
+    if len(set(checkpoints.values())) != len(checkpoints):
+        raise ValueError(
+            "os dois lados vêm do mesmo checkpoint: as duas chaves do registro seriam "
+            f"iguais e a segunda reserva recusaria a primeira; recebido {sorted(checkpoints)}."
+        )
+
+    for rotulo, sha256_checkpoint in checkpoints.items():
+        anterior = consultar_leitura(
+            raiz_registro,
+            sha256_split=sha256_split,
+            split=SPLIT_AVALIADO,
+            sha256_checkpoint=sha256_checkpoint,
+            etapa=ETAPA_REGISTRO,
+        )
+        if anterior is not None:
+            reserva = Path(raiz_registro) / chave_de_leitura(
+                sha256_split=sha256_split,
+                split=SPLIT_AVALIADO,
+                sha256_checkpoint=sha256_checkpoint,
+                etapa=ETAPA_REGISTRO,
+            )
+            resumo = {c: anterior[c] for c in ("destino", "instante", "origem") if c in anterior}
+            raise LeituraJaRegistrada(
+                f"o split {SPLIT_AVALIADO!r} já foi lido pelo checkpoint de {rotulo} na "
+                f"etapa {ETAPA_REGISTRO!r}: reserva existente em {reserva} ({resumo}). "
+                "Nenhuma reserva nova foi criada. Não há opção de forçar: reabrir a "
+                "leitura é apagar esse arquivo à mão, ato deliberado da pesquisadora."
+            )
+
+    reservas: dict[str, str] = {}
+    for rotulo, raiz, _metadados in lados:
+        reservas[rotulo] = str(
+            reservar_leitura(
+                raiz_registro,
+                caminho_split=caminho_split,
+                split=SPLIT_AVALIADO,
+                sha256_checkpoint=checkpoints[rotulo],
+                etapa=ETAPA_REGISTRO,
+                contexto={
+                    "destino": str(destino),
+                    "rotulo": rotulo,
+                    "predicoes": str(raiz),
+                    "commit_git": commit,
+                },
+            )
+        )
+    return reservas
+
+
 def _gravar(destino: Path, resultados: dict[str, Any]) -> None:
-    """Sobrescreve os dois arquivos por inteiro — nunca mescla com uma execução anterior."""
+    """Grava os dois arquivos; quem chama já garantiu que o destino não os tem."""
     validar_esquema(resultados)
     destino.mkdir(parents=True, exist_ok=True)
     texto = json.dumps(resultados, ensure_ascii=False, indent=2) + "\n"
@@ -654,6 +798,7 @@ def avaliar(
     caminho_split: Path,
     raiz_cache: Path,
     destino: Path,
+    raiz_registro: Path,
     semente: int = bootstrap.SEMENTE_PADRAO,
     n_reamostragens: int = bootstrap.N_REAMOSTRAGENS,
     repositorio: Path = RAIZ_REPOSITORIO,
@@ -662,17 +807,37 @@ def avaliar(
 
     `predicoes_a`/`predicoes_b` são os diretórios `predicoes/teste/` de cada
     modelo. Devolve o dicionário gravado. `repositorio` é parâmetro para que os
-    testes apontem para um repositório git temporário.
+    testes apontem para um repositório git temporário; `raiz_registro` é
+    obrigatório e sem padrão (quem chama diz onde mora o registro global).
+
+    A ordem é contrato (D-80, D-92): rótulos, destino sem resultados, metadados
+    das predições, guarda do split, reserva dos dois checkpoints e só então
+    `carregar_split_de_avaliacao`. Recusa antes da reserva não a consome.
     """
     if rotulo_a == rotulo_b:
         raise ValueError(f"os rótulos dos dois modelos devem diferir; recebido {rotulo_a!r} duas vezes")
     predicoes_a, predicoes_b = Path(predicoes_a).absolute(), Path(predicoes_b).absolute()
     caminho_split, raiz_cache = Path(caminho_split).absolute(), Path(raiz_cache).absolute()
+    destino = Path(destino)
+    _exigir_resultados_ausentes(destino)
 
     metadados_a = _ler_metadados_predicoes(predicoes_a)
     metadados_b = _ler_metadados_predicoes(predicoes_b)
     descricao_a = _descrever_predicoes(predicoes_a, metadados_a)
     descricao_b = _descrever_predicoes(predicoes_b, metadados_b)
+
+    git = commit_git(Path(repositorio))
+    reservas = _reservar_leituras(
+        raiz_registro,
+        caminho_split=caminho_split,
+        destino=destino,
+        repositorio=Path(repositorio),
+        commit=git["commit"],
+        lados=(
+            (rotulo_a, predicoes_a, metadados_a),
+            (rotulo_b, predicoes_b, metadados_b),
+        ),
+    )
 
     registros_teste = carregar_split_de_avaliacao(caminho_split, SPLIT_AVALIADO)
     pares = parear_por_grupo_id(
@@ -713,7 +878,6 @@ def avaliar(
             "descritivas_isquemia": descritivas,
         }
 
-    git = commit_git(Path(repositorio))
     estado = estado_da_arvore(Path(repositorio))
     resultados: dict[str, Any] = {
         "versao_esquema": VERSAO_ESQUEMA,
@@ -749,9 +913,11 @@ def avaliar(
             "raiz_cache": str(raiz_cache),
             "commit_git": git["commit"],
             "arvore_suja": bool(estado["arvore_suja"]),
+            # D-80: onde a leitura de cada modelo foi reservada (rótulo -> arquivo).
+            "reservas_leitura": reservas,
         },
     }
-    _gravar(Path(destino), resultados)
+    _gravar(destino, resultados)
     return resultados
 
 
@@ -773,10 +939,16 @@ def construir_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rotulo-a", default="U-Net", help="nome do modelo a no relatório")
     parser.add_argument("--rotulo-b", default="nnU-Net", help="nome do modelo b no relatório")
     parser.add_argument(
-        "--config", default=CONFIGURACAO_PADRAO,
-        help="YAML do experimento: dá o CSV de split e a raiz do cache das referências",
+        "--config", required=True,
+        help=(
+            "YAML do experimento (obrigatório, sem padrão: D-92): dá o CSV de split, "
+            "a raiz do cache das referências e a raiz do registro de leituras"
+        ),
     )
-    parser.add_argument("--destino", default=DESTINO_PADRAO, help="pasta de resultados.json/.csv")
+    parser.add_argument(
+        "--destino", default=DESTINO_PADRAO,
+        help="pasta de resultados.json/.csv; um destino que já os tem é recusado (não sobrescreve)",
+    )
     parser.add_argument("--semente", type=int, default=bootstrap.SEMENTE_PADRAO)
     parser.add_argument("--n-reamostragens", type=int, default=bootstrap.N_REAMOSTRAGENS)
     parser.add_argument(
@@ -795,9 +967,8 @@ def _resolver_caminho(valor: str) -> Path:
 def principal(argumentos: list[str] | None = None) -> int:
     opcoes = construir_parser().parse_args(argumentos)
     config = carregar_configuracao(str(_resolver_caminho(opcoes.config)), opcoes.overrides)
-    raiz_cache = raiz_do_cache(
-        resolver_raiz_saida(config.saida.raiz), config.preprocessamento.versao_cache
-    )
+    raiz_saida = resolver_raiz_saida(config.saida.raiz)
+    raiz_cache = raiz_do_cache(raiz_saida, config.preprocessamento.versao_cache)
     destino = _resolver_caminho(opcoes.destino)
     avaliar(
         Path(opcoes.predicoes_a),
@@ -807,6 +978,7 @@ def principal(argumentos: list[str] | None = None) -> int:
         caminho_split=_resolver_caminho(config.preprocessamento.caminho_split_interno),
         raiz_cache=raiz_cache,
         destino=destino,
+        raiz_registro=raiz_do_registro(raiz_saida),
         semente=opcoes.semente,
         n_reamostragens=opcoes.n_reamostragens,
         repositorio=RAIZ_REPOSITORIO,

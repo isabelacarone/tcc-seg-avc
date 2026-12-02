@@ -38,6 +38,20 @@ A trava protege a LEITURA do teste, não o cálculo das métricas. As prediçõe
 tocar imagem nem checkpoint — um defeito na tabela não custa uma segunda
 leitura.
 
+REGISTRO GLOBAL E GUARDA DE SPLIT (Phase 06.1: D-80, D-91, D-92)
+----------------------------------------------------------------
+A trava por diretório só vale para o MESMO `--destino`: quem reavaliava com outro
+destino lia o teste de novo (WR-01 do 05-REVIEW). Depois das validações baratas e
+ANTES do `mkdir` e de `carregar_split_de_avaliacao`, esta CLI (1) recusa
+checkpoint treinado noutro split que o do `--config`
+(`exigir_checkpoint_treinado_neste_split`: `exigir_pre_processamento_compativel`
+ignora o caminho do split de propósito) e (2) reserva a leitura no registro
+global (`reservar_leitura`, etapa `inferencia+avaliacao`), com o CSV do split
+PEDIDO: o interno para `teste`, o `split_externo.csv` para `externo` — ler o
+externo não gasta a leitura do teste. A recusa de (1) não consome a reserva; uma
+falha depois dela a mantém. `--so-metricas` não lê o teste e não passa pelo
+registro.
+
 O QUE CADA TAREFA REPORTA
 -------------------------
 - `binaria` (positiva `AVC`) e `subtipo` (positiva `Bleeding = 1`, para manter
@@ -112,6 +126,12 @@ from avaliacao.dados_avaliacao import (  # noqa: E402
     SPLITS_DE_AVALIACAO,
     carregar_split_de_avaliacao,
 )
+from avaliacao.registro_leituras import (  # noqa: E402
+    caminho_split_do_checkpoint,
+    exigir_checkpoint_treinado_neste_split,
+    raiz_do_registro,
+    reservar_leitura,
+)
 from preprocessamento.materializar import raiz_do_cache  # noqa: E402
 from treinamento.configuracao import (  # noqa: E402
     ConfiguracaoExperimento,
@@ -148,6 +168,8 @@ RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
 
 SPLIT_PADRAO: str = "teste"
 SPLIT_EXTERNO: str = "externo"
+# Etapa da chave do registro (D-91): esta CLI infere e avalia numa passada só.
+ETAPA_REGISTRO: str = "inferencia+avaliacao"
 # D-61: a External_Test só tem rótulo binário.
 TAREFA_DO_EXTERNO: str = "binaria"
 ARQUIVO_SPLIT_EXTERNO: str = "split_externo.csv"
@@ -769,15 +791,19 @@ def avaliar(
     device: str | None = None,
     repositorio: Path = RAIZ_REPOSITORIO,
     n_reamostragens: int = N_REAMOSTRAGENS,
+    raiz_registro: Path,
 ) -> Path:
     """Infere o split uma única vez, grava logits e tabelas; devolve a raiz das predições.
 
     A ordem é contrato: split, árvore limpa, checkpoint (tarefa, limiar,
-    precisão), compatibilidade tarefa/split e trava de execução única são
-    conferidos ANTES de `carregar_split_de_avaliacao` — um erro em qualquer um
-    deles não pode custar a leitura. `repositorio` e `n_reamostragens` são
-    parâmetros para que os testes apontem para um repositório git temporário e
-    reduzam o bootstrap; a CLI usa os padrões do protocolo.
+    precisão), compatibilidade tarefa/split, trava de execução única por
+    diretório, guarda de split do checkpoint (D-92) e reserva no registro global
+    (D-80) são conferidos ANTES de `carregar_split_de_avaliacao` — um erro em
+    qualquer um deles não pode custar a leitura, e a reserva é o último passo:
+    as recusas de pré-condição não a consomem. `repositorio` e `n_reamostragens`
+    são parâmetros para que os testes apontem para um repositório git temporário
+    e reduzam o bootstrap; a CLI usa os padrões do protocolo. `raiz_registro` é
+    obrigatório e sem padrão: quem chama diz onde mora o registro global.
     """
     exigir_split_da_cli(split)
     exigir_arvore_limpa(Path(repositorio))
@@ -810,6 +836,29 @@ def avaliar(
     caminho_csv = caminho_do_split(config, split, Path(repositorio))
     raiz_cache = raiz_do_cache(
         resolver_raiz_saida(config.saida.raiz), config.preprocessamento.versao_cache
+    )
+
+    # D-92, ANTES da reserva: o checkpoint foi treinado neste mesmo split? O que
+    # se compara é o split INTERNO do config (o do treino), mesmo quando a
+    # leitura é a do externo.
+    exigir_checkpoint_treinado_neste_split(
+        caminho_split_config=config.preprocessamento.caminho_split_interno,
+        caminho_split_checkpoint=caminho_split_do_checkpoint(ckpt),
+        repositorio=Path(repositorio),
+    )
+    # D-80: a trava é do split lido (o CSV do split pedido) e do modelo que o
+    # lê, não do `--destino`.
+    reservar_leitura(
+        raiz_registro,
+        caminho_split=caminho_csv,
+        split=split,
+        sha256_checkpoint=_sha256(caminho_checkpoint),
+        etapa=ETAPA_REGISTRO,
+        contexto={
+            "destino": str(destino),
+            "tarefa": str(ckpt["tarefa"]),
+            "commit": commit_avaliacao,
+        },
     )
 
     # O diretório nasce ANTES da leitura (ver a docstring do módulo).
@@ -908,6 +957,7 @@ def principal(argumentos: list[str] | None = None) -> int:
     raiz = avaliar(
         Path(opcoes.checkpoint), config, split=opcoes.split,
         destino=Path(opcoes.destino) if opcoes.destino else None, device=opcoes.device,
+        raiz_registro=raiz_do_registro(resolver_raiz_saida(config.saida.raiz)),
     )
     print(f"avaliar_classificacao: predições (logits) em {raiz}")
     print((raiz.parent.parent / SUBPASTA_RESULTADOS / opcoes.split / ARQUIVO_RESULTADOS_MD).read_text(encoding="utf-8"))
