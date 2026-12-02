@@ -171,9 +171,14 @@ Plans:
 
 ### Phase 06.1: Protocolo v2 — split agrupado por pseudo-paciente (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
+**Goal:** Medir e fechar o vazamento entre pacientes: calibrar pseudo-pacientes só em treino/val e decidir o gate D-71. Se passar, split v2 agrupado, 5 modelos retreinados com os mesmos hiperparâmetros, teste v2 lido uma vez e tabelas v2 das duas trilhas; se falhar, caminho A documentado.
 **Requirements**: TBD
 **Depends on:** Phase 6
+**Success Criteria** (what must be TRUE):
+  1. Gate D-71 decidido pela auditoria às cegas registrada (planilha, τ pela regra D-83) antes de qualquer uso de τ
+  2. Split v2 em `02-dados/splits/v2/` passa o aceite D-75 (zero gêmeos r ≥ τ entre treino e val/teste) e o v1 fica intacto (hash conferido)
+  3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
+  4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
 **Plans:** 0 plans
 
 Plans:
