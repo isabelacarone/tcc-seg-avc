@@ -46,6 +46,14 @@ from nnunet_trilha_b import exportar_predicoes  # noqa: E402
 from nnunet_trilha_b.conversao import par_do_case_id  # noqa: E402
 from treinamento import inferencia  # noqa: E402
 
+RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
+# D-92: o exportador não tem mais configuração padrão; os casos do v1 passam o
+# YAML do v1 explicitamente.
+CONFIG_V1 = RAIZ_REPOSITORIO / "04-experimentos" / "configuracoes" / "unet-base.yaml"
+CONFIG_V2 = RAIZ_REPOSITORIO / "04-experimentos" / "configuracoes" / "unet-base-v2.yaml"
+SPLIT_V1 = RAIZ_REPOSITORIO / "02-dados" / "splits" / "split_interno.csv"
+SPLIT_V2 = RAIZ_REPOSITORIO / "02-dados" / "splits" / "v2" / "split_interno.csv"
+
 LADO = 512
 NOME_EXECUCAO = "nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d"
 EPOCAS = 250
@@ -170,6 +178,7 @@ def exportado(execucao_sintetica, tmp_path):
         execucao_sintetica["validacao"],
         destino,
         conversao_csv=execucao_sintetica["conversao_csv"],
+        caminho_config=CONFIG_V1,
     )
     return destino, quantidade
 
@@ -360,6 +369,7 @@ def test_case_id_desconhecido_falha(execucao_sintetica, tmp_path):
             execucao_sintetica["validacao"],
             tmp_path / "saida-intruso",
             conversao_csv=execucao_sintetica["conversao_csv"],
+            caminho_config=CONFIG_V1,
         )
 
 
@@ -370,11 +380,13 @@ def test_exportacao_recusa_sobrescrever(exportado, execucao_sintetica):
             execucao_sintetica["validacao"],
             destino,
             conversao_csv=execucao_sintetica["conversao_csv"],
+            caminho_config=CONFIG_V1,
         )
     exportar_predicoes.exportar(
         execucao_sintetica["validacao"],
         destino,
         conversao_csv=execucao_sintetica["conversao_csv"],
+        caminho_config=CONFIG_V1,
         forcar=True,
     )
 
@@ -444,6 +456,7 @@ def _exportar(execucao_sintetica, destino: Path) -> int:
         execucao_sintetica["validacao"],
         destino,
         conversao_csv=execucao_sintetica["conversao_csv"],
+        caminho_config=CONFIG_V1,
     )
 
 
@@ -564,6 +577,8 @@ def test_cli_responde(execucao_sintetica, tmp_path, capsys):
             str(execucao_sintetica["conversao_csv"]),
             "--destino",
             str(tmp_path / "via-cli"),
+            "--config",
+            str(CONFIG_V1),
         ]
     )
     assert codigo == 0
@@ -611,6 +626,7 @@ def _exportar_teste(execucao_teste, destino: Path, **extras) -> int:
         execucao_teste["pasta"],
         destino,
         conversao_csv=execucao_teste["conversao_csv"],
+        caminho_config=CONFIG_V1,
         split="teste",
         **extras,
     )
@@ -696,6 +712,7 @@ def test_split_desconhecido_e_erro(execucao_sintetica, tmp_path, split):
             execucao_sintetica["validacao"],
             tmp_path / "nunca",
             conversao_csv=execucao_sintetica["conversao_csv"],
+            caminho_config=CONFIG_V1,
             split=split,
         )
     assert not (tmp_path / "nunca").exists()
@@ -716,6 +733,7 @@ def test_indice_de_validacao_nao_serve_ao_teste(
             execucao_teste_sintetica["pasta"],
             tmp_path / "misturado",
             conversao_csv=execucao_sintetica["conversao_csv"],
+            caminho_config=CONFIG_V1,
             split="teste",
         )
 
@@ -732,6 +750,8 @@ def test_cli_exporta_teste(execucao_teste_sintetica, tmp_path):
             str(destino),
             "--split",
             "teste",
+            "--config",
+            str(CONFIG_V1),
         ]
     )
     assert codigo == 0
@@ -743,3 +763,99 @@ def test_cli_split_padrao_e_validacao():
         ["--raiz-validacao", "x", "--destino", "y"]
     )
     assert opcoes.split == inferencia.SPLIT_COM_PROBABILIDADE
+
+
+# --- 06.1-18: --config obrigatório e split do config no predicoes.json (D-92) --
+
+
+def test_exportar_config_obrigatorio(execucao_sintetica, tmp_path):
+    assert not hasattr(exportar_predicoes, "CONFIGURACAO_PADRAO")
+    with pytest.raises(SystemExit):
+        exportar_predicoes.construir_parser().parse_args(
+            ["--raiz-validacao", "x", "--destino", "y"]
+        )
+    with pytest.raises(TypeError):
+        exportar_predicoes.exportar(
+            execucao_sintetica["validacao"],
+            tmp_path / "sem-config",
+            conversao_csv=execucao_sintetica["conversao_csv"],
+        )
+    assert not (tmp_path / "sem-config").exists()
+
+
+def test_exportar_v1_continua(exportado):
+    destino, _ = exportado
+    gravado = Path(_metadados(destino)["caminho_split_interno"])
+    assert gravado.resolve() == SPLIT_V1.resolve()
+
+
+def test_exportar_grava_split_do_config(execucao_sintetica, tmp_path):
+    destino = tmp_path / "execucao-v2"
+    exportar_predicoes.exportar(
+        execucao_sintetica["validacao"],
+        destino,
+        conversao_csv=execucao_sintetica["conversao_csv"],
+        caminho_config=CONFIG_V2,
+    )
+    gravado = Path(_metadados(destino)["caminho_split_interno"])
+    assert gravado.resolve() == SPLIT_V2.resolve()
+    assert gravado.resolve() != SPLIT_V1.resolve()
+
+
+def test_exportar_config_relativo_resolve_contra_o_repositorio(
+    execucao_sintetica, tmp_path, monkeypatch
+):
+    """Rodado de outra pasta, o mesmo comando grava o mesmo split."""
+    monkeypatch.chdir(tmp_path)
+    destino = tmp_path / "execucao-relativa"
+    exportar_predicoes.exportar(
+        execucao_sintetica["validacao"],
+        destino,
+        conversao_csv=execucao_sintetica["conversao_csv"],
+        caminho_config=Path("04-experimentos/configuracoes/unet-base-v2.yaml"),
+    )
+    gravado = Path(_metadados(destino)["caminho_split_interno"])
+    assert gravado.resolve() == SPLIT_V2.resolve()
+
+
+def test_exportar_cli_grava_split_do_config(execucao_sintetica, tmp_path):
+    destino = tmp_path / "via-cli-v2"
+    codigo = exportar_predicoes.principal(
+        [
+            "--raiz-validacao", str(execucao_sintetica["validacao"]),
+            "--conversao-csv", str(execucao_sintetica["conversao_csv"]),
+            "--destino", str(destino),
+            "--config", str(CONFIG_V2),
+        ]
+    )
+    assert codigo == 0
+    assert Path(_metadados(destino)["caminho_split_interno"]).resolve() == SPLIT_V2.resolve()
+
+
+def test_exportar_compativel_com_a_guarda_do_avaliar(execucao_sintetica, tmp_path):
+    """As predições exportadas com o config de X passam na guarda D-92; as de
+    outro split não."""
+    from avaliacao.registro_leituras import (
+        CheckpointDeOutroSplit,
+        exigir_checkpoint_treinado_neste_split,
+    )
+
+    destino = tmp_path / "execucao-guarda"
+    exportar_predicoes.exportar(
+        execucao_sintetica["validacao"],
+        destino,
+        conversao_csv=execucao_sintetica["conversao_csv"],
+        caminho_config=CONFIG_V2,
+    )
+    gravado = _metadados(destino)["caminho_split_interno"]
+    exigir_checkpoint_treinado_neste_split(
+        caminho_split_config=SPLIT_V2,
+        caminho_split_checkpoint=gravado,
+        repositorio=RAIZ_REPOSITORIO,
+    )
+    with pytest.raises(CheckpointDeOutroSplit):
+        exigir_checkpoint_treinado_neste_split(
+            caminho_split_config=SPLIT_V1,
+            caminho_split_checkpoint=gravado,
+            repositorio=RAIZ_REPOSITORIO,
+        )
