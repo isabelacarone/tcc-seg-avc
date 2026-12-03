@@ -47,6 +47,8 @@ jobs:
       UV_LINK_MODE: copy
       UV_HTTP_TIMEOUT: "600"
       UV_PYTHON_PREFERENCE: only-managed
+      # o /tmp do WSL é tmpfs de ~4 GB e a suíte grava mais que isso (caches sintéticos): usar o disco
+      TMPDIR: /home/laptop/tcc-ci/tmp
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +57,8 @@ jobs:
 
       - name: Ambiente (uv sync --frozen --group nnunet)
         run: |
-          mkdir -p "$TCC_RAIZ_SAIDA"
+          mkdir -p "$TCC_RAIZ_SAIDA" "$TMPDIR"
+          rm -rf "$TMPDIR"/pytest-of-*
           source 01-ambiente/guarda_ambiente.sh
           uv sync --frozen --group nnunet
 
