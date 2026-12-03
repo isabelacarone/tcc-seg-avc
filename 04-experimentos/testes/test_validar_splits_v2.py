@@ -267,8 +267,9 @@ def test_recalculo_nao_usa_arestas_csv():
     assert not any(
         m.endswith(("pseudo_pacientes", "gerar_splits_v2", "gerar_splits")) for m in modulos
     ), modulos
+    docstring = arvore.body[0].value  # o cabeçalho explica a restrição e cita o arquivo
     for no in ast.walk(arvore):
-        if isinstance(no, ast.Constant) and isinstance(no.value, str):
+        if isinstance(no, ast.Constant) and isinstance(no.value, str) and no is not docstring:
             assert "arestas.csv" not in no.value
 
 
