@@ -21,6 +21,19 @@ Uso
 lido, e um padrão silencioso em `unet-base.yaml` (v1) lia o teste v1 sempre que
 o argumento era esquecido.
 
+IC por imagem e IC por pseudo-paciente (Phase 06.1-13: D-67, D-79)
+------------------------------------------------------------------
+O IC PRINCIPAL é por imagem (D-67) e não muda. Com
+`--pseudo-pacientes 02-dados/splits/v2/pseudo_pacientes.csv`, cada modelo e a
+comparação ganham, ao lado, o bloco `sensibilidade_por_pseudo_paciente`: o mesmo
+bootstrap (`bootstrap.py`, só com `grupos=`), reamostrando pseudo-pacientes
+estratificados pela classe do grupo. Estima o quanto o IC por imagem foi otimista
+por tratar como independentes imagens que podem ser do mesmo paciente. Cada
+métrica usa os grupos da sua população (positivas, negativas, isquemias; HD95 e
+ASSD só nas imagens com distância definida). Toda imagem avaliada precisa de
+pseudo-paciente: faltar uma é erro, conferido contra o índice das predições antes
+de reservar a leitura. Sem o argumento, a saída é a de antes, linha a linha.
+
 O que é medido, e sobre quais imagens
 -------------------------------------
 - **AVAL-01**: Dice por imagem nas `Bleeding` (as 162 do teste), média e IC.
@@ -100,6 +113,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from avaliacao import bootstrap, distancias  # noqa: E402
 from avaliacao.dados_avaliacao import carregar_split_de_avaliacao  # noqa: E402
+from avaliacao.mapa_pseudo_pacientes import (  # noqa: E402
+    ler_pseudo_pacientes,
+    sha256_do_csv,
+    unidades_das_imagens,
+)
 from avaliacao.registro_leituras import (  # noqa: E402
     LeituraJaRegistrada,
     chave_de_leitura,
@@ -131,6 +149,14 @@ ETAPA_REGISTRO: str = "avaliacao"
 ARQUIVO_RESULTADOS_JSON = "resultados.json"
 ARQUIVO_RESULTADOS_CSV = "resultados.csv"
 VERSAO_ESQUEMA = 1
+
+# IC por pseudo-paciente (Phase 06.1-13, D-79): bloco OPCIONAL, ao lado do IC por
+# imagem. Só existe quando `--pseudo-pacientes` é dado; o IC principal (D-67) não muda.
+CHAVE_SENSIBILIDADE = "sensibilidade_por_pseudo_paciente"
+NOTA_SENSIBILIDADE = (
+    "análise de sensibilidade (D-79); o IC principal é por imagem (D-67)"
+)
+ESTRATO_DA_SENSIBILIDADE = "classe_do_grupo"
 
 # Populações do protocolo, pela coluna `classe` (D-35). A ordem é a da saída.
 CLASSE_POSITIVA = "Bleeding"
@@ -377,19 +403,108 @@ def ic_dice_agregado(
     )
 
 
+@dataclass(frozen=True)
+class _Unidades:
+    """Pseudo-paciente e classe do grupo de cada imagem de uma população (D-79, D-74).
+
+    `grupos[k]` e `classes[k]` descrevem a k-ésima imagem da MESMA sequência que o
+    vetor de valores da métrica: alinhar errado é cercar o número de uma imagem
+    com o grupo de outra, sem nenhum erro visível.
+    """
+
+    grupos: tuple[str, ...]
+    classes: tuple[str, ...]
+
+    def subconjunto(self, posicoes: Sequence[int]) -> _Unidades:
+        return _Unidades(
+            tuple(self.grupos[k] for k in posicoes), tuple(self.classes[k] for k in posicoes)
+        )
+
+
+@dataclass(frozen=True)
+class _UnidadesPorPopulacao:
+    positivas: _Unidades
+    negativas: _Unidades
+    descritiva_isquemia: _Unidades
+
+
+def _unidades_por_populacao(
+    registros: Sequence[RegistroSplit],
+    populacoes: dict[str, list[int]],
+    mapa: dict[tuple[str, str], tuple[str, str]],
+) -> _UnidadesPorPopulacao:
+    """Unidades de cada população, na ordem de `populacoes` (a dos valores por imagem).
+
+    Imagem sem pseudo-paciente levanta `ValueError` citando `(grupo, id)`: nunca
+    um grupo unitário implícito (T-06.1-48).
+    """
+
+    def de(nome: str) -> _Unidades:
+        grupos, classes = unidades_das_imagens(
+            [(registros[i].grupo, registros[i].id) for i in populacoes[nome]], mapa
+        )
+        return _Unidades(tuple(grupos), tuple(classes))
+
+    return _UnidadesPorPopulacao(
+        positivas=de("positivas"),
+        negativas=de("negativas"),
+        descritiva_isquemia=de("descritiva_isquemia"),
+    )
+
+
+def _ic_medio(
+    valores: Sequence[float], *, semente: int, n_reamostragens: int, unidades: _Unidades | None
+) -> bootstrap.ResultadoIC:
+    """IC da média por imagem (`unidades=None`, D-67) ou por pseudo-paciente (D-79)."""
+    if unidades is None:
+        return bootstrap.ic_percentil(valores, semente=semente, n_reamostragens=n_reamostragens)
+    return bootstrap.ic_percentil(
+        valores, semente=semente, n_reamostragens=n_reamostragens,
+        grupos=unidades.grupos, estratificar_por=unidades.classes,
+    )
+
+
+def _ic_pareado(
+    a: Sequence[float], b: Sequence[float], *, semente: int, n_reamostragens: int,
+    unidades: _Unidades | None,
+) -> bootstrap.ResultadoIC:
+    if unidades is None:
+        return bootstrap.ic_percentil_pareado(a, b, semente=semente, n_reamostragens=n_reamostragens)
+    return bootstrap.ic_percentil_pareado(
+        a, b, semente=semente, n_reamostragens=n_reamostragens,
+        grupos=unidades.grupos, estratificar_por=unidades.classes,
+    )
+
+
+def _ic_razao(
+    numeradores: Sequence[float], denominadores: Sequence[float], *, semente: int,
+    n_reamostragens: int, unidades: _Unidades | None,
+) -> bootstrap.ResultadoIC:
+    if unidades is None:
+        return bootstrap.ic_de_razao(
+            numeradores, denominadores, semente=semente, n_reamostragens=n_reamostragens
+        )
+    return bootstrap.ic_de_razao(
+        numeradores, denominadores, semente=semente, n_reamostragens=n_reamostragens,
+        grupos=unidades.grupos, estratificar_por=unidades.classes,
+    )
+
+
 def _ic_diferenca_de_razoes(
     componentes_a: Sequence[tuple[int, int]],
     componentes_b: Sequence[tuple[int, int]],
     *,
     semente: int,
     n_reamostragens: int,
+    unidades: _Unidades | None = None,
 ) -> bootstrap.ResultadoIC:
     """IC pareado da diferença de Dices agregados (b − a), D-66.
 
     `ic_percentil_pareado` serve a diferenças de **médias**; o Dice agregado é
     razão de somas. `ic_de_metrica` sobre os índices das imagens aplica o mesmo
     vetor de índices aos dois modelos (o mesmo sorteio `(B, n)` da forma
-    pareada) e recalcula as duas razões em cada réplica.
+    pareada) e recalcula as duas razões em cada réplica. Com `unidades`, o que se
+    sorteia são pseudo-pacientes (D-79) e a réplica é a união dos seus membros.
     """
     num_a = np.array([n for n, _ in componentes_a], dtype=np.float64)
     den_a = np.array([d for _, d in componentes_a], dtype=np.float64)
@@ -402,8 +517,13 @@ def _ic_diferenca_de_razoes(
             raise ZeroDivisionError("réplica sem predição nem referência")
         return float(num_b[indices].sum() / soma_b - num_a[indices].sum() / soma_a)
 
+    if unidades is None:
+        return bootstrap.ic_de_metrica(
+            np.arange(num_a.size), diferenca, semente=semente, n_reamostragens=n_reamostragens
+        )
     return bootstrap.ic_de_metrica(
-        np.arange(num_a.size), diferenca, semente=semente, n_reamostragens=n_reamostragens
+        np.arange(num_a.size), diferenca, semente=semente, n_reamostragens=n_reamostragens,
+        grupos=unidades.grupos, estratificar_por=unidades.classes,
     )
 
 
@@ -421,13 +541,36 @@ def _entrada_distancia(
     return _entrada(populacao, ic, n_avaliado=n_avaliado, n_excluido=n_excluido, **extras)
 
 
+def _exigir_n_grupos(no: Any, caminho: str) -> None:
+    """Toda entrada com `ic` dentro do bloco por pseudo-paciente traz `n_grupos` inteiro."""
+    if not isinstance(no, dict):
+        return
+    if isinstance(no.get("ic"), dict) and not isinstance(no["ic"].get("n_grupos"), int):
+        raise ValueError(f"{caminho}: IC por pseudo-paciente sem n_grupos (D-79)")
+    for chave, valor in no.items():
+        _exigir_n_grupos(valor, f"{caminho}/{chave}")
+
+
 def validar_esquema(resultados: dict[str, Any]) -> None:
-    """Recusa resultados com HD95/ASSD sem `n_avaliado`/`n_excluido` (T-05-09)."""
+    """Recusa resultados com HD95/ASSD sem `n_avaliado`/`n_excluido` (T-05-09).
+
+    O bloco opcional `sensibilidade_por_pseudo_paciente` (D-79) também é conferido:
+    declara a unidade `pseudo_paciente` (nunca `imagem`) e cada IC traz `n_grupos`.
+    Sem o bloco, nada muda: `VERSAO_ESQUEMA` continua 1.
+    """
 
     def visitar(no: Any, caminho: str) -> None:
         if not isinstance(no, dict):
             return
         for chave, valor in no.items():
+            if chave == CHAVE_SENSIBILIDADE and isinstance(valor, dict):
+                if valor.get("unidade_de_reamostragem") != bootstrap.UNIDADE_DE_REAMOSTRAGEM_GRUPO:
+                    raise ValueError(
+                        f"{caminho}/{chave}: unidade_de_reamostragem deve ser "
+                        f"{bootstrap.UNIDADE_DE_REAMOSTRAGEM_GRUPO!r}; recebido "
+                        f"{valor.get('unidade_de_reamostragem')!r}"
+                    )
+                _exigir_n_grupos(valor, f"{caminho}/{chave}")
             if chave.startswith(("hd95", "assd")) and isinstance(valor, dict):
                 for campo in ("n_avaliado", "n_excluido"):
                     if not isinstance(valor.get(campo), int):
@@ -528,33 +671,51 @@ def _carregar_modelo(
     return preditas, areas, falsos_positivos
 
 
-def _metricas_do_modelo(v: _PorModelo, *, semente: int, n_reamostragens: int) -> tuple[dict, dict]:
-    def ic(valores: Sequence[float]) -> bootstrap.ResultadoIC:
-        return bootstrap.ic_percentil(valores, semente=semente, n_reamostragens=n_reamostragens)
+def _metricas_do_modelo(
+    v: _PorModelo,
+    *,
+    semente: int,
+    n_reamostragens: int,
+    unidades: _UnidadesPorPopulacao | None = None,
+) -> tuple[dict, dict]:
+    """ICs de um modelo: por imagem (`unidades=None`, o IC principal) ou por pseudo-paciente.
 
+    Com `unidades`, cada métrica usa os grupos da SUA população: as positivas no
+    Dice e no erro de área, as negativas na FP e na área predita, as isquemias nas
+    descritivas e, em HD95/ASSD, só as positivas em que a distância existe
+    (`indices_avaliados`, D-65).
+    """
     d = v.distancias
     n_pos = len(v.dice)
+    pos = None if unidades is None else unidades.positivas
+    neg = None if unidades is None else unidades.negativas
+    isq = None if unidades is None else unidades.descritiva_isquemia
+    dist = None if unidades is None else unidades.positivas.subconjunto(d.indices_avaliados)
+
+    def ic(valores: Sequence[float], u: _Unidades | None) -> bootstrap.ResultadoIC:
+        return _ic_medio(valores, semente=semente, n_reamostragens=n_reamostragens, unidades=u)
+
     principais = {
-        "dice_medio_por_imagem": _entrada(CLASSE_POSITIVA, ic(v.dice)),
+        "dice_medio_por_imagem": _entrada(CLASSE_POSITIVA, ic(v.dice, pos)),
         "dice_agregado": _entrada(
             CLASSE_POSITIVA,
-            bootstrap.ic_de_razao(
+            _ic_razao(
                 [n for n, _ in v.componentes], [x for _, x in v.componentes],
-                semente=semente, n_reamostragens=n_reamostragens,
+                semente=semente, n_reamostragens=n_reamostragens, unidades=pos,
             ),
         ),
-        "taxa_falso_positivo": _entrada(CLASSE_NEGATIVA, ic(v.fp_negativas)),
-        "area_media_predita_px": _entrada(CLASSE_NEGATIVA, ic(v.area_negativas)),
-        "erro_de_area_mm2_medio": _entrada(CLASSE_POSITIVA, ic(v.erro_area)),
+        "taxa_falso_positivo": _entrada(CLASSE_NEGATIVA, ic(v.fp_negativas, neg)),
+        "area_media_predita_px": _entrada(CLASSE_NEGATIVA, ic(v.area_negativas, neg)),
+        "erro_de_area_mm2_medio": _entrada(CLASSE_POSITIVA, ic(v.erro_area, pos)),
         "erro_absoluto_de_area_mm2_medio": _entrada(
-            CLASSE_POSITIVA, ic([abs(x) for x in v.erro_area])
+            CLASSE_POSITIVA, ic([abs(x) for x in v.erro_area], pos)
         ),
         "hd95_mm": _entrada_distancia(
-            CLASSE_POSITIVA, ic(d.hd95_por_imagem),
+            CLASSE_POSITIVA, ic(d.hd95_por_imagem, dist),
             n_avaliado=d.n_avaliado, n_excluido=d.n_excluido, n_populacao=n_pos,
         ),
         "assd_mm": _entrada_distancia(
-            CLASSE_POSITIVA, ic(d.assd_por_imagem),
+            CLASSE_POSITIVA, ic(d.assd_por_imagem, dist),
             n_avaliado=d.n_avaliado, n_excluido=d.n_excluido, n_populacao=n_pos,
         ),
     }
@@ -563,15 +724,30 @@ def _metricas_do_modelo(v: _PorModelo, *, semente: int, n_reamostragens: int) ->
             "D-68: linha DESCRITIVA. A taxa de FP da AVAL-02 é sobre as Normal; "
             "aqui, a fração das Ischemia com >= 1 pixel predito como hemorragia"
         ),
-        "taxa_falso_positivo": _entrada(CLASSE_DESCRITIVA, ic(v.fp_isquemia)),
-        "area_media_predita_px": _entrada(CLASSE_DESCRITIVA, ic(v.area_isquemia)),
+        "taxa_falso_positivo": _entrada(CLASSE_DESCRITIVA, ic(v.fp_isquemia, isq)),
+        "area_media_predita_px": _entrada(CLASSE_DESCRITIVA, ic(v.area_isquemia, isq)),
     }
     return principais, descritivas
 
 
-def _comparacao(va: _PorModelo, vb: _PorModelo, *, semente: int, n_reamostragens: int) -> dict:
-    def pareado(a: Sequence[float], b: Sequence[float]) -> bootstrap.ResultadoIC:
-        return bootstrap.ic_percentil_pareado(a, b, semente=semente, n_reamostragens=n_reamostragens)
+def _comparacao(
+    va: _PorModelo,
+    vb: _PorModelo,
+    *,
+    semente: int,
+    n_reamostragens: int,
+    unidades: _UnidadesPorPopulacao | None = None,
+) -> dict:
+    """Diferenças pareadas b − a, por imagem (`unidades=None`) ou por pseudo-paciente.
+
+    O alinhamento por `comuns` vale para os dois: as unidades da distância
+    pareada são as das positivas em `comuns`, na mesma ordem dos valores.
+    """
+    pos = None if unidades is None else unidades.positivas
+    neg = None if unidades is None else unidades.negativas
+
+    def pareado(a: Sequence[float], b: Sequence[float], u: _Unidades | None) -> bootstrap.ResultadoIC:
+        return _ic_pareado(a, b, semente=semente, n_reamostragens=n_reamostragens, unidades=u)
 
     n_pos = len(va.dice)
     da, db = va.distancias, vb.distancias
@@ -589,63 +765,96 @@ def _comparacao(va: _PorModelo, vb: _PorModelo, *, semente: int, n_reamostragens
     def distancia(campo: str) -> dict:
         a, b = alinhar(campo)
         return _entrada_distancia(
-            CLASSE_POSITIVA, pareado(a, b),
+            CLASSE_POSITIVA, pareado(a, b, None if pos is None else pos.subconjunto(comuns)),
             n_avaliado=len(comuns), n_excluido=n_pos - len(comuns), n_populacao=n_pos,
             n_avaliado_a=da.n_avaliado, n_avaliado_b=db.n_avaliado, n_pareado=len(comuns),
         )
 
     return {
-        "dice_medio_por_imagem": _entrada(CLASSE_POSITIVA, pareado(va.dice, vb.dice)),
+        "dice_medio_por_imagem": _entrada(CLASSE_POSITIVA, pareado(va.dice, vb.dice, pos)),
         "dice_agregado": _entrada(
             CLASSE_POSITIVA,
             _ic_diferenca_de_razoes(
-                va.componentes, vb.componentes, semente=semente, n_reamostragens=n_reamostragens
+                va.componentes, vb.componentes, semente=semente, n_reamostragens=n_reamostragens,
+                unidades=pos,
             ),
         ),
-        "taxa_falso_positivo": _entrada(CLASSE_NEGATIVA, pareado(va.fp_negativas, vb.fp_negativas)),
-        "area_media_predita_px": _entrada(CLASSE_NEGATIVA, pareado(va.area_negativas, vb.area_negativas)),
-        "erro_de_area_mm2_medio": _entrada(CLASSE_POSITIVA, pareado(va.erro_area, vb.erro_area)),
+        "taxa_falso_positivo": _entrada(
+            CLASSE_NEGATIVA, pareado(va.fp_negativas, vb.fp_negativas, neg)
+        ),
+        "area_media_predita_px": _entrada(
+            CLASSE_NEGATIVA, pareado(va.area_negativas, vb.area_negativas, neg)
+        ),
+        "erro_de_area_mm2_medio": _entrada(CLASSE_POSITIVA, pareado(va.erro_area, vb.erro_area, pos)),
         "erro_absoluto_de_area_mm2_medio": _entrada(
             CLASSE_POSITIVA,
-            pareado([abs(x) for x in va.erro_area], [abs(x) for x in vb.erro_area]),
+            pareado([abs(x) for x in va.erro_area], [abs(x) for x in vb.erro_area], pos),
         ),
         "hd95_mm": distancia("hd95_por_imagem"),
         "assd_mm": distancia("assd_por_imagem"),
     }
 
 
+def _tem_sensibilidade(resultados: dict[str, Any]) -> bool:
+    return any(CHAVE_SENSIBILIDADE in modelo for modelo in resultados["modelos"].values())
+
+
 def _linhas_csv(resultados: dict[str, Any]) -> list[dict[str, Any]]:
+    """Linhas do CSV. Sem o bloco por pseudo-paciente, são exatamente as de antes.
+
+    Com o bloco, TODA linha ganha `unidade` (`imagem` ou `pseudo_paciente`) e
+    `n_grupos` (vazio nas linhas por imagem); as linhas por imagem vêm primeiro,
+    na mesma ordem e com os mesmos valores do CSV sem o argumento.
+    """
     linhas = []
+    com_grupos = _tem_sensibilidade(resultados)
 
-    def acrescentar(modelo: str, tipo: str, metrica: str, entrada: dict) -> None:
+    def acrescentar(
+        modelo: str, tipo: str, metrica: str, entrada: dict, unidade: str | None = None
+    ) -> None:
         ic = entrada["ic"]
-        linhas.append(
-            {
-                "modelo": modelo,
-                "tipo": tipo,
-                "metrica": metrica,
-                "populacao": entrada["populacao"],
-                "estimativa": repr(ic["estimativa"]),
-                "ic_inferior": repr(ic["inferior"]),
-                "ic_superior": repr(ic["superior"]),
-                "n": ic["n"],
-                "n_avaliado": entrada.get("n_avaliado", ""),
-                "n_excluido": entrada.get("n_excluido", ""),
-                "n_reamostragens": ic["n_reamostragens"],
-                "n_descartes": ic["n_descartes"],
-                "semente": ic["semente"],
-            }
-        )
+        linha = {
+            "modelo": modelo,
+            "tipo": tipo,
+            "metrica": metrica,
+            "populacao": entrada["populacao"],
+            "estimativa": repr(ic["estimativa"]),
+            "ic_inferior": repr(ic["inferior"]),
+            "ic_superior": repr(ic["superior"]),
+            "n": ic["n"],
+            "n_avaliado": entrada.get("n_avaliado", ""),
+            "n_excluido": entrada.get("n_excluido", ""),
+            "n_reamostragens": ic["n_reamostragens"],
+            "n_descartes": ic["n_descartes"],
+            "semente": ic["semente"],
+        }
+        if com_grupos:
+            linha["unidade"] = unidade
+            linha["n_grupos"] = ic.get("n_grupos", "")
+        linhas.append(linha)
 
-    for rotulo, modelo in resultados["modelos"].items():
-        for metrica, entrada in modelo["metricas"].items():
-            acrescentar(rotulo, "principal", metrica, entrada)
-        for metrica, entrada in modelo["descritivas_isquemia"].items():
-            if isinstance(entrada, dict):
-                acrescentar(rotulo, "descritiva", metrica, entrada)
-    sentido = resultados["comparacao"]["sentido"]
-    for metrica, entrada in resultados["comparacao"]["metricas"].items():
-        acrescentar(sentido, "diferenca_pareada", metrica, entrada)
+    def percorrer(
+        modelos: dict[str, Any], comparacao: dict[str, Any], unidade: str | None, bloco: str | None
+    ) -> None:
+        for rotulo, modelo in modelos.items():
+            origem = modelo if bloco is None else modelo[bloco]
+            for metrica, entrada in origem["metricas"].items():
+                acrescentar(rotulo, "principal", metrica, entrada, unidade)
+            for metrica, entrada in origem["descritivas_isquemia"].items():
+                if isinstance(entrada, dict):
+                    acrescentar(rotulo, "descritiva", metrica, entrada, unidade)
+        origem = comparacao if bloco is None else comparacao[bloco]
+        for metrica, entrada in origem["metricas"].items():
+            acrescentar(comparacao["sentido"], "diferenca_pareada", metrica, entrada, unidade)
+
+    percorrer(
+        resultados["modelos"], resultados["comparacao"], bootstrap.UNIDADE_DE_REAMOSTRAGEM, None
+    )
+    if com_grupos:
+        percorrer(
+            resultados["modelos"], resultados["comparacao"],
+            bootstrap.UNIDADE_DE_REAMOSTRAGEM_GRUPO, CHAVE_SENSIBILIDADE,
+        )
     return linhas
 
 
@@ -653,6 +862,8 @@ COLUNAS_RESULTADOS_CSV = (
     "modelo", "tipo", "metrica", "populacao", "estimativa", "ic_inferior", "ic_superior",
     "n", "n_avaliado", "n_excluido", "n_reamostragens", "n_descartes", "semente",
 )
+# Só quando há o bloco por pseudo-paciente: o cabeçalho sem o argumento não muda.
+COLUNAS_RESULTADOS_CSV_COM_GRUPOS = (*COLUNAS_RESULTADOS_CSV, "unidade", "n_grupos")
 
 
 def _exigir_resultados_ausentes(destino: Path) -> None:
@@ -774,7 +985,10 @@ def _gravar(destino: Path, resultados: dict[str, Any]) -> None:
     with (destino / ARQUIVO_RESULTADOS_JSON).open("w", encoding="utf-8", newline="\n") as fh:
         fh.write(texto)
     with (destino / ARQUIVO_RESULTADOS_CSV).open("w", encoding="utf-8", newline="") as fh:
-        escritor = csv.DictWriter(fh, fieldnames=COLUNAS_RESULTADOS_CSV, lineterminator="\n")
+        colunas = (
+            COLUNAS_RESULTADOS_CSV_COM_GRUPOS if _tem_sensibilidade(resultados) else COLUNAS_RESULTADOS_CSV
+        )
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
         escritor.writeheader()
         escritor.writerows(_linhas_csv(resultados))
 
@@ -802,6 +1016,7 @@ def avaliar(
     semente: int = bootstrap.SEMENTE_PADRAO,
     n_reamostragens: int = bootstrap.N_REAMOSTRAGENS,
     repositorio: Path = RAIZ_REPOSITORIO,
+    caminho_pseudo_pacientes: Path | None = None,
 ) -> dict[str, Any]:
     """Avalia os dois modelos no teste e grava `resultados.json`/`resultados.csv`.
 
@@ -810,9 +1025,16 @@ def avaliar(
     testes apontem para um repositório git temporário; `raiz_registro` é
     obrigatório e sem padrão (quem chama diz onde mora o registro global).
 
+    Com `caminho_pseudo_pacientes` (o `pseudo_pacientes.csv` do split v2), cada
+    modelo e a comparação ganham o bloco `sensibilidade_por_pseudo_paciente`: o
+    IC que reamostra pseudo-pacientes, estratificado pela classe do grupo (D-79).
+    O bloco principal é o mesmo com e sem o argumento (IC por imagem, D-67).
+
     A ordem é contrato (D-80, D-92): rótulos, destino sem resultados, metadados
-    das predições, guarda do split, reserva dos dois checkpoints e só então
-    `carregar_split_de_avaliacao`. Recusa antes da reserva não a consome.
+    das predições, cobertura dos pseudo-pacientes, guarda do split, reserva dos
+    dois checkpoints e só então `carregar_split_de_avaliacao`. Recusa antes da
+    reserva não a consome — inclusive a de uma imagem sem pseudo-paciente, que
+    se confere contra o índice das predições antes de gastar a leitura do teste.
     """
     if rotulo_a == rotulo_b:
         raise ValueError(f"os rótulos dos dois modelos devem diferir; recebido {rotulo_a!r} duas vezes")
@@ -825,6 +1047,15 @@ def avaliar(
     metadados_b = _ler_metadados_predicoes(predicoes_b)
     descricao_a = _descrever_predicoes(predicoes_a, metadados_a)
     descricao_b = _descrever_predicoes(predicoes_b, metadados_b)
+
+    mapa_pseudo: dict[tuple[str, str], tuple[str, str]] | None = None
+    if caminho_pseudo_pacientes is not None:
+        caminho_pseudo_pacientes = Path(caminho_pseudo_pacientes).absolute()
+        mapa_pseudo = ler_pseudo_pacientes(caminho_pseudo_pacientes, SPLIT_AVALIADO)
+        for raiz_predicoes in (predicoes_a, predicoes_b):
+            unidades_das_imagens(
+                [_chave(linha) for linha in _ler_indice_predicoes(raiz_predicoes)], mapa_pseudo
+            )
 
     git = commit_git(Path(repositorio))
     reservas = _reservar_leituras(
@@ -867,6 +1098,16 @@ def avaliar(
         )
         del preditas
 
+    # Autoritativo: as unidades das imagens do split lido, na ordem das populações.
+    unidades = (
+        None if mapa_pseudo is None else _unidades_por_populacao(registros, populacoes, mapa_pseudo)
+    )
+    cabecalho_sensibilidade = {
+        "unidade_de_reamostragem": bootstrap.UNIDADE_DE_REAMOSTRAGEM_GRUPO,
+        "estratificado_por": ESTRATO_DA_SENSIBILIDADE,
+        "nota": NOTA_SENSIBILIDADE,
+    }
+
     modelos = {}
     for lado, rotulo, descricao in (("a", rotulo_a, descricao_a), ("b", rotulo_b, descricao_b)):
         principais, descritivas = _metricas_do_modelo(
@@ -876,6 +1117,29 @@ def avaliar(
             "predicoes": descricao,
             "metricas": principais,
             "descritivas_isquemia": descritivas,
+        }
+        if unidades is not None:
+            principais_g, descritivas_g = _metricas_do_modelo(
+                valores[lado], semente=semente, n_reamostragens=n_reamostragens, unidades=unidades
+            )
+            modelos[rotulo][CHAVE_SENSIBILIDADE] = {
+                **cabecalho_sensibilidade,
+                "metricas": principais_g,
+                "descritivas_isquemia": descritivas_g,
+            }
+    comparacao = {
+        "sentido": f"{rotulo_b} − {rotulo_a}",
+        "metricas": _comparacao(
+            valores["a"], valores["b"], semente=semente, n_reamostragens=n_reamostragens
+        ),
+    }
+    if unidades is not None:
+        comparacao[CHAVE_SENSIBILIDADE] = {
+            **cabecalho_sensibilidade,
+            "metricas": _comparacao(
+                valores["a"], valores["b"], semente=semente, n_reamostragens=n_reamostragens,
+                unidades=unidades,
+            ),
         }
 
     estado = estado_da_arvore(Path(repositorio))
@@ -901,12 +1165,7 @@ def avaliar(
         },
         "convencoes": dict(CONVENCOES),
         "modelos": modelos,
-        "comparacao": {
-            "sentido": f"{rotulo_b} − {rotulo_a}",
-            "metricas": _comparacao(
-                valores["a"], valores["b"], semente=semente, n_reamostragens=n_reamostragens
-            ),
-        },
+        "comparacao": comparacao,
         "proveniencia": {
             "caminho_split": str(caminho_split),
             "sha256_split": _sha256(caminho_split),
@@ -917,6 +1176,13 @@ def avaliar(
             "reservas_leitura": reservas,
         },
     }
+    if caminho_pseudo_pacientes is not None:
+        # D-79: de onde saíram os grupos do bloco de sensibilidade (congelado no 06.1-11).
+        resultados["proveniencia"]["pseudo_pacientes"] = {
+            "caminho": str(caminho_pseudo_pacientes),
+            "sha256": sha256_do_csv(caminho_pseudo_pacientes),
+            "split": SPLIT_AVALIADO,
+        }
     _gravar(destino, resultados)
     return resultados
 
@@ -948,6 +1214,14 @@ def construir_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--destino", default=DESTINO_PADRAO,
         help="pasta de resultados.json/.csv; um destino que já os tem é recusado (não sobrescreve)",
+    )
+    parser.add_argument(
+        "--pseudo-pacientes", default=None,
+        help=(
+            "pseudo_pacientes.csv do split v2 (02-dados/splits/v2/pseudo_pacientes.csv): "
+            "acrescenta o IC por pseudo-paciente (sensibilidade, D-79) ao lado do IC por "
+            "imagem, que não muda (D-67). Sem ele, a saída é a de antes."
+        ),
     )
     parser.add_argument("--semente", type=int, default=bootstrap.SEMENTE_PADRAO)
     parser.add_argument("--n-reamostragens", type=int, default=bootstrap.N_REAMOSTRAGENS)
@@ -982,6 +1256,9 @@ def principal(argumentos: list[str] | None = None) -> int:
         semente=opcoes.semente,
         n_reamostragens=opcoes.n_reamostragens,
         repositorio=RAIZ_REPOSITORIO,
+        caminho_pseudo_pacientes=(
+            None if opcoes.pseudo_pacientes is None else _resolver_caminho(opcoes.pseudo_pacientes)
+        ),
     )
     print(f"avaliar: resultados gravados em {destino}")
     return 0
