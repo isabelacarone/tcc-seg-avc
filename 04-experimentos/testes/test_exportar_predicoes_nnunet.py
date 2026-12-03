@@ -760,7 +760,7 @@ def test_cli_exporta_teste(execucao_teste_sintetica, tmp_path):
 
 def test_cli_split_padrao_e_validacao():
     opcoes = exportar_predicoes.construir_parser().parse_args(
-        ["--raiz-validacao", "x", "--destino", "y"]
+        ["--raiz-validacao", "x", "--destino", "y", "--config", "z.yaml"]
     )
     assert opcoes.split == inferencia.SPLIT_COM_PROBABILIDADE
 

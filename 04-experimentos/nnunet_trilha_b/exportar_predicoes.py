@@ -35,13 +35,21 @@ Uso
         04-experimentos/nnunet_trilha_b/exportar_predicoes.py \\
         --raiz-validacao "$nnUNet_results/Dataset501_AVCTC2D/<trainer>__<plano>__2d/fold_0/validation" \\
         --conversao-csv "$nnUNet_raw/Dataset501_AVCTC2D/conversao.csv" \\
-        --destino "$TCC_EXECUCAO_NNUNET"
+        --destino "$TCC_EXECUCAO_NNUNET" \\
+        --config 04-experimentos/configuracoes/unet-base.yaml
+
+    # Dataset502 (protocolo v2): o mesmo comando com os caminhos do 502 e
+    # --config 04-experimentos/configuracoes/unet-base-v2.yaml
 
     # teste congelado (05-01): raiz no layout <base>/fold_0/<pasta>
     ... exportar_predicoes.py --split teste \\
         --raiz-predicoes "<base>/fold_0/predicao_teste" \\
         --conversao-csv "<raiz_saida>/nnunet/entrada-teste/conversao_teste.csv" \\
-        --destino "<raiz da execução>"
+        --destino "<raiz da execução>" \\
+        --config 04-experimentos/configuracoes/unet-base.yaml
+
+`--config` é obrigatório (D-92): o YAML do treino diz qual split o modelo viu, e
+é ele que vai para `caminho_split_interno` no `predicoes.json`.
 
 AS CONSTANTES SÃO IMPORTADAS, NUNCA REDIGITADAS
 ------------------------------------------------
@@ -120,7 +128,10 @@ from treinamento.proveniencia import commit_git  # noqa: E402
 
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[2]
 
-CONFIGURACAO_PADRAO = "04-experimentos/configuracoes/unet-base.yaml"
+# Sem configuração padrão (D-92): o `caminho_split_interno` que vai para o
+# `predicoes.json` é o split do TREINO, e um padrão v1 silencioso marcaria como
+# v1 as predições de um treino v2, que a guarda do `avaliar.py` recusaria depois
+# de as reservas de leitura já terem sido consumidas.
 
 # Chave do `.npz` do nnU-Net 2.8.1 e o canal da classe de hemorragia dentro
 # dele. O array tem forma (n_classes, 1, H, W) — a dimensão 1 é o eixo z de um
@@ -482,6 +493,7 @@ def exportar(
     destino: Path,
     *,
     conversao_csv: Path,
+    caminho_config: Path,
     split: str = inferencia.SPLIT_COM_PROBABILIDADE,
     forcar: bool = False,
 ) -> int:
@@ -490,6 +502,10 @@ def exportar(
     `raiz_predicoes` é `<base>/fold_<N>/validation` na validação e
     `<base>/fold_<N>/<pasta>` no teste (ver a docstring do módulo). O nome do
     primeiro parâmetro mudou no 05-01; a chamada posicional segue compatível.
+
+    `caminho_config` é o YAML do treino (D-92, obrigatório): dele vem o split
+    gravado em `predicoes.json`. Relativo, resolve contra o repositório, nunca
+    contra o cwd.
 
     Devolve o número de casos exportados.
     """
@@ -628,7 +644,10 @@ def exportar(
             }
         )
 
-    config = carregar_configuracao(str(RAIZ_REPOSITORIO / CONFIGURACAO_PADRAO), [])
+    caminho_config = Path(caminho_config)
+    if not caminho_config.is_absolute():
+        caminho_config = RAIZ_REPOSITORIO / caminho_config
+    config = carregar_configuracao(str(caminho_config), [])
     caminho_split = Path(config.preprocessamento.caminho_split_interno)
     if not caminho_split.is_absolute():
         caminho_split = RAIZ_REPOSITORIO / caminho_split
@@ -696,6 +715,15 @@ def construir_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--config",
+        required=True,
+        help=(
+            "YAML do experimento que TREINOU o modelo (D-92, sem padrão): dele "
+            "vem o caminho_split_interno gravado em predicoes.json. v1: "
+            "04-experimentos/configuracoes/unet-base.yaml; v2: unet-base-v2.yaml"
+        ),
+    )
+    parser.add_argument(
         "--forcar",
         action="store_true",
         default=False,
@@ -717,6 +745,7 @@ def principal(argumentos: list[str] | None = None) -> int:
         Path(opcoes.raiz_predicoes),
         Path(opcoes.destino),
         conversao_csv=conversao_csv,
+        caminho_config=Path(opcoes.config),
         split=opcoes.split,
         forcar=opcoes.forcar,
     )
