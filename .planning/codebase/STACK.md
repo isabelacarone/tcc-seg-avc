@@ -29,7 +29,7 @@
 - PyTorch 2.14.1+cu130 (build CUDA, pinado no lock) — perdas e treinamento em `04-experimentos/treinamento/perdas.py`
 
 **Testing:**
-- Nenhum framework. Validação por scripts ad-hoc com `assert` (fora do repositório).
+- pytest 9.2.0 (grupo `dev`), suíte em `04-experimentos/testes/` com marcadores `smoke`, `base` e `gpu`; CI num runner self-hosted no WSL2 (ver `codebase/TESTING.md`).
 
 **Build/Dev:**
 - Nenhum. Scripts executados diretamente com `python script.py <args>`.

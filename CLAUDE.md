@@ -30,7 +30,7 @@ Pipeline computacional completo e reprodutível do protocolo experimental do TCC
 - **uv** em modo projeto: `pyproject.toml` + `uv.lock` com hashes; dependências pinadas (CLAIM 2024, item 23).
 ## Frameworks
 - PyTorch 2.14.1+cu130 (build CUDA, pinado no lock) — perdas e treinamento em `04-experimentos/treinamento/perdas.py`
-- Nenhum framework. Validação por scripts ad-hoc com `assert` (fora do repositório).
+- pytest 9.2.0 (grupo `dev`), suíte em `04-experimentos/testes/` com marcadores `smoke`, `base` e `gpu`; CI num runner self-hosted no WSL2 (ver `codebase/TESTING.md`).
 - Nenhum. Scripts executados diretamente com `python script.py <args>`.
 ## Key Dependencies
 - `pydicom` — leitura dos DICOM e metadados (RescaleSlope/Intercept) em `04-experimentos/auditoria-base/auditar_base.py`
