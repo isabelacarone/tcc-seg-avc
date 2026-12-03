@@ -718,3 +718,277 @@ def test_nenhuma_cli_de_avaliacao_define_configuracao_padrao():
             if isinstance(alvo, ast.Name)
         }
         assert "CONFIGURACAO_PADRAO" not in atribuidos, caminho.name
+
+
+# --- Phase 06.1-13: IC por pseudo-paciente como sensibilidade (D-79) -----------------
+
+CHAVE = "sensibilidade_por_pseudo_paciente"
+
+# (grupo, id) -> (pseudo_paciente, classe_do_grupo) das seis imagens do cenário.
+PSEUDOS_DO_TESTE = {
+    ("Normal", "91007"): ("pp1", "Normal"),
+    ("Normal", "91008"): ("pp1", "Normal"),
+    ("Ischemia", "91009"): ("pp2", "Ischemia"),
+    ("Ischemia", "91010"): ("pp3", "Ischemia"),
+    ("Bleeding", "91011"): ("pp4", "Bleeding"),
+    ("Bleeding", "91012"): ("pp4", "Bleeding"),
+}
+# No externo os grupos são outros (pe*) e a classe do grupo é a do externo (D-61).
+PSEUDOS_DO_EXTERNO = {
+    ("Normal", "91007"): ("pe1", "externo_negativo"),
+    ("Normal", "91008"): ("pe2", "externo_negativo"),
+    ("Ischemia", "91009"): ("pe3", "externo_positivo"),
+    ("Ischemia", "91010"): ("pe3", "externo_positivo"),
+    ("Bleeding", "91011"): ("pe4", "externo_positivo"),
+    ("Bleeding", "91012"): ("pe5", "externo_positivo"),
+}
+
+
+def _escrever_pseudo_pacientes(caminho: Path, *, sem: tuple[tuple[str, str], ...] = ()) -> Path:
+    colunas = (
+        "id", "grupo", "pseudo_paciente", "classe_do_grupo", "tercil_do_grupo",
+        "estrato_do_grupo", "tamanho_do_grupo", "assinatura", "split",
+    )
+    linhas = [
+        {
+            "id": id_, "grupo": grupo, "pseudo_paciente": pseudo, "classe_do_grupo": classe,
+            "tercil_do_grupo": "1", "estrato_do_grupo": f"{classe}_t1", "tamanho_do_grupo": "1",
+            "assinatura": "x", "split": split,
+        }
+        for split, mapa in (("teste", PSEUDOS_DO_TESTE), ("externo", PSEUDOS_DO_EXTERNO))
+        for (grupo, id_), (pseudo, classe) in mapa.items()
+        if (grupo, id_) not in sem
+    ]
+    with caminho.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+    return caminho
+
+
+def _sintetico_com_grupos():
+    """12 imagens, 8 pseudo-pacientes; a classe do grupo NÃO é o rótulo da imagem."""
+    gerador = np.random.default_rng(7)
+    rotulos = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1])
+    logits = gerador.normal(size=(12, 2)).astype(np.float32)
+    logits[:, 1] += rotulos * 1.5
+    grupos = ["g0", "g0", "g1", "g2", "g3", "g3", "g4", "g5", "g5", "g6", "g7", "g7"]
+    classes = ["Normal"] * 6 + ["Ischemia", "Ischemia", "Ischemia", "Bleeding", "Bleeding", "Bleeding"]
+    return rotulos, logits, grupos, classes
+
+
+def test_classificacao_sem_pseudo_pacientes_inalterada(cenario):
+    """Sem o argumento: nenhuma chave, nenhuma coluna e nenhuma seção de tabela novas."""
+    raiz = cenario.avaliar("binaria")
+    resultado = _resultados(raiz)
+    pasta = raiz.parent.parent / "resultados" / "teste"
+    assert CHAVE not in resultado and "proveniencia_pseudo_pacientes" not in resultado
+    assert "n_grupos" not in json.dumps(resultado)
+    with (pasta / "resultados.csv").open(encoding="utf-8", newline="") as fh:
+        assert tuple(csv.DictReader(fh).fieldnames) == modulo.COLUNAS_RESULTADOS_CSV
+    tabela = (pasta / "TABELA.md").read_text(encoding="utf-8")
+    assert "pseudo" not in tabela
+
+    rotulos, logits, _grupos, _classes = _sintetico_com_grupos()
+    direto = modulo.calcular_resultados(
+        rotulos, logits, nomes_classes=NOMES["binaria"], limiar=0.4, n_reamostragens=30
+    )
+    assert CHAVE not in direto
+
+
+def test_classificacao_bloco_por_grupo(cenario, tmp_path):
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    sem = _resultados(cenario.avaliar("binaria", destino=tmp_path / "sem", raiz_registro=tmp_path / "reg-sem"))
+    raiz = cenario.avaliar(
+        "binaria", destino=tmp_path / "com", raiz_registro=tmp_path / "reg-com",
+        caminho_pseudo_pacientes=csv_pseudo,
+    )
+    com = _resultados(raiz)
+
+    # O bloco principal (IC por imagem) é o mesmo com e sem o argumento (T-06.1-47).
+    assert com["linhas"] == sem["linhas"] and com["acuracia"] == sem["acuracia"]
+    assert com["bootstrap"] == sem["bootstrap"]
+
+    bloco = com[CHAVE]
+    assert bloco["unidade_de_reamostragem"] == "pseudo_paciente"
+    assert bloco["estratificado_por"] == "classe_do_grupo"
+    assert "D-79" in bloco["nota"] and "D-67" in bloco["nota"]
+    assert bloco["n_grupos"] == 4
+    assert [l["nome"] for l in bloco["linhas"]] == ["global"]
+    for metrica, celula in bloco["linhas"][0]["metricas"].items():
+        assert celula["n_grupos"] == 4, metrica
+        # A estimativa pontual é a mesma; só o IC muda.
+        assert celula["valor"] == com["linhas"][0]["metricas"][metrica]["valor"]
+        assert celula["inferior"] <= celula["superior"]
+    for nome, celula in bloco["acuracia"].items():
+        assert celula["valor"] == com["acuracia"][nome]["valor"]
+    assert com["proveniencia_pseudo_pacientes"]["split"] == "teste"
+    assert len(com["proveniencia_pseudo_pacientes"]["sha256"]) == 64
+
+
+def test_classificacao_ic_por_grupo_bate_com_o_bootstrap_direto():
+    """Mesma função de bootstrap, estrato = classe do grupo (e não o rótulo da imagem)."""
+    from avaliacao.bootstrap import ic_de_metrica
+    from treinamento.laco_classificacao import predizer_classes
+    from treinamento.metricas_classificacao import auc_binaria, matriz_de_confusao, sensibilidade
+
+    rotulos, logits, grupos, classes = _sintetico_com_grupos()
+    resultado = modulo.calcular_resultados(
+        rotulos, logits, nomes_classes=NOMES["binaria"], limiar=0.4,
+        semente=42, n_reamostragens=40, unidades=(grupos, classes),
+    )
+    probabilidades = modulo._softmax(logits)
+    preditos = predizer_classes(probabilidades, limiar=0.4)
+    kw = {"semente": 42, "n_reamostragens": 40, "grupos": grupos, "estratificar_por": classes}
+
+    esperado = ic_de_metrica(
+        np.arange(12), lambda i: sensibilidade(matriz_de_confusao(rotulos[i], preditos[i], 2), 1), **kw
+    )
+    celula = resultado[CHAVE]["linhas"][0]["metricas"]["sensibilidade"]
+    assert (celula["inferior"], celula["superior"], celula["n_descartes"]) == (
+        esperado.inferior, esperado.superior, esperado.n_descartes
+    )
+    assert celula["n_grupos"] == esperado.n_grupos == 8
+    esperado = ic_de_metrica(
+        np.arange(12), lambda i: auc_binaria(rotulos[i], probabilidades[:, 1][i]), **kw
+    )
+    celula = resultado[CHAVE]["linhas"][0]["metricas"]["auc"]
+    assert (celula["inferior"], celula["superior"]) == (esperado.inferior, esperado.superior)
+    # O IC por imagem do mesmo cálculo não foi tocado.
+    sem = modulo.calcular_resultados(
+        rotulos, logits, nomes_classes=NOMES["binaria"], limiar=0.4, semente=42, n_reamostragens=40
+    )
+    assert resultado["linhas"] == sem["linhas"]
+
+
+def test_classificacao_ternaria_tem_bloco_por_classe_e_macro():
+    rotulos, logits, grupos, classes = _sintetico_com_grupos()
+    rotulos3 = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2])
+    logits3 = np.random.default_rng(3).normal(size=(12, 3)).astype(np.float32)
+    logits3[np.arange(12), rotulos3] += 2.0
+    resultado = modulo.calcular_resultados(
+        rotulos3, logits3, nomes_classes=NOMES["ternaria"], limiar=None,
+        n_reamostragens=30, unidades=(grupos, classes),
+    )
+    bloco = resultado[CHAVE]
+    assert [l["nome"] for l in bloco["linhas"]] == [l["nome"] for l in resultado["linhas"]]
+    assert bloco["linhas"][-1]["nome"] == modulo.NOME_DA_LINHA_MACRO
+    for linha, original in zip(bloco["linhas"], resultado["linhas"]):
+        for metrica, celula in linha["metricas"].items():
+            assert celula["n_grupos"] == 8
+            assert celula["valor"] == original["metricas"][metrica]["valor"]
+
+
+def test_externo_usa_grupos_externos(cenario, tmp_path):
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    raiz = cenario.avaliar(
+        "binaria", split="externo", destino=tmp_path / "e-binaria", caminho_pseudo_pacientes=csv_pseudo
+    )
+    resultado = _resultados(raiz)
+    bloco = resultado[CHAVE]
+    # Cinco pe* (e não os quatro pp* do teste): os grupos do split externo.
+    assert bloco["n_grupos"] == 5
+    assert resultado["proveniencia_pseudo_pacientes"]["split"] == "externo"
+    # D-61: a tabela externa continua sem quebra por classe.
+    assert [l["nome"] for l in resultado["linhas"]] == [l["nome"] for l in bloco["linhas"]] == ["global"]
+    pasta = raiz.parent.parent / "resultados" / "externo"
+    with (pasta / "resultados.csv").open(encoding="utf-8", newline="") as fh:
+        leitor = csv.DictReader(fh)
+        assert "classe" not in leitor.fieldnames
+        assert {linha["linha"] for linha in leitor} == {"global"}
+    assert "sem quebra por classe" in (pasta / "TABELA.md").read_text(encoding="utf-8")
+
+
+def test_classificacao_imagem_sem_grupo_e_erro(cenario, tmp_path):
+    """Falha fechada (T-06.1-48). A leitura já foi gasta, mas os logits ficam: `--so-metricas` refaz."""
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv", sem=(("Bleeding", "91012"),))
+    destino = tmp_path / "avaliado"
+    with pytest.raises(ValueError, match=r"91012") as erro:
+        cenario.avaliar("binaria", destino=destino, caminho_pseudo_pacientes=csv_pseudo)
+    assert "Bleeding" in str(erro.value) and "pseudo-paciente" in str(erro.value)
+    # Os logits estão gravados (a leitura do teste não se repete) e as tabelas não nasceram.
+    assert (destino / "predicoes" / "teste" / "predicoes.csv").is_file()
+    assert not (destino / "resultados").exists()
+
+    corrigido = _escrever_pseudo_pacientes(tmp_path / "corrigido.csv")
+    resultado = modulo.gravar_resultados(
+        destino / "predicoes" / "teste", destino / "resultados" / "teste",
+        repositorio=cenario.repositorio, n_reamostragens=REPAMOSTRAGENS_DE_TESTE,
+        caminho_pseudo_pacientes=corrigido,
+    )
+    assert resultado[CHAVE]["n_grupos"] == 4
+
+
+def test_pseudo_pacientes_ausente_nao_consome_a_reserva(cenario, tmp_path):
+    with pytest.raises(FileNotFoundError, match="pseudo_pacientes.csv"):
+        cenario.avaliar(
+            "binaria", destino=tmp_path / "avaliado", caminho_pseudo_pacientes=tmp_path / "nao-existe.csv"
+        )
+    assert cenario.reservas() == []
+    assert not (tmp_path / "avaliado").exists()
+
+
+def test_tabela_markdown_mostra_as_duas_unidades(cenario, tmp_path):
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    raiz = cenario.avaliar("binaria", destino=tmp_path / "com", caminho_pseudo_pacientes=csv_pseudo)
+    tabela = (raiz.parent.parent / "resultados" / "teste" / "TABELA.md").read_text(encoding="utf-8")
+    assert "IC por imagem (unidade = imagem)" in tabela
+    assert "IC por pseudo-paciente (unidade = pseudo_paciente)" in tabela
+    assert "análise de sensibilidade (D-79)" in tabela
+    assert "| global | sensibilidade |" in tabela
+    # As tabelas principais (por imagem) continuam as de antes.
+    assert "| Linha | Sensibilidade | Especificidade | AUC |" in tabela
+
+    resultado = _resultados(raiz)
+    with (raiz.parent.parent / "resultados" / "teste" / "resultados.csv").open(
+        encoding="utf-8", newline=""
+    ) as fh:
+        linhas = list(csv.DictReader(fh))
+    assert tuple(linhas[0]) == modulo.COLUNAS_RESULTADOS_CSV_COM_GRUPOS
+    assert {l["unidade"] for l in linhas} == {"imagem", "pseudo_paciente"}
+    por_grupo = [l for l in linhas if l["unidade"] == "pseudo_paciente"]
+    assert all(l["n_grupos"] == "4" for l in por_grupo)
+    assert len(por_grupo) == len(linhas) // 2
+    assert resultado[CHAVE]["n_grupos"] == 4
+
+
+def test_so_metricas_aceita_pseudo_pacientes(cenario, tmp_path, monkeypatch):
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    raiz = cenario.avaliar("binaria", destino=tmp_path / "avaliado", caminho_pseudo_pacientes=csv_pseudo)
+    completo = _resultados(raiz)
+    pasta = raiz.parent.parent / "resultados" / "teste"
+    for arquivo in pasta.iterdir():
+        arquivo.unlink()
+    pasta.rmdir()
+
+    def proibido(*args, **kwargs):
+        raise AssertionError("--so-metricas leu o split de avaliação")
+
+    monkeypatch.setattr(modulo, "carregar_split_de_avaliacao", proibido)
+    refeito = modulo.gravar_resultados(
+        raiz, pasta, repositorio=cenario.repositorio, n_reamostragens=REPAMOSTRAGENS_DE_TESTE,
+        caminho_pseudo_pacientes=csv_pseudo,
+    )
+    assert refeito[CHAVE] == completo[CHAVE]
+    assert refeito["linhas"] == completo["linhas"]
+
+    # Pela CLI: `--so-metricas --pseudo-pacientes <csv>` com o bloco presente na saída.
+    for arquivo in pasta.iterdir():
+        arquivo.unlink()
+    pasta.rmdir()
+    codigo = modulo.principal(
+        ["--checkpoint", str(cenario.tmp_path / "melhor-binaria.pth"), "--config", "x.yaml",
+         "--destino", str(tmp_path / "avaliado"), "--so-metricas",
+         "--pseudo-pacientes", str(csv_pseudo)]
+    )
+    assert codigo == 0
+    pela_cli = json.loads((pasta / "resultados.json").read_text(encoding="utf-8"))
+    assert pela_cli[CHAVE]["n_grupos"] == 4
+
+
+def test_parser_tem_pseudo_pacientes_opcional():
+    parser = modulo.construir_parser()
+    assert parser.parse_args(["--checkpoint", "x.pth", "--config", "x.yaml"]).pseudo_pacientes is None
+    assert parser.parse_args(
+        ["--checkpoint", "x.pth", "--config", "x.yaml", "--pseudo-pacientes", "p.csv"]
+    ).pseudo_pacientes == "p.csv"
