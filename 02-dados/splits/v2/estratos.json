@@ -1,0 +1,249 @@
+{
+  "semente": 42,
+  "tau": 0.9,
+  "metodo_do_sorteio": "guloso qui-quadrado sobre grupos, em ordem de tamanho decrescente; a semente só desempata grupos de mesmo tamanho (D-73, D-74)",
+  "proporcoes": {
+    "treino": 0.7,
+    "validacao": 0.15,
+    "teste": 0.15
+  },
+  "fronteiras_tercil_mm2": {
+    "Bleeding": {
+      "primeira": 244.833433,
+      "segunda": 685.7708
+    },
+    "Ischemia": {
+      "primeira": 683.145,
+      "segunda": 1759.2468
+    },
+    "externo_descritivo": {
+      "primeira": 408.875767,
+      "segunda": 1134.1405
+    }
+  },
+  "por_classe_da_imagem": {
+    "Bleeding": {
+      "total": 948,
+      "alvo": {
+        "treino": 664,
+        "validacao": 142,
+        "teste": 142
+      },
+      "observado": {
+        "treino": 664,
+        "validacao": 142,
+        "teste": 142
+      },
+      "desvio": {
+        "treino": 0.4,
+        "validacao": -0.2,
+        "teste": -0.2
+      }
+    },
+    "Ischemia": {
+      "total": 1091,
+      "alvo": {
+        "treino": 764,
+        "validacao": 164,
+        "teste": 163
+      },
+      "observado": {
+        "treino": 761,
+        "validacao": 165,
+        "teste": 165
+      },
+      "desvio": {
+        "treino": -2.7,
+        "validacao": 1.35,
+        "teste": 1.35
+      }
+    },
+    "Normal": {
+      "total": 4274,
+      "alvo": {
+        "treino": 2992,
+        "validacao": 641,
+        "teste": 641
+      },
+      "observado": {
+        "treino": 2993,
+        "validacao": 640,
+        "teste": 641
+      },
+      "desvio": {
+        "treino": 1.2,
+        "validacao": -1.1,
+        "teste": -0.1
+      }
+    }
+  },
+  "por_estrato_do_grupo": {
+    "Bleeding_t1": {
+      "n_grupos": 176,
+      "total": 303,
+      "alvo": {
+        "treino": 212,
+        "validacao": 46,
+        "teste": 45
+      },
+      "observado": {
+        "treino": 212,
+        "validacao": 45,
+        "teste": 46
+      },
+      "desvio": {
+        "treino": -0.1,
+        "validacao": -0.45,
+        "teste": 0.55
+      }
+    },
+    "Bleeding_t2": {
+      "n_grupos": 135,
+      "total": 326,
+      "alvo": {
+        "treino": 228,
+        "validacao": 49,
+        "teste": 49
+      },
+      "observado": {
+        "treino": 228,
+        "validacao": 49,
+        "teste": 49
+      },
+      "desvio": {
+        "treino": -0.2,
+        "validacao": 0.1,
+        "teste": 0.1
+      }
+    },
+    "Bleeding_t3": {
+      "n_grupos": 118,
+      "total": 320,
+      "alvo": {
+        "treino": 224,
+        "validacao": 48,
+        "teste": 48
+      },
+      "observado": {
+        "treino": 224,
+        "validacao": 48,
+        "teste": 48
+      },
+      "desvio": {
+        "treino": 0.0,
+        "validacao": 0.0,
+        "teste": 0.0
+      }
+    },
+    "Ischemia_t1": {
+      "n_grupos": 129,
+      "total": 334,
+      "alvo": {
+        "treino": 234,
+        "validacao": 50,
+        "teste": 50
+      },
+      "observado": {
+        "treino": 234,
+        "validacao": 50,
+        "teste": 50
+      },
+      "desvio": {
+        "treino": 0.2,
+        "validacao": -0.1,
+        "teste": -0.1
+      }
+    },
+    "Ischemia_t2": {
+      "n_grupos": 147,
+      "total": 393,
+      "alvo": {
+        "treino": 275,
+        "validacao": 59,
+        "teste": 59
+      },
+      "observado": {
+        "treino": 275,
+        "validacao": 59,
+        "teste": 59
+      },
+      "desvio": {
+        "treino": -0.1,
+        "validacao": 0.05,
+        "teste": 0.05
+      }
+    },
+    "Ischemia_t3": {
+      "n_grupos": 132,
+      "total": 373,
+      "alvo": {
+        "treino": 261,
+        "validacao": 56,
+        "teste": 56
+      },
+      "observado": {
+        "treino": 261,
+        "validacao": 56,
+        "teste": 56
+      },
+      "desvio": {
+        "treino": -0.1,
+        "validacao": 0.05,
+        "teste": 0.05
+      }
+    },
+    "Normal_t0": {
+      "n_grupos": 3456,
+      "total": 4264,
+      "alvo": {
+        "treino": 2985,
+        "validacao": 640,
+        "teste": 639
+      },
+      "observado": {
+        "treino": 2984,
+        "validacao": 640,
+        "teste": 640
+      },
+      "desvio": {
+        "treino": -0.8,
+        "validacao": 0.4,
+        "teste": 0.4
+      }
+    }
+  },
+  "tamanho_dos_lados": {
+    "treino": 4418,
+    "validacao": 947,
+    "teste": 948
+  },
+  "perfil_de_tamanho_de_grupo": {
+    "treino": {
+      "n_grupos": 3002,
+      "n_imagens": 4418,
+      "imagens_em_grupos_maiores_que_1": 1927,
+      "fracao_em_grupos_maiores_que_1": 0.43617
+    },
+    "validacao": {
+      "n_grupos": 644,
+      "n_imagens": 947,
+      "imagens_em_grupos_maiores_que_1": 413,
+      "fracao_em_grupos_maiores_que_1": 0.436114
+    },
+    "teste": {
+      "n_grupos": 647,
+      "n_imagens": 948,
+      "imagens_em_grupos_maiores_que_1": 410,
+      "fracao_em_grupos_maiores_que_1": 0.432489
+    }
+  },
+  "maior_grupo": {
+    "pseudo_paciente": "pp00034",
+    "tamanho": 36
+  },
+  "n_grupos_internos": 4293,
+  "n_grupos_externos": 200,
+  "n_exclusoes_paciente_externo": 317,
+  "total_interno": 6313,
+  "total_externo": 200
+}

@@ -1,0 +1,20 @@
+split_interno.csv: 6313 linhas; tau = 0.9
+split_externo.csv: 200 linhas
+[OK  ] 1. teste disjunto de treino/validacao: 948 em teste, 5365 em treino+validacao, 0 em comum
+[OK  ] 2. sha256_pixeldata unico na uniao dos dois CSVs: 6513 hashes distintos em 6513 imagens; 0 repetidos
+[OK  ] 3. cada pseudo-paciente com um unico split: 4293 grupos internos; 0 divididos entre lados
+[OK  ] 3b. pseudo_pacientes.csv consistente com os splits: 6513 linhas; 0 ids divergentes
+[OK  ] 4. External_Test fora do pool interno: 0 ids em comum
+[OK  ] 4b. grupo External_Test ausente do interno: grupos no interno: ['Bleeding', 'Ischemia', 'Normal']
+[OK  ] 4c. validacao externa completa, com split=externo: 200 linhas de 200 (0 a menos); exclusoes totais na External_Test: {}
+[OK  ] 5. exclusoes com escopo=total ausentes dos dois CSVs: 337 exclusoes totais; 0 ainda presentes
+[OK  ] 6. zero gemeo r >= tau entre treino e validacao/teste: 3265 pares com r >= 0,90 no pool; 0 cruzam treino e validacao/teste com r >= tau
+[OK  ] 7. zero gemeo r >= tau entre interno e externo: 0 par(es) interno-externo com r >= tau (decisao_escalada = nao-aplicavel)
+[OK  ] 8. arquivos do v1 intocados (sha256): 5 de 5 conferem
+
+[RELATO] vazamento residual r >= 0,90 com o treino (limitacao, D-75; so relatado): validacao 0/947, teste 0/948, total 0/1895 (0.0%)
+[RELATO] desvios por classe da imagem contra 70/15/15 (D-73; nao reprova): Bleeding (948): treino +0.40, validacao -0.20, teste -0.20 | Ischemia (1091): treino -2.70, validacao +1.35, teste +1.35 | Normal (4274): treino +1.20, validacao -1.10, teste -0.10 | maior desvio 2.70 imagem em Ischemia/treino
+[RELATO] desvios por estrato do grupo, em imagens (D-73; nao reprova): Bleeding_t1 (303): treino -0.10, validacao -0.45, teste +0.55 | Bleeding_t2 (326): treino -0.20, validacao +0.10, teste +0.10 | Bleeding_t3 (320): treino +0.00, validacao +0.00, teste +0.00 | Ischemia_t1 (334): treino +0.20, validacao -0.10, teste -0.10 | Ischemia_t2 (393): treino -0.10, validacao +0.05, teste +0.05 | Ischemia_t3 (373): treino -0.10, validacao +0.05, teste +0.05 | Normal_t0 (4264): treino -0.80, validacao +0.40, teste +0.40 | maior desvio 0.80 imagem em Normal_t0/treino
+[RELATO] perfil de tamanho de grupo (imagens em grupos com mais de 1 imagem): treino 43.6%, validacao 43.6%, teste 43.2%
+
+RESULTADO: todas as verificacoes de aceite passaram
