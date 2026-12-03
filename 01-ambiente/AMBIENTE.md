@@ -365,6 +365,31 @@ source 01-ambiente/guarda_ambiente.sh && uv run python \
     02-dados/dataset 02-dados/manifesto_integridade.csv
 ```
 
+## Testes no CI e na máquina local
+
+O CI ([`.github/workflows/testes.yml`](../.github/workflows/testes.yml)) roda a cada PR e a cada
+push na `master`. Ele usa um runner self-hosted dentro do Ubuntu do WSL2 do mini PC, com os
+rótulos `self-hosted` e `linux-wsl`.
+
+- O venv e as saídas ficam em `/home/laptop/tcc-ci/`, fora do checkout, como a guarda exige.
+- `TMPDIR` aponta para o disco porque o `/tmp` do WSL é um tmpfs de cerca de 4 GB, e a suíte grava
+  mais que isso.
+
+**Por que não o Windows do mini PC.** O Smart App Control bloqueia, por reputação, binários não
+assinados do venv (`pytest.exe`, `_openjpeg.pyd`, `_libjpeg.pyd`), com o erro `os error 4551`. Ele
+não aceita exceção por arquivo, e desligá-lo é irreversível.
+
+**O que o CI não cobre e onde isso roda:**
+
+| Testes | Por que pulam no CI | Onde rodar |
+|---|---|---|
+| `gpu` e `base` | o runner não tem CUDA nem a base | máquina local: `uv run pytest -m "gpu or base"` |
+| artefatos de execução real (`--exigir-execucao`) | precisam de `tcc-runs` | máquina local, com `TCC_EXECUCAO_UNET` e, para o nnU-Net, `guarda_nnunet.sh` |
+| 5 de `test_rodada_noturna.py` | dependem de `tasklist`, `taskkill` e do Agendador do Windows | disparo manual do workflow com `windows: true` (runner Windows do GitHub, gasta minutos) |
+
+Antes de cada merge, a suíte completa roda também na máquina local. Em 02/12/2026 ela deu 995
+passados, 14 pulados e nenhuma falha.
+
 ## O diretório de uma execução (REPRO-03)
 
 Cada execução de experimento cria um diretório próprio dentro da raiz de saída
