@@ -71,6 +71,13 @@ def test_gemeos_no_treino_recusa_id_fora_do_split():
         modulo.gemeos_no_treino([_aresta("1", "999", 0.99)], {"1": "teste"}, limiar=0.95)
 
 
+def test_gemeos_no_treino_ignora_aresta_para_imagem_externa():
+    split = {"1": "teste", "2": "treino"}
+    arestas = [_aresta("1", "900", 0.99), _aresta("1", "2", 0.96)]
+    assert modulo.gemeos_no_treino(arestas, split, limiar=0.95, ids_externos={"900"}) == {"1"}
+    assert modulo.gemeos_no_treino(arestas[:1], split, limiar=0.95, ids_externos={"900"}) == set()
+
+
 # --- dice_por_imagem -----------------------------------------------------------
 
 
@@ -204,6 +211,7 @@ def test_recusa_sem_calibracao(tmp_path, monkeypatch, capsys):
             "--calibracao", str(tmp_path / "ausente.json"),
             "--arestas", str(tmp_path / "arestas.csv"),
             "--split-v1", str(tmp_path / "split.csv"),
+            "--split-externo", str(tmp_path / "externo.csv"),
             "--predicoes-unet", str(tmp_path / "u"),
             "--predicoes-nnunet", str(tmp_path / "n"),
             "--raiz-saida", str(tmp_path),
@@ -268,6 +276,9 @@ def _montar_cenario(tmp_path: Path) -> dict[str, Path]:
         fh.write("Bleeding,2,Bleeding,11,0.990000\n")  # gêmeo nos dois limiares
         fh.write("Bleeding,3,Bleeding,20,0.990000\n")  # só validação: não é gêmeo
         fh.write("Bleeding,3,Bleeding,4,0.990000\n")  # teste com teste: não é gêmeo
+        fh.write("Bleeding,4,Bleeding,900,0.990000\n")  # External_Test: ignorada
+    caminho_externo = tmp_path / "split_externo.csv"
+    caminho_externo.write_text("id,split\n900,externo\n", encoding="utf-8", newline="\n")
 
     raizes = {}
     for nome, lado_predito in (("unet", 6), ("nnunet", 4)):
@@ -296,7 +307,7 @@ def _montar_cenario(tmp_path: Path) -> dict[str, Path]:
         )
         raizes[nome] = raiz_predicoes
     return {
-        "split": caminho_split, "arestas": caminho_arestas, "unet": raizes["unet"],
+        "split": caminho_split, "externo": caminho_externo, "arestas": caminho_arestas, "unet": raizes["unet"],
         "nnunet": raizes["nnunet"], "raiz_saida": tmp_path / "saida",
     }
 
@@ -316,6 +327,7 @@ def test_principal_ponta_a_ponta(tmp_path, monkeypatch):
             "--calibracao", str(tmp_path / "calibracao_tau.json"),
             "--arestas", str(cenario["arestas"]),
             "--split-v1", str(cenario["split"]),
+            "--split-externo", str(cenario["externo"]),
             "--predicoes-unet", str(cenario["unet"]),
             "--predicoes-nnunet", str(cenario["nnunet"]),
             "--raiz-saida", str(cenario["raiz_saida"]),
@@ -352,7 +364,8 @@ def test_principal_recusa_calibracao_nao_aprovada(tmp_path, monkeypatch):
     codigo = modulo.principal(
         [
             "--calibracao", str(tmp_path / "c.json"), "--arestas", str(tmp_path / "a.csv"),
-            "--split-v1", str(tmp_path / "s.csv"), "--predicoes-unet", str(tmp_path / "u"),
+            "--split-v1", str(tmp_path / "s.csv"), "--split-externo", str(tmp_path / "e.csv"),
+            "--predicoes-unet", str(tmp_path / "u"),
             "--predicoes-nnunet", str(tmp_path / "n"), "--raiz-saida", str(tmp_path),
             "--destino", str(tmp_path / "d"),
         ]

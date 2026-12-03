@@ -34,6 +34,7 @@ Uso:
         --calibracao 02-dados/splits/v2/calibracao_tau.json \\
         --arestas 02-dados/splits/v2/arestas.csv \\
         --split-v1 02-dados/splits/split_interno.csv \\
+        --split-externo 02-dados/splits/split_externo.csv \\
         --predicoes-unet $TCC_RAIZ_SAIDA/unet-base-20261115-202130/predicoes/teste \\
         --predicoes-nnunet $TCC_RAIZ_SAIDA/nnunet/execucao-referencia/predicoes/teste \\
         --destino 04-experimentos/avaliacao/resultados/diagnostico-vazamento-v1
@@ -46,7 +47,7 @@ import csv
 import hashlib
 import json
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -99,18 +100,25 @@ def gemeos_no_treino(
     split_por_id: Mapping[str, str],
     *,
     limiar: float,
+    ids_externos: Collection[str] = (),
 ) -> set[str]:
     """Ids do teste com ao menos uma aresta (r >= `limiar`) para uma imagem do treino.
 
     `split_por_id` mapeia id -> split do v1; os ids são únicos na base (as exclusões do
     v1 são chaveadas só por id). A aresta vale nos dois sentidos, e o limiar é inclusivo.
-    Id de aresta fora do split é arestas e split de gerações diferentes: falha fechada.
+    O `arestas.csv` cobre todo o cache, inclusive a `External_Test` (`ids_externos`):
+    aresta para uma imagem externa não é vazamento do treino e é ignorada. Id que não
+    está nem no split interno nem em `ids_externos` é arestas e split de gerações
+    diferentes: falha fechada.
     """
+    externos = set(ids_externos)
     gemeos: set[str] = set()
     for aresta in arestas:
         if float(aresta["r"]) < limiar:
             continue
         a, b = str(aresta["id_a"]), str(aresta["id_b"])
+        if a in externos or b in externos:
+            continue
         for identificador in (a, b):
             if identificador not in split_por_id:
                 raise ValueError(
@@ -277,6 +285,7 @@ def diagnosticar(
     *,
     arestas: Sequence[Mapping[str, Any]],
     split_por_id: Mapping[str, str],
+    ids_externos: Collection[str],
     positivas: Sequence[Any],
     modelos: Mapping[str, tuple[Path, Path]],
     raiz_cache: Path,
@@ -286,7 +295,7 @@ def diagnosticar(
     """Resultado por modelo e por limiar. `modelos`: rótulo -> (raiz de predições, raiz de execução)."""
     ids_positivas = {registro.id for registro in positivas}
     gemeos_por_limiar = {
-        limiar: gemeos_no_treino(arestas, split_por_id, limiar=limiar) for limiar in LIMIARES_GEMEO
+        limiar: gemeos_no_treino(arestas, split_por_id, limiar=limiar, ids_externos=ids_externos) for limiar in LIMIARES_GEMEO
     }
     saida: dict[str, Any] = {}
     for rotulo, (raiz_predicoes, _) in modelos.items():
@@ -318,6 +327,10 @@ def principal(argumentos: list[str] | None = None) -> int:
     analisador.add_argument("--calibracao", type=Path, required=True, help="02-dados/splits/v2/calibracao_tau.json")
     analisador.add_argument("--arestas", type=Path, required=True, help="02-dados/splits/v2/arestas.csv")
     analisador.add_argument("--split-v1", type=Path, required=True, help="02-dados/splits/split_interno.csv")
+    analisador.add_argument(
+        "--split-externo", type=Path, required=True,
+        help="02-dados/splits/split_externo.csv; só os ids, para ignorar arestas para a External_Test",
+    )
     analisador.add_argument("--predicoes-unet", type=Path, required=True, help="<execução>/predicoes/teste da U-Net")
     analisador.add_argument("--predicoes-nnunet", type=Path, required=True, help="<execução>/predicoes/teste do nnU-Net")
     analisador.add_argument("--raiz-saida", default=None, help="raiz de saída do cache; na ausência usa TCC_RAIZ_SAIDA (D-12)")
@@ -346,12 +359,16 @@ def principal(argumentos: list[str] | None = None) -> int:
 
     split_por_id = _mapa_id_split(parsed.split_v1)
     arestas = ler_arestas(parsed.arestas)
+    ids_externos = set(_mapa_id_split(parsed.split_externo))
+    repetidos = ids_externos & set(split_por_id)
+    if repetidos:
+        raise ValueError(f"ids em split interno e externo ao mesmo tempo: {sorted(repetidos)[:10]}")
     modelos = {
         ROTULO_UNET: (parsed.predicoes_unet, parsed.predicoes_unet.parent.parent),
         ROTULO_NNUNET: (parsed.predicoes_nnunet, parsed.predicoes_nnunet.parent.parent),
     }
     resultado = diagnosticar(
-        arestas=arestas, split_por_id=split_por_id, positivas=positivas, modelos=modelos,
+        arestas=arestas, split_por_id=split_por_id, ids_externos=ids_externos, positivas=positivas, modelos=modelos,
         raiz_cache=raiz_cache, semente=parsed.semente, n_reamostragens=parsed.n_reamostragens,
     )
 
@@ -366,11 +383,15 @@ def principal(argumentos: list[str] | None = None) -> int:
         "semente": parsed.semente,
         "n_reamostragens": parsed.n_reamostragens,
         "n_positivas_teste": len(positivas),
+        "n_ids_externos_ignorados_nas_arestas": len(
+            {i for a in arestas for i in (a["id_a"], a["id_b"]) if i in ids_externos}
+        ),
         "n_imagens_treino_v1": sum(1 for s in split_por_id.values() if s == SPLIT_TREINO),
         "modelos": resultado,
         "proveniencia": {
             "sha256_split_v1": _sha256(parsed.split_v1),
             "sha256_arestas": _sha256(parsed.arestas),
+            "sha256_split_externo": _sha256(parsed.split_externo),
             "sha256_calibracao": _sha256(parsed.calibracao),
             "tau_calibrado": calibracao.get("tau"),
             "sha256_predicoes_csv": {
