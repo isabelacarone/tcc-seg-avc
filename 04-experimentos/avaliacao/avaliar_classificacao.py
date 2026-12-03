@@ -87,7 +87,19 @@ LIMIAR, PRECISÃO E ÁRVORE LIMPA
 Bootstrap (D-67): 2.000 reamostragens, percentil, IC de 95%, unidade = imagem,
 estratificado pelo rótulo verdadeiro, semente 42. Sem PatientID, fatias do
 mesmo paciente entram como independentes e a largura do IC é SUBESTIMADA —
-declarável, não corrigível.
+declarável, não corrigível pelo IC por imagem.
+
+IC POR PSEUDO-PACIENTE (Phase 06.1-13: D-79, ao lado do D-67)
+-------------------------------------------------------------
+Com `--pseudo-pacientes 02-dados/splits/v2/pseudo_pacientes.csv` (também em
+`--so-metricas`), cada métrica ganha, no bloco `sensibilidade_por_pseudo_paciente`,
+o IC que reamostra pseudo-pacientes (unidade = `pseudo_paciente`), estratificado
+pela CLASSE DO GRUPO (D-74), não pelo rótulo da imagem — mesma função
+`ic_de_metrica`, só com `grupos=`. A estimativa pontual é a mesma e o IC por imagem
+não muda. No externo valem os grupos `pe*` (`externo_positivo`/`externo_negativo`),
+e a tabela continua sem quebra por classe (D-61). Imagem sem pseudo-paciente é erro,
+nunca grupo unitário implícito; como a cobertura só se confere depois de ler o split,
+o erro vem com os logits já gravados e `--so-metricas` refaz as tabelas.
 
 Falha fechada (D-18): nenhum `try/except` largo.
 """
@@ -119,12 +131,17 @@ from avaliacao.bootstrap import (  # noqa: E402
     NIVEL_CONFIANCA,
     SEMENTE_PADRAO,
     UNIDADE_DE_REAMOSTRAGEM,
+    UNIDADE_DE_REAMOSTRAGEM_GRUPO,
     ResultadoIC,
     ic_de_metrica,
 )
 from avaliacao.dados_avaliacao import (  # noqa: E402
     SPLITS_DE_AVALIACAO,
     carregar_split_de_avaliacao,
+)
+from avaliacao.mapa_pseudo_pacientes import (  # noqa: E402
+    ler_pseudo_pacientes,
+    unidades_das_imagens,
 )
 from avaliacao.registro_leituras import (  # noqa: E402
     caminho_split_do_checkpoint,
@@ -186,6 +203,13 @@ CLASSE_POSITIVA_DO_SUBTIPO: str = "Bleeding"
 ESQUEMA_MULTICLASSE: str = "OvR"
 NOME_DA_LINHA_MACRO: str = "macro (OvR)"
 NOME_DA_LINHA_GLOBAL: str = "global"
+
+# IC por pseudo-paciente (Phase 06.1-13, D-79): bloco OPCIONAL ao lado do IC por
+# imagem, que é o principal (D-67) e não muda.
+CHAVE_SENSIBILIDADE: str = "sensibilidade_por_pseudo_paciente"
+NOTA_SENSIBILIDADE: str = "análise de sensibilidade (D-79); o IC principal é por imagem (D-67)"
+ESTRATO_DA_SENSIBILIDADE: str = "classe_do_grupo"
+NOME_DA_UNIDADE_PRINCIPAL: str = UNIDADE_DE_REAMOSTRAGEM
 
 
 # ---------------------------------------------------------------------------
@@ -413,6 +437,7 @@ def _ic(
     *,
     semente: int,
     n_reamostragens: int,
+    unidades: tuple[Sequence[str], Sequence[str]] | None = None,
 ) -> ResultadoIC:
     """IC da métrica pela máquina única do 05-02, estratificado pelo rótulo.
 
@@ -420,20 +445,34 @@ def _ic(
     calculados (rótulos, predições, probabilidades) e recebe os índices
     reamostrados. A estratificação garante que nenhuma réplica fique sem uma
     classe, o que tornaria a AUC indefinida.
+
+    Com `unidades = (pseudo-paciente, classe do grupo)` por imagem (D-79), a
+    unidade reamostrada passa a ser o pseudo-paciente e o estrato, a classe do
+    GRUPO (D-74), não o rótulo da imagem: a mesma função, só com `grupos=`.
     """
+    if unidades is None:
+        return ic_de_metrica(
+            np.arange(len(rotulos)), metrica, semente=semente,
+            n_reamostragens=n_reamostragens, estratificar_por=rotulos,
+        )
     return ic_de_metrica(
         np.arange(len(rotulos)), metrica, semente=semente,
-        n_reamostragens=n_reamostragens, estratificar_por=rotulos,
+        n_reamostragens=n_reamostragens, grupos=list(unidades[0]),
+        estratificar_por=list(unidades[1]),
     )
 
 
 def _celula(resultado: ResultadoIC) -> dict[str, Any]:
-    return {
+    celula = {
         "valor": resultado.estimativa,
         "inferior": resultado.inferior,
         "superior": resultado.superior,
         "n_descartes": resultado.n_descartes,
     }
+    # Só o IC por pseudo-paciente tem `n_grupos`: a célula por imagem não muda.
+    if resultado.n_grupos is not None:
+        celula["n_grupos"] = resultado.n_grupos
+    return celula
 
 
 def nome_da_acuracia(limiar: float | None) -> str:
@@ -449,14 +488,27 @@ def calcular_resultados(
     limiar: float | None,
     semente: int = SEMENTE_PADRAO,
     n_reamostragens: int = N_REAMOSTRAGENS,
+    unidades: tuple[Sequence[str], Sequence[str]] | None = None,
 ) -> dict[str, Any]:
-    """Linhas de resultado, cada métrica com `(valor, inferior, superior)`. Pura."""
+    """Linhas de resultado, cada métrica com `(valor, inferior, superior)`. Pura.
+
+    `unidades = (pseudo-paciente, classe do grupo)`, um de cada por imagem na ordem
+    dos `rotulos`, acrescenta o bloco `sensibilidade_por_pseudo_paciente` (D-79):
+    as MESMAS métricas, com o IC que reamostra pseudo-pacientes. A estimativa
+    pontual é a mesma; o bloco principal (por imagem, D-67) é calculado igual,
+    com ou sem `unidades`.
+    """
     rotulos = np.asarray(rotulos, dtype=np.int64)
     logits = np.asarray(logits, dtype=np.float32)
     n_classes = len(nomes_classes)
     if logits.ndim != 2 or logits.shape != (len(rotulos), n_classes):
         raise ValueError(
             f"logits deve ter forma ({len(rotulos)}, {n_classes}); recebido {logits.shape}"
+        )
+    if unidades is not None and not (len(unidades[0]) == len(unidades[1]) == len(rotulos)):
+        raise ValueError(
+            f"unidades deve ter um pseudo-paciente e uma classe do grupo por imagem "
+            f"({len(rotulos)}); recebido {len(unidades[0])} e {len(unidades[1])}"
         )
     probabilidades = _softmax(logits)
     preditos = predizer_classes(probabilidades, limiar=limiar)
@@ -469,39 +521,33 @@ def calcular_resultados(
         return float((preditos[indices] == rotulos[indices]).mean())
 
     nome_acuracia = nome_da_acuracia(limiar)
-    acuracia_global = {nome_acuracia: _celula(_ic(acuracia, rotulos, **kw))}
-    matriz = confusao(np.arange(len(rotulos)))
 
-    if n_classes == 2:
-        prob_positiva = probabilidades[:, 1]
-        metricas = {
-            "sensibilidade": _celula(_ic(lambda i: sensibilidade(confusao(i), 1), rotulos, **kw)),
-            "especificidade": _celula(_ic(lambda i: especificidade(confusao(i), 1), rotulos, **kw)),
-            "auc": _celula(
-                _ic(lambda i: auc_binaria(rotulos[i], prob_positiva[i]), rotulos, **kw)
-            ),
-        }
-        linhas = [{"nome": NOME_DA_LINHA_GLOBAL, "metricas": metricas}]
-    else:
+    def montar(
+        celula_de: Callable[[Callable[[np.ndarray], float]], dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """Linhas e acurácia, com a unidade de IC que `celula_de` aplica a cada métrica."""
+        acuracia_global = {nome_acuracia: celula_de(acuracia)}
+        if n_classes == 2:
+            prob_positiva = probabilidades[:, 1]
+            metricas = {
+                "sensibilidade": celula_de(lambda i: sensibilidade(confusao(i), 1)),
+                "especificidade": celula_de(lambda i: especificidade(confusao(i), 1)),
+                "auc": celula_de(lambda i: auc_binaria(rotulos[i], prob_positiva[i])),
+            }
+            return [{"nome": NOME_DA_LINHA_GLOBAL, "metricas": metricas}], acuracia_global
+
         linhas = []
         for classe, nome in enumerate(nomes_classes):
             linhas.append(
                 {
                     "nome": nome,
                     "metricas": {
-                        "sensibilidade": _celula(
-                            _ic(lambda i, c=classe: sensibilidade(confusao(i), c), rotulos, **kw)
+                        "sensibilidade": celula_de(lambda i, c=classe: sensibilidade(confusao(i), c)),
+                        "especificidade": celula_de(
+                            lambda i, c=classe: especificidade(confusao(i), c)
                         ),
-                        "especificidade": _celula(
-                            _ic(lambda i, c=classe: especificidade(confusao(i), c), rotulos, **kw)
-                        ),
-                        "auc": _celula(
-                            _ic(
-                                lambda i, c=classe: auc_ovr_por_classe(
-                                    rotulos[i], probabilidades[i]
-                                )[c],
-                                rotulos, **kw,
-                            )
+                        "auc": celula_de(
+                            lambda i, c=classe: auc_ovr_por_classe(rotulos[i], probabilidades[i])[c]
                         ),
                     },
                 }
@@ -514,15 +560,17 @@ def calcular_resultados(
             {
                 "nome": NOME_DA_LINHA_MACRO,
                 "metricas": {
-                    "sensibilidade": _celula(_ic(macro(sensibilidade), rotulos, **kw)),
-                    "especificidade": _celula(_ic(macro(especificidade), rotulos, **kw)),
-                    "auc": _celula(
-                        _ic(lambda i: auc_ovr_macro(rotulos[i], probabilidades[i]), rotulos, **kw)
-                    ),
+                    "sensibilidade": celula_de(macro(sensibilidade)),
+                    "especificidade": celula_de(macro(especificidade)),
+                    "auc": celula_de(lambda i: auc_ovr_macro(rotulos[i], probabilidades[i])),
                 },
             }
         )
-    return {
+        return linhas, acuracia_global
+
+    linhas, acuracia_global = montar(lambda metrica: _celula(_ic(metrica, rotulos, **kw)))
+    matriz = confusao(np.arange(len(rotulos)))
+    resultado: dict[str, Any] = {
         "linhas": linhas,
         "acuracia": acuracia_global,
         "matriz_de_confusao": matriz.tolist(),
@@ -530,6 +578,19 @@ def calcular_resultados(
         "regra_de_decisao": "argmax" if limiar is None else "limiar_na_positiva",
         "limiar": limiar,
     }
+    if unidades is not None:
+        linhas_g, acuracia_g = montar(
+            lambda metrica: _celula(_ic(metrica, rotulos, unidades=unidades, **kw))
+        )
+        resultado[CHAVE_SENSIBILIDADE] = {
+            "unidade_de_reamostragem": UNIDADE_DE_REAMOSTRAGEM_GRUPO,
+            "estratificado_por": ESTRATO_DA_SENSIBILIDADE,
+            "nota": NOTA_SENSIBILIDADE,
+            "n_grupos": len(set(unidades[0])),
+            "linhas": linhas_g,
+            "acuracia": acuracia_g,
+        }
+    return resultado
 
 
 # ---------------------------------------------------------------------------
@@ -604,29 +665,77 @@ def tabela_markdown(resultado: dict[str, Any]) -> str:
     linhas += ["", "| Acurácia (regra) | Valor [IC inf; IC sup] |", "|---|---|"]
     for nome, celula in resultado["acuracia"].items():
         linhas.append(f"| `{nome}` | {_fmt(celula)} |")
+    if CHAVE_SENSIBILIDADE in resultado:
+        linhas += _secao_por_pseudo_paciente(resultado)
     linhas.append("")
     return "\n".join(linhas)
+
+
+def _secao_por_pseudo_paciente(resultado: dict[str, Any]) -> list[str]:
+    """As duas unidades lado a lado, cada coluna nomeando a sua (D-79 ao lado de D-67)."""
+    bloco = resultado[CHAVE_SENSIBILIDADE]
+    por_imagem = f"IC por imagem (unidade = {NOME_DA_UNIDADE_PRINCIPAL})"
+    por_grupo = f"IC por pseudo-paciente (unidade = {bloco['unidade_de_reamostragem']})"
+    linhas = [
+        "",
+        "## IC por pseudo-paciente: análise de sensibilidade (D-79)",
+        "",
+        f"- IC principal: por imagem (D-67). Sensibilidade: reamostra {bloco['n_grupos']} "
+        f"pseudo-pacientes, estratificado pela {bloco['estratificado_por'].replace('_', ' ')}, "
+        "com as mesmas reamostragens e a mesma semente; a estimativa pontual é a mesma.",
+        "",
+        f"| Linha | Métrica | {por_imagem} | {por_grupo} |",
+        "|---|---|---|---|",
+    ]
+    for linha, linha_g in zip(resultado["linhas"], bloco["linhas"], strict=True):
+        for metrica, celula in linha["metricas"].items():
+            linhas.append(
+                f"| {linha['nome']} | {metrica} | {_fmt(celula)} "
+                f"| {_fmt(linha_g['metricas'][metrica])} |"
+            )
+    for nome, celula in resultado["acuracia"].items():
+        linhas.append(f"| {NOME_DA_LINHA_GLOBAL} | `{nome}` | {_fmt(celula)} | {_fmt(bloco['acuracia'][nome])} |")
+    return linhas
 
 
 COLUNAS_RESULTADOS_CSV: tuple[str, ...] = (
     "tarefa", "split", "linha", "metrica", "valor", "inferior", "superior", "n_descartes",
 )
+# Só quando há o bloco por pseudo-paciente: o cabeçalho sem o argumento não muda.
+COLUNAS_RESULTADOS_CSV_COM_GRUPOS: tuple[str, ...] = (*COLUNAS_RESULTADOS_CSV, "unidade", "n_grupos")
 
 
 def linhas_csv(resultado: dict[str, Any]) -> list[dict[str, Any]]:
+    """Linhas do CSV. Com o bloco por pseudo-paciente, toda linha ganha `unidade` e `n_grupos`."""
     meta = resultado["identificacao"]
-    saida = []
-    for linha in resultado["linhas"]:
-        for metrica, celula in linha["metricas"].items():
-            saida.append(
-                {"tarefa": meta["tarefa"], "split": meta["split"], "linha": linha["nome"],
-                 "metrica": metrica, **celula}
-            )
-    for metrica, celula in resultado["acuracia"].items():
-        saida.append(
-            {"tarefa": meta["tarefa"], "split": meta["split"], "linha": NOME_DA_LINHA_GLOBAL,
-             "metrica": metrica, **celula}
-        )
+    com_grupos = CHAVE_SENSIBILIDADE in resultado
+
+    def registro(nome_linha: str, metrica: str, celula: dict[str, Any], unidade: str) -> dict[str, Any]:
+        saida = {
+            "tarefa": meta["tarefa"], "split": meta["split"], "linha": nome_linha,
+            "metrica": metrica, **celula,
+        }
+        if com_grupos:
+            saida["unidade"] = unidade
+            saida.setdefault("n_grupos", "")
+        return saida
+
+    def percorrer(origem: dict[str, Any], unidade: str) -> list[dict[str, Any]]:
+        saida = [
+            registro(linha["nome"], metrica, celula, unidade)
+            for linha in origem["linhas"]
+            for metrica, celula in linha["metricas"].items()
+        ]
+        saida += [
+            registro(NOME_DA_LINHA_GLOBAL, metrica, celula, unidade)
+            for metrica, celula in origem["acuracia"].items()
+        ]
+        return saida
+
+    saida = percorrer(resultado, NOME_DA_UNIDADE_PRINCIPAL)
+    if com_grupos:
+        bloco = resultado[CHAVE_SENSIBILIDADE]
+        saida += percorrer(bloco, bloco["unidade_de_reamostragem"])
     return saida
 
 
@@ -723,22 +832,37 @@ def gravar_resultados(
     *,
     repositorio: Path = RAIZ_REPOSITORIO,
     n_reamostragens: int = N_REAMOSTRAGENS,
+    caminho_pseudo_pacientes: Path | None = None,
 ) -> dict[str, Any]:
     """Métricas e tabelas a partir das predições gravadas — não toca imagem.
 
     Recusa um destino de resultados que já exista: as tabelas citáveis não são
     sobrescritas em silêncio (apague o diretório à mão se for refazer).
+
+    Com `caminho_pseudo_pacientes` (o `pseudo_pacientes.csv` do split v2), cada
+    métrica ganha também o IC por pseudo-paciente (D-79), com os grupos do split
+    das predições (`pe*` no externo). Imagem sem pseudo-paciente é `ValueError`
+    ANTES de criar o destino: os logits já estão gravados e esta função refaz as
+    tabelas sem uma segunda leitura do teste.
     """
     if raiz_resultados.exists():
         raise ValueError(
             f"já existem resultados em {raiz_resultados}; esta CLI não sobrescreve. "
             "Para refazê-los a partir das predições, apague esse diretório à mão."
         )
-    _linhas, rotulos, logits, meta = ler_predicoes(raiz_predicoes)
+    linhas_predicoes, rotulos, logits, meta = ler_predicoes(raiz_predicoes)
     limiar = None if meta["limiar"] is None else float(meta["limiar"])
+    unidades = None
+    if caminho_pseudo_pacientes is not None:
+        caminho_pseudo_pacientes = Path(caminho_pseudo_pacientes).absolute()
+        mapa = ler_pseudo_pacientes(caminho_pseudo_pacientes, str(meta["split"]))
+        grupos, classes = unidades_das_imagens(
+            [(linha["grupo"], linha["id"]) for linha in linhas_predicoes], mapa
+        )
+        unidades = (grupos, classes)
     resultado = calcular_resultados(
         rotulos, logits, nomes_classes=meta["nomes_classes"], limiar=limiar,
-        semente=int(meta["semente"]), n_reamostragens=n_reamostragens,
+        semente=int(meta["semente"]), n_reamostragens=n_reamostragens, unidades=unidades,
     )
     resultado["identificacao"] = {
         chave: meta[chave]
@@ -755,6 +879,13 @@ def gravar_resultados(
     if resultado["limiar"] is None:
         resultado["esquema_multiclasse"] = ESQUEMA_MULTICLASSE
     resultado["proveniencia_das_predicoes"] = meta
+    if caminho_pseudo_pacientes is not None:
+        # D-79: de onde saíram os grupos do bloco de sensibilidade (congelado no 06.1-11).
+        resultado["proveniencia_pseudo_pacientes"] = {
+            "caminho": str(caminho_pseudo_pacientes),
+            "sha256": _sha256(caminho_pseudo_pacientes),
+            "split": str(meta["split"]),
+        }
     estado = estado_da_arvore(repositorio)
     resultado["proveniencia_das_metricas"] = {
         "commit_git": commit_git(repositorio)["commit"],
@@ -766,7 +897,8 @@ def gravar_resultados(
         raiz_resultados / ARQUIVO_RESULTADOS_JSON,
         json.dumps(resultado, ensure_ascii=False, indent=2) + "\n",
     )
-    _gravar_csv(raiz_resultados / ARQUIVO_RESULTADOS_CSV, COLUNAS_RESULTADOS_CSV, linhas_csv(resultado))
+    colunas = COLUNAS_RESULTADOS_CSV_COM_GRUPOS if unidades is not None else COLUNAS_RESULTADOS_CSV
+    _gravar_csv(raiz_resultados / ARQUIVO_RESULTADOS_CSV, colunas, linhas_csv(resultado))
     _gravar_texto(raiz_resultados / ARQUIVO_RESULTADOS_MD, tabela_markdown(resultado))
     return resultado
 
@@ -792,8 +924,14 @@ def avaliar(
     repositorio: Path = RAIZ_REPOSITORIO,
     n_reamostragens: int = N_REAMOSTRAGENS,
     raiz_registro: Path,
+    caminho_pseudo_pacientes: Path | None = None,
 ) -> Path:
     """Infere o split uma única vez, grava logits e tabelas; devolve a raiz das predições.
+
+    `caminho_pseudo_pacientes` (o `pseudo_pacientes.csv` do split v2) acrescenta o
+    IC por pseudo-paciente às tabelas (D-79). O arquivo é lido e validado ANTES da
+    reserva (ausente ou malformado não consome a leitura); a cobertura das imagens,
+    só depois de ler o split, e então com os logits já gravados.
 
     A ordem é contrato: split, árvore limpa, checkpoint (tarefa, limiar,
     precisão), compatibilidade tarefa/split, trava de execução única por
@@ -815,6 +953,9 @@ def avaliar(
     limiar = exigir_limiar_coerente(ckpt)
     precisao = resolver_precisao(ckpt, device)
     exigir_split_compativel_com_a_tarefa(split, str(ckpt["tarefa"]))
+    if caminho_pseudo_pacientes is not None:
+        caminho_pseudo_pacientes = Path(caminho_pseudo_pacientes).resolve()
+        ler_pseudo_pacientes(caminho_pseudo_pacientes, split)
 
     destino = Path(destino).resolve() if destino else caminho_checkpoint.parent
     raiz_predicoes = destino / SUBPASTA_PREDICOES / split
@@ -905,7 +1046,7 @@ def avaliar(
     gravar_predicoes(raiz_predicoes, registros, rotulos, logits, metadados)
     gravar_resultados(
         raiz_predicoes, raiz_resultados, repositorio=Path(repositorio),
-        n_reamostragens=n_reamostragens,
+        n_reamostragens=n_reamostragens, caminho_pseudo_pacientes=caminho_pseudo_pacientes,
     )
     return raiz_predicoes
 
@@ -936,6 +1077,14 @@ def construir_parser() -> argparse.ArgumentParser:
         help="só pode coincidir com o device da calibração; por padrão, o dela",
     )
     parser.add_argument(
+        "--pseudo-pacientes", default=None,
+        help=(
+            "pseudo_pacientes.csv do split v2 (02-dados/splits/v2/pseudo_pacientes.csv): "
+            "acrescenta o IC por pseudo-paciente (sensibilidade, D-79) ao lado do IC por "
+            "imagem, que não muda (D-67). Vale também com --so-metricas."
+        ),
+    )
+    parser.add_argument(
         "--so-metricas", dest="so_metricas", action="store_true", default=False,
         help="refaz as tabelas das predições já gravadas; não lê imagem nem checkpoint",
     )
@@ -946,10 +1095,14 @@ def principal(argumentos: list[str] | None = None) -> int:
     opcoes = construir_parser().parse_args(argumentos)
     exigir_split_da_cli(opcoes.split)
     destino = Path(opcoes.destino).resolve() if opcoes.destino else Path(opcoes.checkpoint).resolve().parent
+    caminho_pseudo_pacientes = (
+        None if opcoes.pseudo_pacientes is None else _resolver_caminho(opcoes.pseudo_pacientes)
+    )
     if opcoes.so_metricas:
         resultado = gravar_resultados(
             destino / SUBPASTA_PREDICOES / opcoes.split,
             destino / SUBPASTA_RESULTADOS / opcoes.split,
+            caminho_pseudo_pacientes=caminho_pseudo_pacientes,
         )
         print(tabela_markdown(resultado))
         return 0
@@ -958,6 +1111,7 @@ def principal(argumentos: list[str] | None = None) -> int:
         Path(opcoes.checkpoint), config, split=opcoes.split,
         destino=Path(opcoes.destino) if opcoes.destino else None, device=opcoes.device,
         raiz_registro=raiz_do_registro(resolver_raiz_saida(config.saida.raiz)),
+        caminho_pseudo_pacientes=caminho_pseudo_pacientes,
     )
     print(f"avaliar_classificacao: predições (logits) em {raiz}")
     print((raiz.parent.parent / SUBPASTA_RESULTADOS / opcoes.split / ARQUIVO_RESULTADOS_MD).read_text(encoding="utf-8"))
