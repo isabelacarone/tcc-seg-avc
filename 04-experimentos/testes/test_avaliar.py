@@ -707,3 +707,283 @@ def test_avaliar_dois_lados_do_mesmo_checkpoint_e_recusado(tmp_path, repositorio
         _avaliar(cenario, tmp_path / "resultados", repositorio_git)
     assert not isinstance(erro.value, LeituraJaRegistrada)
     assert registro_leituras.listar_reservas(cenario["registro"]) == []
+
+
+# --------------------------------------------------------------------------
+# Phase 06.1-13: IC por pseudo-paciente como sensibilidade (D-79) ao lado do IC por imagem (D-67)
+# --------------------------------------------------------------------------
+
+# (grupo, id) -> (pseudo_paciente, classe_do_grupo). Quatro positivas em três
+# pseudo-pacientes, e o 10003 divide o pp2 com o 10002. O 10003 é justamente a
+# imagem em que A prediz vazio e o 10004 aquela em que B prediz vazio: os
+# conjuntos de HD95 de A e de B têm, então, 3 e 2 grupos, e a interseção, 2.
+PSEUDOS_DO_CENARIO: dict[tuple[str, str], tuple[str, str]] = {
+    ("Bleeding", "10001"): ("pp1", "Bleeding"),
+    ("Bleeding", "10002"): ("pp2", "Bleeding"),
+    ("Bleeding", "10003"): ("pp2", "Bleeding"),
+    ("Bleeding", "10004"): ("pp3", "Bleeding"),
+    ("Ischemia", "20001"): ("pp4", "Ischemia"),
+    ("Ischemia", "20002"): ("pp5", "Ischemia"),
+    ("Normal", "30001"): ("pp6", "Normal"),
+    ("Normal", "30002"): ("pp6", "Normal"),
+    ("Normal", "30003"): ("pp7", "Normal"),
+}
+
+
+def _escrever_pseudo_pacientes(caminho: Path, mapa: dict | None = None) -> Path:
+    """`pseudo_pacientes.csv` sintético: linhas `teste` e uma de `treino` (que deve ser ignorada)."""
+    mapa = PSEUDOS_DO_CENARIO if mapa is None else mapa
+    colunas = (
+        "id", "grupo", "pseudo_paciente", "classe_do_grupo", "tercil_do_grupo",
+        "estrato_do_grupo", "tamanho_do_grupo", "assinatura", "split",
+    )
+    linhas = [
+        {
+            "id": id_, "grupo": grupo, "pseudo_paciente": pseudo, "classe_do_grupo": classe,
+            "tercil_do_grupo": "1", "estrato_do_grupo": f"{classe}_t1", "tamanho_do_grupo": "1",
+            "assinatura": "x", "split": "teste",
+        }
+        for (grupo, id_), (pseudo, classe) in mapa.items()
+    ]
+    linhas.append(
+        {
+            "id": "19999", "grupo": "Bleeding", "pseudo_paciente": "pp9", "classe_do_grupo": "Bleeding",
+            "tercil_do_grupo": "1", "estrato_do_grupo": "Bleeding_t1", "tamanho_do_grupo": "1",
+            "assinatura": "x", "split": "treino",
+        }
+    )
+    with caminho.open("w", encoding="utf-8", newline="") as fh:
+        escritor = csv.DictWriter(fh, fieldnames=colunas, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(linhas)
+    return caminho
+
+
+def _positivas_do_cenario(lado: int) -> tuple[list, list]:
+    """Predições (A = 3, B = 4 em `_casos`) e referências das quatro positivas, em ordem de id."""
+    casos = [c for c in _casos() if c[0] == "Bleeding"]
+    return [c[lado] for c in casos], [c[2] for c in casos]
+
+
+def _unidades(ids: list[tuple[str, str]], mapa: dict | None = None) -> tuple[list[str], list[str]]:
+    mapa = PSEUDOS_DO_CENARIO if mapa is None else mapa
+    return [mapa[i][0] for i in ids], [mapa[i][1] for i in ids]
+
+
+def test_sem_pseudo_pacientes_saida_inalterada(tmp_path, repositorio_git):
+    """Sem o argumento, nenhuma chave nova e nenhuma coluna nova: a saída é a de antes."""
+    cenario = _cenario(tmp_path)
+    resultados = _avaliar(cenario, tmp_path / "resultados", repositorio_git)
+
+    assert "sensibilidade_por_pseudo_paciente" not in json.dumps(resultados)
+    assert "pseudo_pacientes" not in resultados["proveniencia"]
+    assert "n_grupos" not in json.dumps(resultados)
+    linhas = _ler_csv(tmp_path / "resultados" / modulo.ARQUIVO_RESULTADOS_CSV)
+    assert tuple(linhas[0]) == modulo.COLUNAS_RESULTADOS_CSV
+
+    # O IC principal é o do bootstrap SEM grupos (D-67): igual à chamada direta.
+    predicoes_a, referencias = _positivas_do_cenario(3)
+    dices = [metricas.dice_binario(p, r, vazio_vazio=1.0) for p, r in zip(predicoes_a, referencias)]
+    esperado = bootstrap.ic_percentil(dices, semente=42, n_reamostragens=N_REAMOSTRAGENS_TESTE)
+    assert resultados["modelos"]["U-Net"]["metricas"]["dice_medio_por_imagem"]["ic"] == esperado.como_dicionario()
+    assert resultados["bootstrap"]["unidade_de_reamostragem"] == "imagem"
+
+
+def test_com_pseudo_pacientes_acrescenta_bloco(tmp_path, repositorio_git):
+    cenario = _cenario(tmp_path)
+    sem = _avaliar(cenario, tmp_path / "sem", repositorio_git, raiz_registro=tmp_path / "registro-sem")
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    com = _avaliar(
+        cenario, tmp_path / "com", repositorio_git, raiz_registro=tmp_path / "registro-com",
+        caminho_pseudo_pacientes=csv_pseudo,
+    )
+
+    # O bloco principal NÃO muda (T-06.1-47): mesmo número, mesmos limites, mesma unidade.
+    for rotulo in ("U-Net", "nnU-Net"):
+        assert com["modelos"][rotulo]["metricas"] == sem["modelos"][rotulo]["metricas"]
+        assert com["modelos"][rotulo]["descritivas_isquemia"] == sem["modelos"][rotulo]["descritivas_isquemia"]
+    assert com["comparacao"]["metricas"] == sem["comparacao"]["metricas"]
+    assert com["bootstrap"] == sem["bootstrap"]
+
+    chave = "sensibilidade_por_pseudo_paciente"
+    for rotulo in ("U-Net", "nnU-Net"):
+        bloco = com["modelos"][rotulo][chave]
+        assert bloco["unidade_de_reamostragem"] == "pseudo_paciente"
+        assert "D-79" in bloco["nota"] and "D-67" in bloco["nota"]
+        assert set(bloco["metricas"]) == set(sem["modelos"][rotulo]["metricas"])
+        assert set(bloco["descritivas_isquemia"]) == set(sem["modelos"][rotulo]["descritivas_isquemia"])
+        for metrica, entrada in bloco["metricas"].items():
+            assert isinstance(entrada["ic"]["n_grupos"], int), metrica
+            # A estimativa pontual é a mesma; só o IC muda.
+            assert entrada["ic"]["estimativa"] == sem["modelos"][rotulo]["metricas"][metrica]["ic"]["estimativa"]
+            assert entrada["ic"]["n"] == sem["modelos"][rotulo]["metricas"][metrica]["ic"]["n"]
+    comparacao = com["comparacao"][chave]
+    assert comparacao["unidade_de_reamostragem"] == "pseudo_paciente"
+    assert set(comparacao["metricas"]) == set(sem["comparacao"]["metricas"])
+    assert all(isinstance(e["ic"]["n_grupos"], int) for e in comparacao["metricas"].values())
+
+    # O CSV ganha as linhas da sensibilidade, com a coluna que distingue a unidade.
+    linhas = _ler_csv(tmp_path / "com" / modulo.ARQUIVO_RESULTADOS_CSV)
+    assert tuple(linhas[0]) == modulo.COLUNAS_RESULTADOS_CSV_COM_GRUPOS
+    assert {l["unidade"] for l in linhas} == {"imagem", "pseudo_paciente"}
+    por_imagem = [l for l in linhas if l["unidade"] == "imagem"]
+    por_grupo = [l for l in linhas if l["unidade"] == "pseudo_paciente"]
+    sem_linhas = _ler_csv(tmp_path / "sem" / modulo.ARQUIVO_RESULTADOS_CSV)
+    assert len(por_imagem) == len(por_grupo) == len(sem_linhas)
+    assert all(l["n_grupos"] == "" for l in por_imagem)
+    assert all(l["n_grupos"].isdigit() for l in por_grupo)
+    # As linhas por imagem são as linhas do CSV sem o argumento, valor a valor.
+    assert [{k: l[k] for k in modulo.COLUNAS_RESULTADOS_CSV} for l in por_imagem] == sem_linhas
+
+
+def test_grupos_da_propria_populacao(tmp_path, repositorio_git):
+    """Dice usa os grupos das positivas; FP, os das negativas; HD95/ASSD, os das imagens com distância."""
+    cenario = _cenario(tmp_path)
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    resultados = _avaliar(
+        cenario, tmp_path / "com", repositorio_git, caminho_pseudo_pacientes=csv_pseudo
+    )
+    chave = "sensibilidade_por_pseudo_paciente"
+
+    def grupos(rotulo: str, secao: str, metrica: str) -> int:
+        return resultados["modelos"][rotulo][chave][secao][metrica]["ic"]["n_grupos"]
+
+    for rotulo in ("U-Net", "nnU-Net"):
+        for metrica in (
+            "dice_medio_por_imagem", "dice_agregado", "erro_de_area_mm2_medio",
+            "erro_absoluto_de_area_mm2_medio",
+        ):
+            assert grupos(rotulo, "metricas", metrica) == 3, (rotulo, metrica)
+        assert grupos(rotulo, "metricas", "taxa_falso_positivo") == 2
+        assert grupos(rotulo, "metricas", "area_media_predita_px") == 2
+        assert grupos(rotulo, "descritivas_isquemia", "taxa_falso_positivo") == 2
+    # A prediz vazio no 10003 (pp2 ainda tem o 10002): 3 grupos; B no 10004 (pp3 some): 2.
+    for metrica in ("hd95_mm", "assd_mm"):
+        assert grupos("U-Net", "metricas", metrica) == 3
+        assert grupos("nnU-Net", "metricas", metrica) == 2
+    pareada = resultados["comparacao"][chave]["metricas"]
+    assert pareada["dice_medio_por_imagem"]["ic"]["n_grupos"] == 3
+    assert pareada["dice_agregado"]["ic"]["n_grupos"] == 3
+    assert pareada["taxa_falso_positivo"]["ic"]["n_grupos"] == 2
+    # Interseção {10001, 10002}: pp1 e pp2.
+    assert pareada["hd95_mm"]["ic"]["n_grupos"] == 2
+    assert pareada["hd95_mm"]["n_pareado"] == 2
+
+
+def test_ic_por_pseudo_paciente_bate_com_o_bootstrap_direto(tmp_path, repositorio_git):
+    """Mesma função, mesmo sorteio: o bloco é `bootstrap.ic_*` com `grupos=` e a classe do grupo."""
+    mapa = dict(PSEUDOS_DO_CENARIO)
+    # A classe do GRUPO não é a da imagem: o estrato vem do CSV, não do `classe` do split.
+    mapa[("Bleeding", "10004")] = ("pp3", "Ischemia")
+    cenario = _cenario(tmp_path)
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv", mapa)
+    resultados = _avaliar(
+        cenario, tmp_path / "com", repositorio_git, caminho_pseudo_pacientes=csv_pseudo
+    )
+
+    ids_positivas = [("Bleeding", str(i)) for i in (10001, 10002, 10003, 10004)]
+    grupos_pos, classes_pos = _unidades(ids_positivas, mapa)
+    assert classes_pos == ["Bleeding", "Bleeding", "Bleeding", "Ischemia"]
+    predicoes_a, referencias = _positivas_do_cenario(3)
+    dices = [metricas.dice_binario(p, r, vazio_vazio=1.0) for p, r in zip(predicoes_a, referencias)]
+    kw = {"semente": 42, "n_reamostragens": N_REAMOSTRAGENS_TESTE}
+    bloco = resultados["modelos"]["U-Net"]["sensibilidade_por_pseudo_paciente"]["metricas"]
+
+    esperado = bootstrap.ic_percentil(dices, grupos=grupos_pos, estratificar_por=classes_pos, **kw)
+    assert bloco["dice_medio_por_imagem"]["ic"] == esperado.como_dicionario()
+    componentes = [metricas.componentes_do_dice(p, r) for p, r in zip(predicoes_a, referencias)]
+    esperado = bootstrap.ic_de_razao(
+        [n for n, _ in componentes], [d for _, d in componentes],
+        grupos=grupos_pos, estratificar_por=classes_pos, **kw,
+    )
+    assert bloco["dice_agregado"]["ic"] == esperado.como_dicionario()
+
+    grupos_neg, classes_neg = _unidades([("Normal", i) for i in ("30001", "30002", "30003")], mapa)
+    esperado = bootstrap.ic_percentil(
+        [0.0, 1.0, 0.0], grupos=grupos_neg, estratificar_por=classes_neg, **kw
+    )
+    assert bloco["taxa_falso_positivo"]["ic"] == esperado.como_dicionario()
+
+    # Pareado: o mesmo vetor de grupos aplicado aos dois modelos.
+    predicoes_b, _ = _positivas_do_cenario(4)
+    dices_b = [metricas.dice_binario(p, r, vazio_vazio=1.0) for p, r in zip(predicoes_b, referencias)]
+    esperado = bootstrap.ic_percentil_pareado(
+        dices, dices_b, grupos=grupos_pos, estratificar_por=classes_pos, **kw
+    )
+    pareada = resultados["comparacao"]["sensibilidade_por_pseudo_paciente"]["metricas"]
+    assert pareada["dice_medio_por_imagem"]["ic"] == esperado.como_dicionario()
+
+
+def test_imagem_sem_pseudo_paciente_e_erro(tmp_path, repositorio_git):
+    """Falha fechada (T-06.1-48): sem grupo unitário implícito, e sem gastar a reserva."""
+    mapa = dict(PSEUDOS_DO_CENARIO)
+    del mapa[("Normal", "30003")]
+    cenario = _cenario(tmp_path)
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv", mapa)
+    with pytest.raises(ValueError, match=r"30003") as erro:
+        _avaliar(cenario, tmp_path / "com", repositorio_git, caminho_pseudo_pacientes=csv_pseudo)
+    assert "Normal" in str(erro.value) and "pseudo-paciente" in str(erro.value)
+    # A cobertura é conferida contra o índice das predições, ANTES da reserva do registro.
+    assert registro_leituras.listar_reservas(cenario["registro"]) == []
+    assert not (tmp_path / "com").exists()
+
+
+def test_pseudo_paciente_de_outro_split_nao_conta(tmp_path, repositorio_git):
+    """O CSV cobre todos os splits; só as linhas `teste` valem para a imagem do teste."""
+    cenario = _cenario(tmp_path)
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    texto = csv_pseudo.read_text(encoding="utf-8").replace(",teste\n", ",validacao\n", 1)
+    csv_pseudo.write_text(texto, encoding="utf-8", newline="")
+    with pytest.raises(ValueError, match="sem pseudo-paciente"):
+        _avaliar(cenario, tmp_path / "com", repositorio_git, caminho_pseudo_pacientes=csv_pseudo)
+    assert registro_leituras.listar_reservas(cenario["registro"]) == []
+
+
+def test_proveniencia_registra_csv(tmp_path, repositorio_git):
+    import hashlib
+
+    cenario = _cenario(tmp_path)
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    resultados = _avaliar(
+        cenario, tmp_path / "com", repositorio_git, caminho_pseudo_pacientes=csv_pseudo
+    )
+    registro = resultados["proveniencia"]["pseudo_pacientes"]
+    assert Path(registro["caminho"]) == csv_pseudo.absolute()
+    assert registro["sha256"] == hashlib.sha256(csv_pseudo.read_bytes()).hexdigest()
+
+
+def test_validar_esquema_recusa_bloco_de_grupos_sem_n_grupos():
+    entrada = {"populacao": "Bleeding", "ic": {"estimativa": 1.0, "n": 4}}
+    bloco = {"unidade_de_reamostragem": "pseudo_paciente", "metricas": {"dice_agregado": entrada}}
+    with pytest.raises(ValueError, match="n_grupos"):
+        modulo.validar_esquema({"modelos": {"X": {"sensibilidade_por_pseudo_paciente": bloco}}})
+    bloco["metricas"]["dice_agregado"] = {**entrada, "ic": {**entrada["ic"], "n_grupos": 3}}
+    modulo.validar_esquema({"modelos": {"X": {"sensibilidade_por_pseudo_paciente": bloco}}})
+    bloco["unidade_de_reamostragem"] = "imagem"
+    with pytest.raises(ValueError, match="pseudo_paciente"):
+        modulo.validar_esquema({"modelos": {"X": {"sensibilidade_por_pseudo_paciente": bloco}}})
+
+
+def test_parser_e_principal_aceitam_pseudo_pacientes(tmp_path, monkeypatch, repositorio_git):
+    opcoes = modulo.construir_parser().parse_args(
+        ["--predicoes-a", "a", "--predicoes-b", "b", "--config", "c.yaml"]
+    )
+    assert opcoes.pseudo_pacientes is None
+
+    cenario = _cenario(tmp_path)
+    csv_pseudo = _escrever_pseudo_pacientes(tmp_path / "pseudo_pacientes.csv")
+    monkeypatch.setattr(modulo, "RAIZ_REPOSITORIO", repositorio_git)
+    destino = tmp_path / "saida"
+    codigo = modulo.principal(
+        [
+            "--predicoes-a", str(cenario["a"]), "--predicoes-b", str(cenario["b"]),
+            "--config", str(YAML_REFERENCIA), "--destino", str(destino),
+            "--n-reamostragens", str(N_REAMOSTRAGENS_TESTE),
+            "--pseudo-pacientes", str(csv_pseudo),
+            "--set", f"saida.raiz={cenario['raiz_saida']}",
+            "--set", f"preprocessamento.caminho_split_interno={cenario['csv']}",
+        ]
+    )
+    assert codigo == 0
+    corpo = json.loads((destino / modulo.ARQUIVO_RESULTADOS_JSON).read_text(encoding="utf-8"))
+    assert "sensibilidade_por_pseudo_paciente" in corpo["modelos"]["U-Net"]
