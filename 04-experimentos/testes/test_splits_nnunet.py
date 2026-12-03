@@ -346,3 +346,75 @@ def test_splits_bate_com_o_conversao_csv(dataset_nnunet_sintetico, versionado_de
     _, linhas = _ler_indice(pasta)
     assert do_json == {linha["case_id"]: linha["split"] for linha in linhas}
     assert versionado_desviado.read_bytes() == (pasta / caminhos.ARQUIVO_SPLITS).read_bytes()
+
+
+# --- 06.1-18: Dataset502 sem tocar o splits_final.json do v1 -----------------
+
+
+def _sha256(caminho: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(caminho.read_bytes()).hexdigest()
+
+
+def test_caminhos_dataset_v2():
+    assert caminhos.NOME_DATASET == "Dataset501_AVCTC2D"
+    assert caminhos.NOME_DATASET_V2 == "Dataset502_AVCTC2D"
+    pasta = caminhos.pasta_dataset(Path("raiz"), caminhos.NOME_DATASET_V2)
+    assert pasta.name == "Dataset502_AVCTC2D"
+
+
+def test_splits_destino_versionado_explicito(cache_sintetico, tmp_path):
+    v1 = modulo_splits.CAMINHO_VERSIONADO_V1
+    antes = _sha256(v1)
+    destino = tmp_path / "v2" / "nnunet" / "splits_final.json"
+
+    modulo_splits.principal(
+        [
+            "--csv", str(cache_sintetico.caminho_csv),
+            "--sem-raw",
+            "--destino-versionado", str(destino),
+        ]
+    )
+
+    assert destino.is_file()
+    assert _sha256(v1) == antes, "o splits_final.json do v1 foi tocado"
+
+
+def test_splits_v2_sem_destino_versionado_recusado(cache_sintetico):
+    v1 = modulo_splits.CAMINHO_VERSIONADO_V1
+    antes = _sha256(v1)
+    with pytest.raises(ValueError, match="--destino-versionado"):
+        modulo_splits.principal(
+            ["--csv", str(cache_sintetico.caminho_csv), "--sem-raw"]
+        )
+    assert _sha256(v1) == antes
+
+
+def test_splits_v2_recusado_tambem_pelo_config(tmp_path):
+    """O split v2 vindo do YAML (e não de --csv) também exige destino explícito."""
+    v1 = modulo_splits.CAMINHO_VERSIONADO_V1
+    antes = _sha256(v1)
+    config_v2 = RAIZ_REPOSITORIO / "04-experimentos" / "configuracoes" / "unet-base-v2.yaml"
+    if not config_v2.is_file():
+        pytest.skip("YAML v2 ausente")
+    with pytest.raises(ValueError, match="--destino-versionado"):
+        modulo_splits.principal(["--config", str(config_v2), "--sem-raw"])
+    assert _sha256(v1) == antes
+
+
+def test_splits_v2_recusa_antes_de_gravar_o_raw(cache_sintetico, tmp_path):
+    pasta = tmp_path / "raw502"
+    pasta.mkdir()
+    with pytest.raises(ValueError, match="--destino-versionado"):
+        modulo_splits.principal(
+            ["--csv", str(cache_sintetico.caminho_csv), "--destino-raw", str(pasta)]
+        )
+    assert not (pasta / caminhos.ARQUIVO_SPLITS).exists()
+
+
+def test_splits_padrao_v1_destino_versionado_inalterado():
+    assert modulo_splits.CAMINHO_VERSIONADO == modulo_splits.CAMINHO_VERSIONADO_V1
+    assert modulo_splits.CAMINHO_VERSIONADO_V1.parts[-4:] == (
+        "02-dados", "splits", "nnunet", "splits_final.json",
+    )
