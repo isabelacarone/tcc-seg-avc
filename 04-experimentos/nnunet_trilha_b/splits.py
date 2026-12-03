@@ -82,6 +82,9 @@ CAMINHO_SPLIT_PADRAO = RAIZ_REPOSITORIO / "02-dados" / "splits" / "split_interno
 CAMINHO_VERSIONADO = (
     RAIZ_REPOSITORIO / "02-dados" / "splits" / "nnunet" / "splits_final.json"
 )
+# Constante imutável do artefato do v1: `CAMINHO_VERSIONADO` pode ser desviado
+# (testes), mas a recusa de sobrescrever o v1 compara sempre com esta.
+CAMINHO_VERSIONADO_V1 = CAMINHO_VERSIONADO
 
 
 def _case_ids(registros: Sequence[RegistroSplit], *, chave: str) -> list[str]:
@@ -214,6 +217,16 @@ def construir_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--destino-versionado",
+        default=None,
+        help=(
+            "arquivo da cópia versionada; por padrão, "
+            "02-dados/splits/nnunet/splits_final.json (o do v1). Obrigatório "
+            "quando o split não é o do v1, por exemplo "
+            "02-dados/splits/v2/nnunet/splits_final.json"
+        ),
+    )
+    parser.add_argument(
         "--sem-raw",
         action="store_true",
         default=False,
@@ -244,6 +257,24 @@ def principal(argumentos: list[str] | None = None) -> int:
     if not caminho_csv.is_absolute():
         caminho_csv = (RAIZ_REPOSITORIO / caminho_csv).resolve()
 
+    # Antes de ler o split e de qualquer escrita (T-06.1-67): um split que não
+    # é o do v1 não pode cair, por omissão, em cima do splits_final.json do v1.
+    split_do_v1 = caminho_csv.resolve() == CAMINHO_SPLIT_PADRAO.resolve()
+    if opcoes.destino_versionado:
+        destino_versionado = Path(opcoes.destino_versionado)
+        if not destino_versionado.is_absolute():
+            destino_versionado = (RAIZ_REPOSITORIO / destino_versionado).resolve()
+    else:
+        destino_versionado = CAMINHO_VERSIONADO
+    if not split_do_v1 and (
+        destino_versionado.resolve() == CAMINHO_VERSIONADO_V1.resolve()
+    ):
+        raise ValueError(
+            f"o split {caminho_csv} não é o do v1 e o padrão sobrescreveria o "
+            "splits_final.json do v1; passe --destino-versionado "
+            "02-dados/splits/v2/nnunet/splits_final.json"
+        )
+
     # `carregar_split`, nunca `ler_registros`: a guarda da D-22 mora na
     # primeira. A seleção é a MESMA função da conversão, e não uma cópia — um
     # splits_final.json que discordasse do conteúdo de `imagesTr` quebraria o
@@ -258,12 +289,14 @@ def principal(argumentos: list[str] | None = None) -> int:
         [r for r in selecionados if r.split == "validacao"],
     )
 
-    destinos = [CAMINHO_VERSIONADO]
+    destinos = [destino_versionado]
     if not opcoes.sem_raw:
+        # Split que não é o do v1 nunca cai, por omissão, no raw do Dataset501.
+        nome_dataset = caminhos.NOME_DATASET if split_do_v1 else caminhos.NOME_DATASET_V2
         pasta = (
             Path(opcoes.destino_raw).resolve()
             if opcoes.destino_raw
-            else caminhos.pasta_dataset(caminhos.raiz_raw())
+            else caminhos.pasta_dataset(caminhos.raiz_raw(), nome_dataset)
         )
         # Antes do laço de escrita: se diverge, nada é gravado.
         conferir_contra_conversao(pasta, splits)

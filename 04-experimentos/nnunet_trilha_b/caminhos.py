@@ -21,6 +21,9 @@ from pathlib import Path
 # ID de três dígitos. 501 fica fora da faixa dos datasets públicos que o
 # framework distribui, logo não colide com nada já baixado.
 NOME_DATASET = "Dataset501_AVCTC2D"
+# Protocolo v2 (Phase 06.1): dataset próprio, para que o split agrupado por
+# pseudo-paciente nunca compartilhe pasta com o raw/preprocessed/results do v1.
+NOME_DATASET_V2 = "Dataset502_AVCTC2D"
 
 # Um único canal de entrada (HU), logo sempre `_0000`. O nnU-Net exige o
 # sufixo de canal nas imagens e a ausência dele nos labels — não é convenção
