@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -369,7 +370,18 @@ def test_conjunto_dados_recusa_shape_nao_quadrado_citando_o_shape(cache_sintetic
 
 
 @pytest.mark.parametrize(
-    "escapatoria", ["../../fora/0001.npy", "C:/Windows/temp/0001.npy"]
+    "escapatoria",
+    [
+        "../../fora/0001.npy",
+        # Caminho absoluto de Windows: só é absoluto em win32; no Linux vira um nome
+        # relativo comum, que fica dentro do cache e não escapa de nada.
+        pytest.param(
+            "C:/Windows/temp/0001.npy",
+            marks=pytest.mark.skipif(
+                sys.platform != "win32", reason="caminho absoluto de Windows"
+            ),
+        ),
+    ],
 )
 def test_conjunto_dados_recusa_caminho_que_escapa_do_cache(
     cache_sintetico, escapatoria
