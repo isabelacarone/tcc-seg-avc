@@ -309,6 +309,7 @@ def test_principal_ponta_a_ponta(tmp_path, monkeypatch):
         lambda caminho: chamadas.append(caminho) or {"tau": 0.9},
     )
     monkeypatch.setattr(modulo, "commit_git", lambda *a, **k: {"commit": "abc", "branch": "x"})
+    (tmp_path / "calibracao_tau.json").write_text('{"tau": 0.9}', encoding="utf-8")
     destino = tmp_path / "resultado"
     codigo = modulo.principal(
         [
