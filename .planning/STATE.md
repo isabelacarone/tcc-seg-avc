@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 06.1-05-PLAN.md
-last_updated: "2026-12-02T16:30:01.648Z"
-last_activity: 2026-12-02
+stopped_at: Completed 06.1-06-PLAN.md
+last_updated: "2026-12-03T13:27:08.429Z"
+last_activity: 2026-12-03
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 49
-  completed_plans: 36
-  percent: 73
+  completed_plans: 37
+  percent: 75
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-11-10)
 ## Current Position
 
 Phase: 06.1 (protocolo-v2-split-agrupado-por-pseudo-paciente) — EXECUTING
-Plan: 6 of 18 (06.1-05 concluído em 2026-12-02: ferramenta da auditoria visual às cegas (D-82) com as regras do gate (D-71), de τ (D-83) e do denominador sim+não (D-89) em código e testadas (89 testes); 60 pares reais montados (12 por faixa, semente 42, só treino/validação v1, nenhuma imagem repetida), com chave e PNGs fora do git em `tcc-runs/auditoria-cega-v2/`; pré-registro (semente, regras, sha256 das regras, da chave e dos PNGs) commitado em 91b5b8b antes de qualquer julgamento; o julgamento pela pesquisadora e a calibração são o 06.1-06. 06.1-04 concluído em 2026-12-02: as quatro CLIs que leem o teste/externo (`inferir_teste`, `converter_teste_nnunet`, `avaliar`, `avaliar_classificacao`) reservam a leitura no registro global antes de `carregar_split_de_avaliacao`, depois de recusar checkpoint de outro split (D-92); `--config` obrigatório e nenhum `CONFIGURACAO_PADRAO` em `avaliacao/`; `avaliar.py` não sobrescreve `resultados.json/.csv`; `converter_teste_nnunet` exige `--checkpoint`, confere o dataset contra o split (falha fechada) e recusa destino em qualquer `Dataset<NNN>_*`; o registro real em `tcc-runs` segue com as 8 reservas retroativas. 06.1-03 concluído em 2026-12-02: `grupos=` nas quatro funções do único `avaliacao/bootstrap.py` (D-79) — reamostra pseudo-pacientes com reposição, estratificado pela classe do grupo e validada como constante dentro dele; com `grupos=None` as 300 comparações contra o módulo anterior são idênticas bit a bit, e `ResultadoIC.n_grupos` é omitido do dicionário quando `None`; a ligação nas CLIs de avaliação é o 06.1-13. 06.1-02 concluído em 2026-12-02: registro global de leituras em `avaliacao/registro_leituras.py` — chave (sha256 do CSV, split, sha256 do checkpoint, etapa) por `O_CREAT|O_EXCL`, guarda D-92 e 8 reservas retroativas das leituras v1 semeadas em `tcc-runs/registro-leituras/`; a ligação nas quatro CLIs é o 06.1-04. 06.1-01 concluído em 2026-12-02: grafo de pseudo-pacientes versionado em `02-dados/splits/v2/` — 328 assinaturas, 3.852 arestas, 150 tocam o externo; 2.637 pares treino/val com a regra da D-84, não os 3.149 da pesquisa, que não exigiam mesma assinatura)
+Plan: 7 of 18 (06.1-06 concluído em 2026-12-03: julgamento às cegas dos 60 pares aplicado por código com as regras pré-registradas; gate D-71 passou, τ = 0,90 sem subir faixa (condição (a) 10/11 no limite; faixa [0,93; 0,95) não monotônica, ressalvas na aprovação), aprovado pela pesquisadora; `exigir-gate` sai 0 com 0.9: caminho B (06.1-10 não executa); próximo: 06.1-07. 06.1-05 concluído em 2026-12-02: ferramenta da auditoria visual às cegas (D-82) com as regras do gate (D-71), de τ (D-83) e do denominador sim+não (D-89) em código e testadas (89 testes); 60 pares reais montados (12 por faixa, semente 42, só treino/validação v1, nenhuma imagem repetida), com chave e PNGs fora do git em `tcc-runs/auditoria-cega-v2/`; pré-registro (semente, regras, sha256 das regras, da chave e dos PNGs) commitado em 91b5b8b antes de qualquer julgamento; o julgamento pela pesquisadora e a calibração são o 06.1-06. 06.1-04 concluído em 2026-12-02: as quatro CLIs que leem o teste/externo (`inferir_teste`, `converter_teste_nnunet`, `avaliar`, `avaliar_classificacao`) reservam a leitura no registro global antes de `carregar_split_de_avaliacao`, depois de recusar checkpoint de outro split (D-92); `--config` obrigatório e nenhum `CONFIGURACAO_PADRAO` em `avaliacao/`; `avaliar.py` não sobrescreve `resultados.json/.csv`; `converter_teste_nnunet` exige `--checkpoint`, confere o dataset contra o split (falha fechada) e recusa destino em qualquer `Dataset<NNN>_*`; o registro real em `tcc-runs` segue com as 8 reservas retroativas. 06.1-03 concluído em 2026-12-02: `grupos=` nas quatro funções do único `avaliacao/bootstrap.py` (D-79) — reamostra pseudo-pacientes com reposição, estratificado pela classe do grupo e validada como constante dentro dele; com `grupos=None` as 300 comparações contra o módulo anterior são idênticas bit a bit, e `ResultadoIC.n_grupos` é omitido do dicionário quando `None`; a ligação nas CLIs de avaliação é o 06.1-13. 06.1-02 concluído em 2026-12-02: registro global de leituras em `avaliacao/registro_leituras.py` — chave (sha256 do CSV, split, sha256 do checkpoint, etapa) por `O_CREAT|O_EXCL`, guarda D-92 e 8 reservas retroativas das leituras v1 semeadas em `tcc-runs/registro-leituras/`; a ligação nas quatro CLIs é o 06.1-04. 06.1-01 concluído em 2026-12-02: grafo de pseudo-pacientes versionado em `02-dados/splits/v2/` — 328 assinaturas, 3.852 arestas, 150 tocam o externo; 2.637 pares treino/val com a regra da D-84, não os 3.149 da pesquisa, que não exigiam mesma assinatura)
 Phase 6 (branch feature/fase-06-..., já com a master da Phase 05 mergeada em 2026-12-01; o 05-02 que o 06-04 esperava está disponível): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); 06-03 concluido em 2026-11-30 (tres treinos de 18-19/11 conferidos de forma independente e aprovados: binaria AUC val 0,9932 ep 32, ternaria 0,9938 ep 29, subtipo 0,9979 ep 36; arvore suja so com o .docx, aceita); proximo: 06-04, que espera o 05-02 e a revisao do PLAN (pendencia de arvore limpa e precisao da calibracao)
 Status: Ready to execute
         **Phase 05 CONCLUÍDA e verificada em 2026-12-01:** 4/4 critérios e 17/17
@@ -116,7 +116,7 @@ Status: Ready to execute
         invalida comparações com qualquer resultado já produzido.
         Próximo passo: verificação da fase 3 (`/gsd-verify-work 3`) e PR da
         feature branch `feature/fase-03-trilha-b-u-net-de-referencia`.
-Last activity: 2026-12-02
+Last activity: 2026-12-03
 
 **Atenção na execução (Phase 2, histórico):** a fase teve 3 checkpoints humanos, todos antes de
 fato irreversível — confirmação dos pacotes novos (02-01), decisão sobre candidatas a exclusão
@@ -128,7 +128,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [███████░░░] 73%
+Progress: [████████░░] 76%
 
 ## Performance Metrics
 
@@ -252,6 +252,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: [06.1-04] converter_teste_nnunet le o conversao.csv do dataset como texto com falha fechada, porque o teste AST do modulo proibe csv/DictReader; nnunet_trilha_b/conversao.py nao foi tocado
 - [Phase 06.1]: [06.1-05] preregistro.json (commit 91b5b8b) fixa semente 42, regras D-71/D-83/D-89 (sha256_regras 08255cec...) e o sha256 da chave (ba5f31c0...); chave e PNGs ficam fora do git em TCC_RAIZ_SAIDA/auditoria-cega-v2; 06.1-06 confere que 91b5b8b e ancestral da calibracao
 - [Phase 06.1]: [06.1-05] sha256_das_regras cobre tambem LIMITE_R_SEPARACAO e SUBIDAS_MAXIMAS_DE_FAIXA; tau so e preenchido quando o gate passa (gate falhou -> tau null); faixa so com 'nao sei' tem fracao None e nao separa na condicao (b)
+- [Phase 06.1-06]: Gate D-71 passou, τ = 0,90 (sem subir faixa), aprovado em 2026-12-03; caminho B (06.1-10 não executa). Ressalvas: condição (a) 10/11 no limite; faixa [0,93; 0,95) não monotônica — Regras pré-registradas aplicadas por código sobre o julgamento às cegas
 
 ### Pending Todos
 
@@ -307,6 +308,6 @@ A `grade-declarativa-preprocessamento.md` que ainda aparece lá já foi resolvid
 
 ## Session Continuity
 
-Last session: 2026-12-02T16:30:01.632Z
+Last session: 2026-12-03T13:27:02.985Z
 Stopped at: Completed 06.1-05-PLAN.md
 Resume file: None
