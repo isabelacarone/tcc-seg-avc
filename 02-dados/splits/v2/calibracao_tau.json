@@ -137,5 +137,10 @@
   "subiu_faixa": false,
   "tau": 0.9,
   "gate": "passou",
-  "motivos": []
+  "motivos": [],
+  "aprovacao": {
+    "decisao": "aprovado",
+    "data": "2026-12-03",
+    "nota": "Regras pré-registradas aplicadas corretamente; gate passou com τ = 0,90. Condição (a) no limite (10/11) e faixa [0,93; 0,95) não monotônica, registradas como ressalva."
+  }
 }
