@@ -276,3 +276,105 @@ def test_agendar_retomada():
     assert resultado.returncode == 0, _saida(resultado)
     acoes = [l for l in resultado.stdout.splitlines() if "rodada_noturna_nnunet.sh" in l]
     assert any("retomada" in l for l in acoes), resultado.stdout
+
+# --- 06.1-18: --dataset (Dataset502 do protocolo v2) ---------------------------
+
+COMANDO_502 = (
+    "nnUNetv2_train 502 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz"
+)
+
+
+@exige_bash
+def test_rodada_padrao_501_inalterado(tmp_path):
+    resultado = _rodar(tmp_path, "inicio", "--simular", hhmm="1830")
+    assert resultado.returncode == 0, _saida(resultado)
+    linhas = [l for l in resultado.stdout.splitlines() if "nnUNetv2_train" in l]
+    assert len(linhas) == 1, resultado.stdout
+    assert linhas[0].rstrip().endswith(COMANDO_04_03), linhas[0]
+    assert "rodada-noturna/rodada.winpid" in resultado.stdout.replace("\\", "/")
+    assert "rodada-noturna-" not in resultado.stdout
+
+
+@exige_bash
+@pytest.mark.parametrize("ordem", ["antes", "depois"])
+def test_rodada_dataset_502(tmp_path, ordem):
+    # A ordem dos argumentos opcionais não importa.
+    if ordem == "antes":
+        args = ("inicio", "--dataset", "Dataset502_AVCTC2D", "--simular")
+    else:
+        args = ("inicio", "--simular", "--dataset", "Dataset502_AVCTC2D")
+    resultado = _rodar(tmp_path, *args, hhmm="1830")
+    assert resultado.returncode == 0, _saida(resultado)
+    linhas = [l for l in resultado.stdout.splitlines() if "nnUNetv2_train" in l]
+    assert len(linhas) == 1, resultado.stdout
+    assert linhas[0].rstrip().endswith(COMANDO_502), linhas[0]
+    saida = resultado.stdout.replace("\\", "/")
+    assert "rodada-noturna-502/rodada.winpid" in saida
+    assert "Dataset502_AVCTC2D/nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d/fold_0" in saida
+
+
+@exige_bash
+def test_rodada_dataset_502_retomada_e_parar(tmp_path):
+    fold = (
+        tmp_path / "nnunet" / "results" / "Dataset502_AVCTC2D"
+        / "nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d" / "fold_0"
+    )
+    fold.mkdir(parents=True)
+    (fold / "checkpoint_latest.pth").write_bytes(b"falso")
+    retomada = _rodar(
+        tmp_path, "retomada", "--dataset", "Dataset502_AVCTC2D", "--simular", hhmm="2300"
+    )
+    assert retomada.returncode == 0, _saida(retomada)
+    assert COMANDO_502 + " --c" in retomada.stdout
+    parar = _rodar(tmp_path, "parar", "--dataset", "Dataset502_AVCTC2D")
+    assert parar.returncode == 0, _saida(parar)
+    assert "rodada-noturna-502" in parar.stdout.replace("\\", "/")
+
+
+@exige_bash
+@pytest.mark.parametrize(
+    "dataset",
+    ["Dataset5_AVCTC2D", "Dataset5020_AVCTC2D", "dataset502_AVCTC2D", "Dataset502_", "502", "Dataset502_A B", "Dataset502_A;rm"],
+)
+def test_rodada_dataset_invalido(tmp_path, dataset):
+    resultado = _rodar(tmp_path, "inicio", "--dataset", dataset, "--simular", hhmm="1830")
+    assert resultado.returncode == 1, _saida(resultado)
+    assert "nnUNetv2_train" not in resultado.stdout
+
+
+@exige_bash
+def test_rodada_dataset_sem_valor_e_argumento_extra(tmp_path):
+    sem_valor = _rodar(tmp_path, "inicio", "--simular", "--dataset", hhmm="1830")
+    assert sem_valor.returncode == 1, _saida(sem_valor)
+    extra = _rodar(tmp_path, "inicio", "--simular", "lixo", hhmm="1830")
+    assert extra.returncode == 1, _saida(extra)
+
+
+@exige_win32
+def test_agendar_repassa_dataset():
+    resultado = _agendar(
+        "-Data", _data(1), "-Modo", "inicio", "-Dataset", "Dataset502_AVCTC2D", "-Simular"
+    )
+    assert resultado.returncode == 0, _saida(resultado)
+    acoes = [l for l in resultado.stdout.splitlines() if "acao:" in l]
+    assert len(acoes) == 2, resultado.stdout
+    assert all("--dataset Dataset502_AVCTC2D" in l for l in acoes), resultado.stdout
+    assert any("inicio --dataset Dataset502_AVCTC2D" in l for l in acoes)
+    assert any("parar --dataset Dataset502_AVCTC2D" in l for l in acoes)
+
+
+@exige_win32
+def test_agendar_sem_dataset_acoes_de_antes():
+    resultado = _agendar("-Data", _data(1), "-Modo", "inicio", "-Simular")
+    assert resultado.returncode == 0, _saida(resultado)
+    acoes = [l for l in resultado.stdout.splitlines() if "acao:" in l]
+    assert len(acoes) == 2, resultado.stdout
+    assert not any("--dataset" in l for l in acoes), resultado.stdout
+
+
+@exige_win32
+def test_agendar_recusa_dataset_invalido():
+    resultado = _agendar(
+        "-Data", _data(1), "-Modo", "inicio", "-Dataset", "qualquer coisa", "-Simular"
+    )
+    assert resultado.returncode != 0, _saida(resultado)
