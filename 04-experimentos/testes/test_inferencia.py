@@ -269,7 +269,16 @@ def test_versao_de_cache_divergente_falha(treino_minimo, cache_sintetico, tmp_pa
     # O caminho relativo precisa subir os QUATRO níveis de
     # `predicoes/<split>/mascara/<grupo>/` antes de escapar; `../..` sozinho
     # ainda cairia dentro do destino, e o teste passaria sem provar nada.
-    ["../../../../../melhor", "C:/Windows/temp/intruso"],
+    [
+        "../../../../../melhor",
+        # Absoluto só em win32; no Linux é um nome relativo comum, dentro do destino.
+        pytest.param(
+            "C:/Windows/temp/intruso",
+            marks=pytest.mark.skipif(
+                sys.platform != "win32", reason="caminho absoluto de Windows"
+            ),
+        ),
+    ],
 )
 def test_predicao_nao_escapa_do_destino(
     treino_minimo, cache_sintetico, tmp_path, escapatoria

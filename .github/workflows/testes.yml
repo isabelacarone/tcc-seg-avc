@@ -1,17 +1,19 @@
-# Suíte pytest num runner Windows hospedado pelo GitHub (CPU, sem a base e sem GPU).
-# Os testes que dependem da base real ou de CUDA pulam sozinhos; o smoke test
-# de CPU (test_smoke_cpu.py) nunca pula.
+# Suíte pytest no Ubuntu do mini PC (runner self-hosted dentro do WSL2), CPU, sem a base e sem GPU.
+# Os testes que dependem da base real ou de CUDA pulam sozinhos; o smoke test de CPU
+# (test_smoke_cpu.py) nunca pula.
 #
-# Por que não o runner self-hosted do mini PC: em 2026-12-02 o Smart App Control
-# dele passou a bloquear binários não assinados do venv (o pytest.exe gerado pelo
-# uv e o _openjpeg.pyd do pylibjpeg-openjpeg, que o pydicom carrega na coleta),
-# sem nenhuma mudança no ambiente desde a última execução verde. O Smart App
-# Control não aceita exceção por arquivo. Windows, e não Linux, porque a plataforma
-# do projeto é Windows e parte da suíte (rodada noturna, taskkill, Agendador) só
-# roda em win32.
+# Por que Linux e não o Windows do mini PC: o Smart App Control do Windows bloqueia, por
+# reputação e sem aceitar exceção por arquivo, binários não assinados do venv (pytest.exe,
+# _openjpeg.pyd, _libjpeg.pyd). No Ubuntu do WSL2 não existe essa trava e não gasta
+# minutos do GitHub (o repositório é privado).
+#
+# O que o Linux não cobre: cinco testes de test_rodada_noturna.py dependem de tasklist,
+# taskkill e do Agendador do Windows e pulam fora de win32. Para rodá-los, dispare o
+# workflow à mão (workflow_dispatch) com `windows: true`: ele usa o runner Windows hospedado
+# pelo GitHub (gasta minutos, por isso não roda sozinho).
 #
 # O ambiente do uv e as saídas ficam fora do checkout, como exige a guarda
-# (01-ambiente/guarda_ambiente.sh).
+# (01-ambiente/guarda_ambiente.sh). O venv persiste entre execuções no runner.
 name: testes
 
 on:
@@ -19,6 +21,11 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      windows:
+        description: "Rodar também os testes só de Windows (runner hospedado, gasta minutos)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,36 +34,31 @@ concurrency:
   group: testes-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  UV_PROJECT_ENVIRONMENT: D:\tcc-ci\venv
-  TCC_RAIZ_SAIDA: D:\tcc-ci\saidas
-  # o cache do uv e o venv ficam em discos diferentes: copiar em vez de hardlink
-  UV_LINK_MODE: copy
-  # a wheel do torch cu130 tem ~2 GB
-  UV_HTTP_TIMEOUT: "600"
-
 jobs:
-  pytest:
-    runs-on: windows-latest
-    timeout-minutes: 60
+  pytest-linux:
+    runs-on: [self-hosted, linux-wsl]
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
+    env:
+      UV_PROJECT_ENVIRONMENT: /home/laptop/tcc-ci/venv
+      TCC_RAIZ_SAIDA: /home/laptop/tcc-ci/saidas
+      UV_LINK_MODE: copy
+      UV_HTTP_TIMEOUT: "600"
+      UV_PYTHON_PREFERENCE: only-managed
+      # o /tmp do WSL é tmpfs de ~4 GB e a suíte grava mais que isso (caches sintéticos): usar o disco
+      TMPDIR: /home/laptop/tcc-ci/tmp
     steps:
       - uses: actions/checkout@v4
 
-      - uses: astral-sh/setup-uv@v6
-        with:
-          # a mesma versão do uv que gerou o uv.lock
-          version: "0.12.23"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-          # sem poda: a poda de CI descarta as wheels baixadas, e a do torch é a que pesa
-          prune-cache: false
+      - name: uv no PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Ambiente (uv sync --frozen --group nnunet)
         run: |
-          mkdir -p /d/tcc-ci/saidas
+          mkdir -p "$TCC_RAIZ_SAIDA" "$TMPDIR"
+          rm -rf "$TMPDIR"/pytest-of-*
           source 01-ambiente/guarda_ambiente.sh
           uv sync --frozen --group nnunet
 
@@ -69,3 +71,37 @@ jobs:
         run: |
           source 01-ambiente/guarda_ambiente.sh
           uv run pytest
+
+  pytest-windows:
+    # Só sob demanda: os 5 testes de win32 de test_rodada_noturna.py.
+    if: github.event_name == 'workflow_dispatch' && inputs.windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      UV_PROJECT_ENVIRONMENT: D:\tcc-ci\venv
+      TCC_RAIZ_SAIDA: D:\tcc-ci\saidas
+      UV_LINK_MODE: copy
+      UV_HTTP_TIMEOUT: "600"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.23"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          prune-cache: false
+
+      - name: Ambiente (uv sync --frozen --group nnunet)
+        run: |
+          mkdir -p /d/tcc-ci/saidas
+          source 01-ambiente/guarda_ambiente.sh
+          uv sync --frozen --group nnunet
+
+      - name: Testes de win32
+        run: |
+          source 01-ambiente/guarda_ambiente.sh
+          uv run pytest 04-experimentos/testes/test_rodada_noturna.py
