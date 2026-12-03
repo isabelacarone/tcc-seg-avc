@@ -179,7 +179,7 @@ Plans:
   2. Split v2 em `02-dados/splits/v2/` passa o aceite D-75 (zero gêmeos r ≥ τ entre treino e val/teste) e o v1 fica intacto (hash conferido)
   3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
   4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
-**Plans:** 7/18 plans executed
+**Plans:** 8/18 plans executed
 
 Plans:
 **Wave 1**
@@ -197,7 +197,7 @@ Plans:
 **Wave 4**
 - [x] 06.1-07-PLAN.md — Diagnóstico do vazamento na Trilha B v1, sem modelo (D-86)
 - [ ] 06.1-08-PLAN.md — Externo contra o pool inteiro; exclusões paciente_externo (D-85) ou relatório a r fixo (D-90)
-- [ ] 06.1-09-PLAN.md — [ramo B] Gerador do split v2 por grupos e validador de aceite D-75
+- [x] 06.1-09-PLAN.md — [ramo B] Gerador do split v2 por grupos e validador de aceite D-75
 
 **Wave 5**
 - [ ] 06.1-10-PLAN.md — [ramo A] Fechamento pelo caminho A: relatório de sensibilidade e documentos
