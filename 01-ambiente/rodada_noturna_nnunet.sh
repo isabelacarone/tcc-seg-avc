@@ -3,7 +3,7 @@
 #
 # USO
 # ---
-#     bash 01-ambiente/rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular]
+#     bash 01-ambiente/rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular] [--dataset <nome>]
 #
 # POR QUE ESTE SCRIPT EXISTE
 # --------------------------
@@ -23,6 +23,11 @@
 # ----------------------
 # E o do 04-03, Tarefa 2, byte a byte:
 #     nnUNetv2_train 501 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz
+# O 501 e o padrao. Para o protocolo v2 (Phase 06.1) o mesmo comando roda com
+# `--dataset Dataset502_AVCTC2D`: o id de tres digitos do nome vira o primeiro
+# argumento do nnUNetv2_train e a pasta da rodada passa a ser
+# `rodada-noturna-502`, para que PID e logs do v2 nunca se misturem com os do v1:
+#     nnUNetv2_train 502 2d 0 -tr nnUNetTrainer_250epochs -p nnUNetPlans_6GB --npz
 # `-p nnUNetPlans_6GB` e o fold 0 sao contrato (F2/P2 da pesquisa): outro plano
 # treina outra rede, e outro fold usa uma particao que nao e a congelada. A
 # retomada so acrescenta `--c`. `test_rodada_noturna.py` trava esta string.
@@ -47,21 +52,36 @@
 # uma variavel de teste esquecida no ambiente nunca pode liberar uma rodada real.
 
 uso() {
-    echo "uso: rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular]" >&2
+    echo "uso: rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular] [--dataset <nome>]" >&2
     exit 1
 }
 
 MODO="${1:-}"
 SIMULAR=0
+DATASET=Dataset501_AVCTC2D
 case "$MODO" in
     inicio|retomada|parar) ;;
     *) uso ;;
 esac
-if [ $# -ge 2 ]; then
-    [ "$2" = "--simular" ] || uso
-    SIMULAR=1
+shift
+# Opcoes em qualquer ordem; nada alem de --simular e --dataset <nome>.
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --simular) SIMULAR=1; shift ;;
+        --dataset)
+            [ $# -ge 2 ] || uso
+            DATASET="$2"
+            shift 2
+            ;;
+        *) uso ;;
+    esac
+done
+# Um nome fora do formato nunca chega ao nnUNetv2_train (10 h de GPU).
+if ! [[ "$DATASET" =~ ^Dataset[0-9]{3}_[A-Za-z0-9]+$ ]]; then
+    echo "rodada_noturna: --dataset fora do formato Dataset<NNN>_<nome>; recebido '$DATASET'" >&2
+    exit 1
 fi
-[ $# -le 2 ] || uso
+ID_DATASET="${DATASET:7:3}"
 
 # 2. Hora falsa so com --simular — antes de tudo.
 if [ -n "${TCC_AGORA_HHMM+definida}" ] && [ "$SIMULAR" -ne 1 ]; then
@@ -105,13 +125,16 @@ if ! source "$AQUI/guarda_nnunet.sh"; then
 fi
 
 # 4. Constantes do contrato.
-DATASET=Dataset501_AVCTC2D
 TRAINER=nnUNetTrainer_250epochs
 PLANO=nnUNetPlans_6GB
 CONFIG=2d
 FOLD=0
 FOLD_DIR="$nnUNet_results/$DATASET/${TRAINER}__${PLANO}__${CONFIG}/fold_$FOLD"
-DIR_RODADA="$TCC_RAIZ_SAIDA/nnunet/rodada-noturna"
+if [ "$DATASET" = "Dataset501_AVCTC2D" ]; then
+    DIR_RODADA="$TCC_RAIZ_SAIDA/nnunet/rodada-noturna"
+else
+    DIR_RODADA="$TCC_RAIZ_SAIDA/nnunet/rodada-noturna-$ID_DATASET"
+fi
 ARQ_PID="$DIR_RODADA/rodada.winpid"
 
 if ! mkdir -p "$DIR_RODADA"; then
@@ -197,7 +220,7 @@ if [ -f "$ARQ_PID" ]; then
 fi
 
 # 6. Comando do contrato.
-COMANDO=(uv run nnUNetv2_train 501 "$CONFIG" "$FOLD" -tr "$TRAINER" -p "$PLANO" --npz)
+COMANDO=(uv run nnUNetv2_train "$ID_DATASET" "$CONFIG" "$FOLD" -tr "$TRAINER" -p "$PLANO" --npz)
 [ "$MODO" = "retomada" ] && COMANDO+=(--c)
 
 if [ "$SIMULAR" -eq 1 ]; then

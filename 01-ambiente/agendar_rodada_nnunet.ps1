@@ -7,6 +7,8 @@ JANELA DE GPU
   Agendador do Windows, ambas de disparo unico na data pedida:
     TCC-nnUNet-rodada  18:30 da data   bash -l rodada_noturna_nnunet.sh <inicio|retomada>
     TCC-nnUNet-parar   08:00 seguinte  bash -l rodada_noturna_nnunet.sh parar
+  -Dataset <nome> (opcional, ex.: Dataset502_AVCTC2D, protocolo v2) acrescenta
+  --dataset <nome> as duas acoes; sem ele as acoes sao as do Dataset501.
   Quem impoe a janela e o lancador (recusa fora de 18:30-08:00, codigo 3); o
   agendamento so o dispara na hora certa e garante a parada.
 
@@ -39,6 +41,9 @@ param(
 
     [ValidateSet("inicio", "retomada")]
     [string]$Modo,
+
+    [ValidatePattern('^Dataset[0-9]{3}_[A-Za-z0-9]+$')]
+    [string]$Dataset,
 
     [switch]$Simular,
 
@@ -114,8 +119,10 @@ foreach ($nome in @($NomeRodada, $NomeParada)) {
 
 # --- Definicao das tarefas -----------------------------------------------------
 
-$argRodada = "-l `"$Script`" $Modo"
-$argParada = "-l `"$Script`" parar"
+$sufixoDataset = ""
+if ($Dataset) { $sufixoDataset = " --dataset $Dataset" }
+$argRodada = "-l `"$Script`" $Modo$sufixoDataset"
+$argParada = "-l `"$Script`" parar$sufixoDataset"
 
 $acaoRodada = New-ScheduledTaskAction -Execute $Bash -Argument $argRodada -WorkingDirectory $Repositorio
 $acaoParada = New-ScheduledTaskAction -Execute $Bash -Argument $argParada -WorkingDirectory $Repositorio
