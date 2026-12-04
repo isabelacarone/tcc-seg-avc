@@ -15,20 +15,48 @@ arquivo é o resumo para acompanhar o projeto.
 
 ## Próximo retorno: pauta
 
-1. **PR da Fase 6 para a `master`.** Inclui o planejamento da 06.1. Depois do merge, criar a
-   `feature/fase-06.1-*`.
-2. **Auditoria às cegas.** A pesquisadora julga 60 pares de imagens ("mesmo paciente:
-   sim / não / não sei") sem ver a correlação. As regras de decisão ficam pré-registradas antes
-   do julgamento.
-3. **Decisão do gate (D-71).** Se o critério de pseudo-paciente for confiável, a 06.1 segue no
-   caminho B (split v2 e retreino). Se não for, segue no caminho A (manter v1 e declarar a
-   sensibilidade).
-4. **Caminho B: agenda das duas noites de GPU.**
-   - Noite 1: U-Net e as três ResNets, cerca de 8h a 9h.
-   - Noite 2: nnU-Net, cerca de 10h a 11h.
-   - Janela: das 18:30 às 08:00.
-5. **Com o orientador:** apresentar o achado de vazamento e a revisão do protocolo (v2 como
+1. **Autorizar as duas noites de GPU do retreino v2** (plano 06.1-14, parado nesse ponto de
+   decisão). Janela das 18:30 às 08:00.
+   - Noite 1: U-Net e as três ResNets, com os YAMLs `*-v2`, cerca de 8h a 9h.
+   - Noite 2: nnU-Net no `Dataset502`, cerca de 10h a 11h.
+2. **Depois do retreino:** leitura única do teste v2 (948 imagens) por modelo, com o registro
+   global de leituras, e as tabelas v2 das duas trilhas para aprovação.
+3. **Com o orientador:** apresentar o achado de vazamento e a revisão do protocolo (v2 como
    resultado principal, v1 como análise secundária).
+4. **Limitações a declarar no artigo:** `Bleeding` perde 11,73% das imagens da classe por
+   contaminação com o externo (ver Retorno 7), e o split v2 tem desvio de -2,70 imagens em
+   `Ischemia`/treino.
+
+---
+
+## Quais imagens cada rede vê no treino
+
+Nenhuma rede treina com todas as imagens da base. A base tem 6.850 DICOM: 6.650 internas e 200 do
+`External_Test`. Saem 20 duplicatas exatas, e sobram 6.630 internas.
+
+Cada conjunto tem um papel:
+- **Treino:** ajusta os pesos.
+- **Validação:** escolhe a melhor época e o limiar.
+- **Teste:** fica congelado e é lido uma única vez por modelo.
+- **Externo:** só avaliação (Trilha A).
+
+**Tamanho dos conjuntos internos**
+
+| Conjunto | Split v1 (por imagem) | Split v2 (por pseudo-paciente) |
+|---|---|---|
+| Treino | 4.639 (Normal 3.098 / Ischemia 791 / Bleeding 750) | 4.418 (2.993 / 761 / 664) |
+| Validação | 997 (664 / 171 / 162) | 947 (640 / 165 / 142) |
+| Teste | 994 (664 / 168 / 162) | 948 (641 / 165 / 142) |
+| Total | 6.630 | 6.313 (317 saem por contaminação com o externo) |
+
+**O que cada rede usa do treino**
+
+| Rede | Imagens de treino (v1 → v2) | Por quê |
+|---|---|---|
+| U-Net | As `Bleeding` (750 → 664) e o mesmo número de `Normal` por época, sorteadas de novo a cada época entre todas as `Normal` do treino | A tarefa é segmentar hemorragia. A `Ischemia` fica de fora porque é hipodensa e a hemorragia é hiperdensa (D-35 a D-37) |
+| nnU-Net | As mesmas `Bleeding` e um sorteio **fixo** do mesmo número de `Normal` (1.500 → 1.328 casos) | O nnU-Net não aceita sorteio por época, então a amostra fica fixa (D-51) |
+| ResNet binária e ternária | O treino inteiro (4.639 → 4.418) | Classificam as três classes |
+| ResNet subtipo | Só as positivas, `Ischemia` + `Bleeding` (1.541 → 1.425) | Distinguem isquemia de hemorragia entre os casos com AVC |
 
 ---
 
@@ -205,3 +233,43 @@ arquivo é o resumo para acompanhar o projeto.
   - congelar o split v2;
   - autorizar as duas noites de GPU;
   - aprovar as tabelas v2.
+
+---
+
+## Retorno 7 (02/12 a 03/12/2026): execução da 06.1 até o split v2, CI e testes de GPU
+
+**Feito**
+- PR #9 (Fases 5 e 6, com o planejamento da 06.1) mergeado na `master` em 02/12. A 06.1 corre na
+  `feature/fase-06.1-*`.
+- Execução da 06.1 até o congelamento do split v2:
+  - grafo de pseudo-pacientes, registro global de leituras e IC por pseudo-paciente no bootstrap;
+  - auditoria às cegas dos 60 pares, julgada pela pesquisadora com as regras pré-registradas;
+  - split v2 gerado e congelado (commit `dea9620`);
+  - YAMLs `*-v2` que mudam só o split, e nnU-Net parametrizado para o `Dataset502`.
+
+**Números**
+- Gate D-71 **passou**, com τ = 0,90. Caminho B confirmado.
+  - Ressalvas aprovadas: a condição (a) ficou no limite (10 de 11), e a faixa [0,93; 0,95) não foi
+    monotônica.
+- Diagnóstico da Trilha B v1, sem modelo novo: nas positivas do teste v1 que têm gêmea no treino, o
+  Dice fica 0,04 a 0,07 mais alto.
+- Externo (D-85, sem escalada):
+  - 84 pseudo-pacientes e 317 imagens saem do pool interno, com 165 lesões (7,49% das lesões).
+  - `Bleeding` perde 11,73% da própria classe.
+  - O `External_Test` continua com 200 imagens.
+- Split v2: 4.293 pseudo-pacientes, e o aceite D-75 passou sem falha. Os tamanhos estão na tabela
+  "Quais imagens cada rede vê no treino".
+- Testes na máquina local, com a GPU e a base real:
+  - testes de GPU e da base (`-m "gpu or base"`): 17 passaram;
+  - suíte completa: 995 passaram, 14 pularam e nenhum falhou, em 8m43s;
+  - artefatos reais do nnU-Net (`--exigir-execucao`): 16 passaram.
+
+**Problemas**
+- O CI do PR #9 falhou no runner do mini PC. O Smart App Control do Windows bloqueia binários não
+  assinados do venv (`pytest.exe`, `_openjpeg.pyd`) e não aceita exceção por arquivo.
+  - Solução provisória: runner Windows hospedado pelo GitHub (583 passaram, 24 pularam).
+  - Solução atual: runner self-hosted no Ubuntu do WSL2 do mini PC, sem essa trava e sem gastar
+    minutos do GitHub. Os 5 testes que dependem do Agendador do Windows rodam só sob demanda, com
+    `workflow_dispatch` e `windows: true`.
+- O CI não tem GPU nem a base. Os testes que dependem delas pulam lá e são rodados na máquina local antes
+  de cada merge.
