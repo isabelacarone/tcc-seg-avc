@@ -19,7 +19,7 @@ dessa decisão, nada será agendado.
 - [ ] **Decidir o horário dos treinos** das duas rodadas abaixo. A janela padrão vai das 18:30 às
       08:00, e o lançador `rodada_v2.sh` recusa rodar fora dela (código 3). Se o horário mudar,
       é preciso rever essa guarda e o prazo das ResNets, fixado em 07:45.
-- [ ] **ResNets v2** (binária, ternária e subtipo, cerca de 4h no total):
+- [x] **ResNets v2** (agendadas em 2026-12-04 para as 18:30 do mesmo dia: `TCC-RodadaV2-noite1` e `TCC-RodadaV2-noite1-parar` às 08:00 de 2026-12-05) (binária, ternária e subtipo, cerca de 4h no total):
       `agendar_rodada_v2.ps1 -Data <AAAA-MM-DD> -APartirDe binaria`.
 - [ ] **nnU-Net 502** (250 épocas, cerca de 10h, pior caso 11h21):
       `agendar_rodada_nnunet.ps1 -Data <AAAA-MM-DD> -Modo inicio -Dataset Dataset502_AVCTC2D`.
