@@ -55,6 +55,13 @@ uma pasta por fase.
 05-correcao-orientador/  rodadas de revisão do orientador
 ```
 
+Duas pastas têm documento próprio:
+
+- [02-dados/README.md](02-dados/README.md): a base, a limpeza, as máscaras, os splits v1 e v2 e
+  quantas imagens cada modelo usa;
+- [04-experimentos/README.md](04-experimentos/README.md): as arquiteturas (U-Net, nnU-Net 2D e
+  ResNet-50), as entradas, o treino de cada modelo e as métricas.
+
 ## Ambiente
 
 - Python 3.12 gerenciado pelo [uv](https://docs.astral.sh/uv/), com dependências pinadas em
