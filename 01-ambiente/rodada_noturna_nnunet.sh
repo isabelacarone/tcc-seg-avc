@@ -58,6 +58,7 @@ uso() {
 
 MODO="${1:-}"
 SIMULAR=0
+FORA_DA_JANELA=0
 DATASET=Dataset501_AVCTC2D
 case "$MODO" in
     inicio|retomada|parar) ;;
