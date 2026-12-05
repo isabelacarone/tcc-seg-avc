@@ -99,6 +99,16 @@ def test_janela_recusa_o_dia(tmp_path):
 
 
 @exige_bash
+def test_fora_da_janela_dispensa_so_com_a_opcao_explicita(tmp_path):
+    resultado = _rodar(tmp_path, "inicio", "--simular", "--fora-da-janela", hhmm="1200")
+    assert resultado.returncode == 0, _saida(resultado)
+    assert "dispensada pela pesquisadora" in _saida(resultado)
+    assert COMANDO_04_03 in _saida(resultado)
+    sem_opcao = _rodar(tmp_path, "inicio", "--simular", hhmm="1200")
+    assert sem_opcao.returncode == 3, _saida(sem_opcao)
+
+
+@exige_bash
 @pytest.mark.parametrize(
     ("hhmm", "codigo"), [("1830", 0), ("0759", 0), ("0800", 3), ("1829", 3)]
 )

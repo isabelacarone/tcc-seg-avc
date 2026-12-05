@@ -3,7 +3,7 @@
 #
 # USO
 # ---
-#     bash 01-ambiente/rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular] [--dataset <nome>]
+#     bash 01-ambiente/rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular] [--dataset <nome>] [--fora-da-janela]
 #
 # POR QUE ESTE SCRIPT EXISTE
 # --------------------------
@@ -52,7 +52,7 @@
 # uma variavel de teste esquecida no ambiente nunca pode liberar uma rodada real.
 
 uso() {
-    echo "uso: rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular] [--dataset <nome>]" >&2
+    echo "uso: rodada_noturna_nnunet.sh {inicio|retomada|parar} [--simular] [--dataset <nome>] [--fora-da-janela]" >&2
     exit 1
 }
 
@@ -73,6 +73,7 @@ while [ $# -gt 0 ]; do
             DATASET="$2"
             shift 2
             ;;
+        --fora-da-janela) FORA_DA_JANELA=1; shift ;;
         *) uso ;;
     esac
 done
@@ -110,11 +111,15 @@ if [ "$MODO" != "parar" ]; then
         exit 1
     fi
     # 10# evita que "0759" seja lido como octal.
-    if ! [ $((10#$HHMM)) -ge 1830 ] && ! [ $((10#$HHMM)) -lt 800 ]; then
+    if [ "$FORA_DA_JANELA" -eq 1 ]; then
+        # Dispensa EXPLICITA e pontual da pesquisadora (2026-12-05): a janela deixa
+        # de valer so para esta invocacao e fica registrada na saida e no log.
+        echo "rodada_noturna: --fora-da-janela: janela de GPU dispensada pela pesquisadora (${HHMM:0:2}:${HHMM:2:2}); sem parada automatica as 08:00"
+    elif ! [ $((10#$HHMM)) -ge 1830 ] && ! [ $((10#$HHMM)) -lt 800 ]; then
         echo "rodada_noturna: fora da janela de GPU. O treino só pode começar entre 18:30 e 08:00 do dia seguinte (decisão da pesquisadora, 2026-11-17); agora são ${HHMM:0:2}:${HHMM:2:2}" >&2
         exit 3
     fi
-    echo "rodada_noturna: janela de GPU ok (${HHMM:0:2}:${HHMM:2:2} dentro de 18:30-08:00)"
+    [ "$FORA_DA_JANELA" -eq 1 ] || echo "rodada_noturna: janela de GPU ok (${HHMM:0:2}:${HHMM:2:2} dentro de 18:30-08:00)"
 fi
 
 # 3. Guarda do nnU-Net na mesma invocacao.
