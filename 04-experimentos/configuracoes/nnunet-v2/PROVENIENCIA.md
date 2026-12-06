@@ -383,3 +383,18 @@ foreach ($nome in @($NomeRodada, $NomeParada)) {
 }
 exit 0
 ````
+
+## Execução real das noites (registrada em 2026-12-06)
+
+Os lançadores acima foram usados assim, e as diferenças em relação ao plano ficam registradas aqui:
+
+| Retreino | Como rodou | Quando | Commit |
+|---|---|---|---|
+| U-Net v2 | disparo manual por `tcc-runs/rodada-v2/rodada_v2_so_unet.sh` (sha256 `d940e923ecac…`): a etapa `unet` de `rodada_v2.sh`, mesmo comando e mesmo cabeçalho de log, sem seguir para as ResNets | 2026-12-03 23:24 → 2026-12-04 01:10 | `56bba6c` |
+| ResNets v2 | tarefa `TCC-RodadaV2-noite1` registrada por `agendar_rodada_v2.ps1 -Data 2026-12-04 -APartirDe binaria` para 18:30; o gatilho foi movido depois para 20:00 por `Set-ScheduledTask`, a pedido da pesquisadora, sem editar o `.ps1` | 2026-12-04 20:01 → 2026-12-05 02:33 | `f996c60` |
+| nnU-Net 502 | disparo manual por `01-ambiente/rodada_noturna_nnunet.sh inicio --dataset Dataset502_AVCTC2D`, sem tarefa agendada; terceira tentativa | 2026-12-05 23:13 → 2026-12-06 09:33 | `7a1ea9a` |
+
+As duas primeiras tentativas do nnU-Net 502 (13:32, de dia, com a opção `--fora-da-janela` do
+commit `9390cad`; e 19:21) travaram nas épocas 15 e 1 e estão em
+`tcc-runs/nnunet/invalidado-travado-502-20261205-epoca15` e `…-epoca1`. A causa provável, a
+disputa de VRAM com o container Docker `voicestudio`, está em `06.1-RODADA-NNUNET-502-20261205.md`.
