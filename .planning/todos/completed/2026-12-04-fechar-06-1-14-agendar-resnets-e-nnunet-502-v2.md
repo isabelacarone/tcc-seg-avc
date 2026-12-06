@@ -40,3 +40,7 @@ dessa decisão, nada será agendado.
 Windows Update pausado (a pausa venceu em 2026-12-01), máquina na tomada e sem suspensão, SSD D:
 conectado (`tcc-runs` é uma junction para `D:\tcc-runs`), VS Code fechado, sessão bloqueada com
 Win+L e árvore do git limpa na hora do início.
+
+## Resolvido em 2026-12-06
+
+As ResNets v2 rodaram em 2026-12-04 20:02 → 2026-12-05 02:33 e o nnU-Net 502 em 2026-12-05 23:13 → 2026-12-06 09:33, ambos com código 0. O 06.1-14 foi fechado com o SUMMARY (`06.1-14-SUMMARY.md`).
