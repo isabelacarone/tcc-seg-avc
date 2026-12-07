@@ -1,0 +1,154 @@
+{
+  "linhas": [
+    {
+      "nome": "global",
+      "metricas": {
+        "sensibilidade": {
+          "valor": 0.8873239436619719,
+          "inferior": 0.8309859154929577,
+          "superior": 0.9366197183098591,
+          "n_descartes": 0
+        },
+        "especificidade": {
+          "valor": 0.9757575757575757,
+          "inferior": 0.9515151515151515,
+          "superior": 0.9939393939393939,
+          "n_descartes": 0
+        },
+        "auc": {
+          "valor": 0.9720443875373452,
+          "inferior": 0.9509603072983355,
+          "superior": 0.9888177550149381,
+          "n_descartes": 0
+        }
+      }
+    }
+  ],
+  "acuracia": {
+    "acuracia_no_limiar_0.30": {
+      "valor": 0.9348534201954397,
+      "inferior": 0.9087947882736156,
+      "superior": 0.9609120521172638,
+      "n_descartes": 0
+    }
+  },
+  "matriz_de_confusao": [
+    [
+      161,
+      4
+    ],
+    [
+      16,
+      126
+    ]
+  ],
+  "contagens_verdadeiras": [
+    165,
+    142
+  ],
+  "regra_de_decisao": "limiar_na_positiva",
+  "limiar": 0.3,
+  "sensibilidade_por_pseudo_paciente": {
+    "unidade_de_reamostragem": "pseudo_paciente",
+    "estratificado_por": "classe_do_grupo",
+    "nota": "análise de sensibilidade (D-79); o IC principal é por imagem (D-67)",
+    "n_grupos": 128,
+    "linhas": [
+      {
+        "nome": "global",
+        "metricas": {
+          "sensibilidade": {
+            "valor": 0.8873239436619719,
+            "inferior": 0.80821718700223,
+            "superior": 0.9574543002697034,
+            "n_descartes": 0,
+            "n_grupos": 128
+          },
+          "especificidade": {
+            "valor": 0.9757575757575757,
+            "inferior": 0.9457780099991804,
+            "superior": 0.9946808510638298,
+            "n_descartes": 0,
+            "n_grupos": 128
+          },
+          "auc": {
+            "valor": 0.9720443875373452,
+            "inferior": 0.9342190114153319,
+            "superior": 0.9960087391074082,
+            "n_descartes": 0,
+            "n_grupos": 128
+          }
+        }
+      }
+    ],
+    "acuracia": {
+      "acuracia_no_limiar_0.30": {
+        "valor": 0.9348534201954397,
+        "inferior": 0.8898273928215353,
+        "superior": 0.9714353099730457,
+        "n_descartes": 0,
+        "n_grupos": 128
+      }
+    }
+  },
+  "identificacao": {
+    "tarefa": "subtipo",
+    "split": "teste",
+    "n_imagens": 307,
+    "nomes_classes": [
+      "Ischemia",
+      "Bleeding"
+    ],
+    "device": "cuda",
+    "amp": true
+  },
+  "bootstrap": {
+    "n_reamostragens": 2000,
+    "metodo": "percentil",
+    "nivel_confianca": 0.95,
+    "unidade_de_reamostragem": "imagem",
+    "semente": 42,
+    "estratificado_por": "rotulo_verdadeiro"
+  },
+  "proveniencia_das_predicoes": {
+    "tarefa": "subtipo",
+    "nomes_classes": [
+      "Ischemia",
+      "Bleeding"
+    ],
+    "n_classes": 2,
+    "split": "teste",
+    "n_imagens": 307,
+    "limiar": 0.3,
+    "regra_de_decisao": "limiar_na_positiva",
+    "logits_gravados": true,
+    "device": "cuda",
+    "amp": true,
+    "origem_da_precisao": "checkpoint",
+    "device_calibracao": "cuda",
+    "amp_calibracao": true,
+    "batch_size": 12,
+    "semente": 42,
+    "checkpoint": "D:\\tcc-runs\\resnet50-subtipo-v2-20261205-002409\\melhor.pth",
+    "checkpoint_sha256": "5971ccaf0f8deb2304154bfe23fbcae7fafae281d84f45093e883b9df678572b",
+    "epoca_do_checkpoint": 26,
+    "nome_execucao": "resnet50-subtipo-v2-20261205-002409",
+    "commit_git_treino": "f996c605fd5b10cd144e3dae9951e631bde88605",
+    "commit_git_avaliacao": "d3d9280b9d0c8019666c1cd16d8e1a97588affe1",
+    "arvore_suja_avaliacao": false,
+    "versao_torch": "2.14.1+cu130",
+    "caminho_split": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\v2\\split_interno.csv",
+    "sha256_split": "910d80973a293f8d3908d7de4d46157d2fa3b2b4dc1d72828abefe28baf4dfcd",
+    "gerado_em": "2026-12-07T20:35:51+00:00"
+  },
+  "proveniencia_pseudo_pacientes": {
+    "caminho": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\v2\\pseudo_pacientes.csv",
+    "sha256": "01931270feae14f60fe87faa2a525688d35e7d16a1e01c0bf322d88195903dec",
+    "split": "teste"
+  },
+  "proveniencia_das_metricas": {
+    "commit_git": "d3d9280b9d0c8019666c1cd16d8e1a97588affe1",
+    "arvore_suja": false,
+    "gerado_em": "2026-12-07T20:36:10+00:00"
+  }
+}

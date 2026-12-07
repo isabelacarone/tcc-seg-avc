@@ -1,0 +1,9 @@
+tarefa,split,linha,metrica,valor,inferior,superior,n_descartes,unidade,n_grupos
+binaria,externo,global,sensibilidade,0.9285714285714286,0.8714285714285714,0.9857142857142858,0,imagem,
+binaria,externo,global,especificidade,0.8846153846153846,0.8307692307692308,0.9384615384615385,0,imagem,
+binaria,externo,global,auc,0.965054945054945,0.9359313186813186,0.987032967032967,0,imagem,
+binaria,externo,global,acuracia_no_limiar_0.10,0.9,0.855,0.94,0,imagem,
+binaria,externo,global,sensibilidade,0.9285714285714286,0.8714285714285714,0.9857142857142858,0,pseudo_paciente,200
+binaria,externo,global,especificidade,0.8846153846153846,0.8307692307692308,0.9384615384615385,0,pseudo_paciente,200
+binaria,externo,global,auc,0.965054945054945,0.9359313186813186,0.987032967032967,0,pseudo_paciente,200
+binaria,externo,global,acuracia_no_limiar_0.10,0.9,0.855,0.94,0,pseudo_paciente,200

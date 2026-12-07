@@ -1,0 +1,1037 @@
+{
+  "versao_esquema": 1,
+  "split": "teste",
+  "n_imagens": 948,
+  "composicao": {
+    "Bleeding": 142,
+    "Normal": 641,
+    "Ischemia": 165
+  },
+  "populacoes": {
+    "positivas": "Bleeding",
+    "negativas": "Normal",
+    "descritiva_isquemia": "Ischemia"
+  },
+  "vazio_vazio": 1.0,
+  "regiao_valida": {
+    "mascara_aplicada": false,
+    "decisao": "D-70",
+    "n_menor_que_a_matriz": 44,
+    "por_classe": {
+      "Bleeding": 1,
+      "Normal": 35,
+      "Ischemia": 8
+    }
+  },
+  "bootstrap": {
+    "n_reamostragens": 2000,
+    "nivel_confianca": 0.95,
+    "metodo": "percentil",
+    "unidade_de_reamostragem": "imagem",
+    "semente": 42
+  },
+  "convencoes": {
+    "dice": "Dice = 2|P∩R| / (|P| + |R|) sobre máscaras binárias já limiarizadas, sem epsilon de suavização (treinamento.metricas.dice_binario); 0/0 = vazio_vazio",
+    "dice_agregado": "Dice agregado = soma(2|P∩R|) / soma(|P| + |R|) sobre as positivas, razão de somas recalculada em cada réplica (bootstrap.ic_de_razao)",
+    "falso_positivo": "imagem com >= 1 pixel predito como hemorragia (treinamento.metricas.taxa_falso_positivo); sem limiar de tamanho nem de componente",
+    "erro_de_area": "(|P| - |R|) x spacing_efetivo_linha x spacing_efetivo_coluna, em mm², com sinal (treinamento.metricas.erro_de_area_mm2)",
+    "hd95": "HD95 = percentil 95 (interpolação linear) do vetor concatenado d(P→R) ∪ d(R→P) das distâncias euclidianas, em mm, entre as bordas internas de conectividade 1 (convenção medpy/nnU-Net)",
+    "assd": "ASSD = média das duas médias, (média de d(P→R) + média de d(R→P)) / 2, das distâncias euclidianas, em mm, entre as bordas internas de conectividade 1 (convenção medpy)",
+    "distancias_casos": "HD95/ASSD só quando predição e referência são ambas não vazias (D-65); o N avaliado e o N excluído acompanham toda distância",
+    "espacamento": "spacing_efetivo_linha/coluna do CSV de split congelado, sem recálculo",
+    "regiao_de_pad": "nenhuma métrica mascara a faixa de pad (D-70): predição fora da região válida conta como erro do modelo",
+    "comparacao": "IC percentil pareado da diferença b - a, um vetor de índices por réplica aplicado aos dois modelos (D-66)"
+  },
+  "modelos": {
+    "U-Net": {
+      "predicoes": {
+        "diretorio": "C:\\dev\\uvv\\tcc-runs\\unet-base-v2-20261203-232414\\predicoes\\teste",
+        "sha256_predicoes_csv": "826f1c907f954f887d7d6dd37114d6d759c4d1428f8ce818909f32603d633c9e",
+        "sha256_predicoes_json": "2562a19845a27153da985437269096a66d8033d46318dc057e79d1b3da157acb",
+        "decisao": {
+          "metodo_de_decisao": "limiar",
+          "limiar": 0.87,
+          "limiar_calibrado": true
+        },
+        "metadados": {
+          "limiar": 0.87,
+          "checkpoint": "D:\\tcc-runs\\unet-base-v2-20261203-232414\\melhor.pth",
+          "epoca_do_checkpoint": 26,
+          "commit_git": "56bba6c65e433f97d90d4b0caab59f3ed7f8e19b",
+          "versao_torch": "2.14.1+cu130",
+          "split": "teste",
+          "n_imagens": 948,
+          "device": "cuda",
+          "determinismo": true,
+          "cudnn_deterministic": true,
+          "cudnn_benchmark": false,
+          "cublas_workspace_config": ":4096:8",
+          "caminho_split_interno": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\v2\\split_interno.csv",
+          "probabilidade_gravada": false,
+          "commit_git_inferencia": "d3d9280b9d0c8019666c1cd16d8e1a97588affe1",
+          "arvore_suja_inferencia": false
+        }
+      },
+      "metricas": {
+        "dice_medio_por_imagem": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 0.7846307243140008,
+            "inferior": 0.7451587272557179,
+            "superior": 0.8215941919122438,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "dice_agregado": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 0.8548555635776448,
+            "inferior": 0.8236234573409431,
+            "superior": 0.8800790470598284,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "taxa_falso_positivo": {
+          "populacao": "Normal",
+          "ic": {
+            "estimativa": 0.0249609984399376,
+            "inferior": 0.014040561622464899,
+            "superior": 0.0374414976599064,
+            "n": 641,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "area_media_predita_px": {
+          "populacao": "Normal",
+          "ic": {
+            "estimativa": 4.421216848673947,
+            "inferior": 1.7392745709828394,
+            "superior": 8.124609984399369,
+            "n": 641,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "erro_de_area_mm2_medio": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": -36.490673706666264,
+            "inferior": -63.64363405648197,
+            "superior": -13.58576586235137,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "erro_absoluto_de_area_mm2_medio": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 82.54820234488615,
+            "inferior": 62.94931316946729,
+            "superior": 105.30614212618643,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "hd95_mm": {
+          "populacao": "Bleeding",
+          "n_avaliado": 136,
+          "n_excluido": 6,
+          "n_populacao": 142,
+          "ic": {
+            "estimativa": 7.475240955440597,
+            "inferior": 5.695798938747124,
+            "superior": 9.433248791242901,
+            "n": 136,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "assd_mm": {
+          "populacao": "Bleeding",
+          "n_avaliado": 136,
+          "n_excluido": 6,
+          "n_populacao": 142,
+          "ic": {
+            "estimativa": 1.6658410637399683,
+            "inferior": 1.3020603870622365,
+            "superior": 2.1549674944068067,
+            "n": 136,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        }
+      },
+      "descritivas_isquemia": {
+        "nota": "D-68: linha DESCRITIVA. A taxa de FP da AVAL-02 é sobre as Normal; aqui, a fração das Ischemia com >= 1 pixel predito como hemorragia",
+        "taxa_falso_positivo": {
+          "populacao": "Ischemia",
+          "ic": {
+            "estimativa": 0.09090909090909091,
+            "inferior": 0.048484848484848485,
+            "superior": 0.1393939393939394,
+            "n": 165,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "area_media_predita_px": {
+          "populacao": "Ischemia",
+          "ic": {
+            "estimativa": 45.99393939393939,
+            "inferior": 10.023181818181818,
+            "superior": 94.33045454545453,
+            "n": 165,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        }
+      },
+      "sensibilidade_por_pseudo_paciente": {
+        "unidade_de_reamostragem": "pseudo_paciente",
+        "estratificado_por": "classe_do_grupo",
+        "nota": "análise de sensibilidade (D-79); o IC principal é por imagem (D-67)",
+        "metricas": {
+          "dice_medio_por_imagem": {
+            "populacao": "Bleeding",
+            "ic": {
+              "estimativa": 0.7846307243140008,
+              "inferior": 0.7290778307959899,
+              "superior": 0.8383176651597114,
+              "n": 142,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 66
+            }
+          },
+          "dice_agregado": {
+            "populacao": "Bleeding",
+            "ic": {
+              "estimativa": 0.8548555635776448,
+              "inferior": 0.8008015649160544,
+              "superior": 0.8939556644752593,
+              "n": 142,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 66
+            }
+          },
+          "taxa_falso_positivo": {
+            "populacao": "Normal",
+            "ic": {
+              "estimativa": 0.0249609984399376,
+              "inferior": 0.013736825718964046,
+              "superior": 0.03799494458065789,
+              "n": 641,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 520
+            }
+          },
+          "area_media_predita_px": {
+            "populacao": "Normal",
+            "ic": {
+              "estimativa": 4.421216848673947,
+              "inferior": 1.77218550738569,
+              "superior": 8.086558190202217,
+              "n": 641,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 520
+            }
+          },
+          "erro_de_area_mm2_medio": {
+            "populacao": "Bleeding",
+            "ic": {
+              "estimativa": -36.490673706666264,
+              "inferior": -76.17800080325262,
+              "superior": -9.250619474384095,
+              "n": 142,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 66
+            }
+          },
+          "erro_absoluto_de_area_mm2_medio": {
+            "populacao": "Bleeding",
+            "ic": {
+              "estimativa": 82.54820234488615,
+              "inferior": 58.773934062321764,
+              "superior": 117.07760403818538,
+              "n": 142,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 66
+            }
+          },
+          "hd95_mm": {
+            "populacao": "Bleeding",
+            "n_avaliado": 136,
+            "n_excluido": 6,
+            "n_populacao": 142,
+            "ic": {
+              "estimativa": 7.475240955440597,
+              "inferior": 5.2464928224273315,
+              "superior": 9.83660980472975,
+              "n": 136,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 62
+            }
+          },
+          "assd_mm": {
+            "populacao": "Bleeding",
+            "n_avaliado": 136,
+            "n_excluido": 6,
+            "n_populacao": 142,
+            "ic": {
+              "estimativa": 1.6658410637399683,
+              "inferior": 1.2166293142881424,
+              "superior": 2.1833807297713737,
+              "n": 136,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 62
+            }
+          }
+        },
+        "descritivas_isquemia": {
+          "nota": "D-68: linha DESCRITIVA. A taxa de FP da AVAL-02 é sobre as Normal; aqui, a fração das Ischemia com >= 1 pixel predito como hemorragia",
+          "taxa_falso_positivo": {
+            "populacao": "Ischemia",
+            "ic": {
+              "estimativa": 0.09090909090909091,
+              "inferior": 0.027315019937970756,
+              "superior": 0.1812108193819603,
+              "n": 165,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 62
+            }
+          },
+          "area_media_predita_px": {
+            "populacao": "Ischemia",
+            "ic": {
+              "estimativa": 45.99393939393939,
+              "inferior": 3.017694805194805,
+              "superior": 130.08048387096773,
+              "n": 165,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 62
+            }
+          }
+        }
+      }
+    },
+    "nnU-Net": {
+      "predicoes": {
+        "diretorio": "C:\\dev\\uvv\\tcc-runs\\nnunet\\execucao-referencia-v2\\predicoes\\teste",
+        "sha256_predicoes_csv": "81f6a6d1901d619f2dfb921266fb4fc37140591c30765c7da3a0bd171db8e406",
+        "sha256_predicoes_json": "8a7dc7591cf1c09f99c0e42de9d5dd85abc08f14a3ff6068da58abed726a03cd",
+        "decisao": {
+          "metodo_de_decisao": "argmax",
+          "limiar": null,
+          "limiar_calibrado": false
+        },
+        "metadados": {
+          "limiar": null,
+          "checkpoint": "C:\\dev\\uvv\\tcc-runs\\nnunet\\results\\Dataset502_AVCTC2D\\nnUNetTrainer_250epochs__nnUNetPlans_6GB__2d\\fold_0\\checkpoint_final.pth",
+          "epoca_do_checkpoint": 250,
+          "commit_git": "d3d9280b9d0c8019666c1cd16d8e1a97588affe1",
+          "versao_torch": "2.14.1+cu130",
+          "split": "teste",
+          "n_imagens": 948,
+          "device": "cuda:0",
+          "determinismo": false,
+          "cudnn_deterministic": false,
+          "cudnn_benchmark": true,
+          "cublas_workspace_config": null,
+          "caminho_split_interno": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\v2\\split_interno.csv",
+          "probabilidade_gravada": false,
+          "trainer": "nnUNetTrainer_250epochs",
+          "plans_identifier": "nnUNetPlans_6GB",
+          "configuration": "2d",
+          "fold": 0,
+          "patch_size": [
+            512,
+            512
+          ],
+          "batch_size": 8,
+          "nnunetv2_versao": "2.8.1",
+          "pos_processamento": false,
+          "tta_espelhamento": true,
+          "limiar_calibrado": false,
+          "metodo_de_decisao": "argmax"
+        }
+      },
+      "metricas": {
+        "dice_medio_por_imagem": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 0.7947857287938531,
+            "inferior": 0.7560396566985285,
+            "superior": 0.8306132770827576,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "dice_agregado": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 0.8624802751239011,
+            "inferior": 0.830174539220131,
+            "superior": 0.8889196906079729,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "taxa_falso_positivo": {
+          "populacao": "Normal",
+          "ic": {
+            "estimativa": 0.0124804992199688,
+            "inferior": 0.0046801872074883,
+            "superior": 0.0218408736349454,
+            "n": 641,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "area_media_predita_px": {
+          "populacao": "Normal",
+          "ic": {
+            "estimativa": 2.9282371294851792,
+            "inferior": 0.8515990639625585,
+            "superior": 5.8757410296411825,
+            "n": 641,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "erro_de_area_mm2_medio": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": -41.693094832013294,
+            "inferior": -71.47425953144257,
+            "superior": -16.80938744998238,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "erro_absoluto_de_area_mm2_medio": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 88.98623076726459,
+            "inferior": 67.3117663572668,
+            "superior": 116.11175303772778,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "hd95_mm": {
+          "populacao": "Bleeding",
+          "n_avaliado": 135,
+          "n_excluido": 7,
+          "n_populacao": 142,
+          "ic": {
+            "estimativa": 8.401397446664014,
+            "inferior": 6.110426397210631,
+            "superior": 11.0465226015865,
+            "n": 135,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "assd_mm": {
+          "populacao": "Bleeding",
+          "n_avaliado": 135,
+          "n_excluido": 7,
+          "n_populacao": 142,
+          "ic": {
+            "estimativa": 1.8390009104169114,
+            "inferior": 1.396386723883016,
+            "superior": 2.3697741684449287,
+            "n": 135,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        }
+      },
+      "descritivas_isquemia": {
+        "nota": "D-68: linha DESCRITIVA. A taxa de FP da AVAL-02 é sobre as Normal; aqui, a fração das Ischemia com >= 1 pixel predito como hemorragia",
+        "taxa_falso_positivo": {
+          "populacao": "Ischemia",
+          "ic": {
+            "estimativa": 0.06060606060606061,
+            "inferior": 0.030303030303030304,
+            "superior": 0.09696969696969697,
+            "n": 165,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        },
+        "area_media_predita_px": {
+          "populacao": "Ischemia",
+          "ic": {
+            "estimativa": 9.466666666666667,
+            "inferior": 2.968939393939394,
+            "superior": 19.00075757575757,
+            "n": 165,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0
+          }
+        }
+      },
+      "sensibilidade_por_pseudo_paciente": {
+        "unidade_de_reamostragem": "pseudo_paciente",
+        "estratificado_por": "classe_do_grupo",
+        "nota": "análise de sensibilidade (D-79); o IC principal é por imagem (D-67)",
+        "metricas": {
+          "dice_medio_por_imagem": {
+            "populacao": "Bleeding",
+            "ic": {
+              "estimativa": 0.7947857287938531,
+              "inferior": 0.7393965137644908,
+              "superior": 0.8467415005057863,
+              "n": 142,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 66
+            }
+          },
+          "dice_agregado": {
+            "populacao": "Bleeding",
+            "ic": {
+              "estimativa": 0.8624802751239011,
+              "inferior": 0.8076468486765435,
+              "superior": 0.903240302591516,
+              "n": 142,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 66
+            }
+          },
+          "taxa_falso_positivo": {
+            "populacao": "Normal",
+            "ic": {
+              "estimativa": 0.0124804992199688,
+              "inferior": 0.004665268183297769,
+              "superior": 0.022082891045095955,
+              "n": 641,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 520
+            }
+          },
+          "area_media_predita_px": {
+            "populacao": "Normal",
+            "ic": {
+              "estimativa": 2.9282371294851792,
+              "inferior": 0.6988288507989595,
+              "superior": 5.825244099861342,
+              "n": 641,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 520
+            }
+          },
+          "erro_de_area_mm2_medio": {
+            "populacao": "Bleeding",
+            "ic": {
+              "estimativa": -41.693094832013294,
+              "inferior": -88.6798121454461,
+              "superior": -6.994142213361167,
+              "n": 142,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 66
+            }
+          },
+          "erro_absoluto_de_area_mm2_medio": {
+            "populacao": "Bleeding",
+            "ic": {
+              "estimativa": 88.98623076726459,
+              "inferior": 60.79371960449774,
+              "superior": 128.7439272219468,
+              "n": 142,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 66
+            }
+          },
+          "hd95_mm": {
+            "populacao": "Bleeding",
+            "n_avaliado": 135,
+            "n_excluido": 7,
+            "n_populacao": 142,
+            "ic": {
+              "estimativa": 8.401397446664014,
+              "inferior": 5.101217256303713,
+              "superior": 12.704927026431028,
+              "n": 135,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 62
+            }
+          },
+          "assd_mm": {
+            "populacao": "Bleeding",
+            "n_avaliado": 135,
+            "n_excluido": 7,
+            "n_populacao": 142,
+            "ic": {
+              "estimativa": 1.8390009104169114,
+              "inferior": 1.2380400845656916,
+              "superior": 2.5569812065064927,
+              "n": 135,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 62
+            }
+          }
+        },
+        "descritivas_isquemia": {
+          "nota": "D-68: linha DESCRITIVA. A taxa de FP da AVAL-02 é sobre as Normal; aqui, a fração das Ischemia com >= 1 pixel predito como hemorragia",
+          "taxa_falso_positivo": {
+            "populacao": "Ischemia",
+            "ic": {
+              "estimativa": 0.06060606060606061,
+              "inferior": 0.02157508036124292,
+              "superior": 0.10135379945162554,
+              "n": 165,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 62
+            }
+          },
+          "area_media_predita_px": {
+            "populacao": "Ischemia",
+            "ic": {
+              "estimativa": 9.466666666666667,
+              "inferior": 2.1134756097560974,
+              "superior": 16.511493333691735,
+              "n": 165,
+              "n_reamostragens": 2000,
+              "semente": 42,
+              "metodo": "percentil",
+              "nivel_confianca": 0.95,
+              "n_descartes": 0,
+              "n_grupos": 62
+            }
+          }
+        }
+      }
+    }
+  },
+  "comparacao": {
+    "sentido": "nnU-Net − U-Net",
+    "metricas": {
+      "dice_medio_por_imagem": {
+        "populacao": "Bleeding",
+        "ic": {
+          "estimativa": 0.010155004479852292,
+          "inferior": -0.009281503367791507,
+          "superior": 0.03029827900424101,
+          "n": 142,
+          "n_reamostragens": 2000,
+          "semente": 42,
+          "metodo": "percentil",
+          "nivel_confianca": 0.95,
+          "n_descartes": 0
+        }
+      },
+      "dice_agregado": {
+        "populacao": "Bleeding",
+        "ic": {
+          "estimativa": 0.007624711546256324,
+          "inferior": -0.0016750343657285587,
+          "superior": 0.017643596988141556,
+          "n": 142,
+          "n_reamostragens": 2000,
+          "semente": 42,
+          "metodo": "percentil",
+          "nivel_confianca": 0.95,
+          "n_descartes": 0
+        }
+      },
+      "taxa_falso_positivo": {
+        "populacao": "Normal",
+        "ic": {
+          "estimativa": -0.0124804992199688,
+          "inferior": -0.0249609984399376,
+          "superior": -0.0015600624024961,
+          "n": 641,
+          "n_reamostragens": 2000,
+          "semente": 42,
+          "metodo": "percentil",
+          "nivel_confianca": 0.95,
+          "n_descartes": 0
+        }
+      },
+      "area_media_predita_px": {
+        "populacao": "Normal",
+        "ic": {
+          "estimativa": -1.4929797191887682,
+          "inferior": -3.908619344773791,
+          "superior": 0.6352574102964098,
+          "n": 641,
+          "n_reamostragens": 2000,
+          "semente": 42,
+          "metodo": "percentil",
+          "nivel_confianca": 0.95,
+          "n_descartes": 0
+        }
+      },
+      "erro_de_area_mm2_medio": {
+        "populacao": "Bleeding",
+        "ic": {
+          "estimativa": -5.20242112534703,
+          "inferior": -17.45311051749031,
+          "superior": 6.919434478396172,
+          "n": 142,
+          "n_reamostragens": 2000,
+          "semente": 42,
+          "metodo": "percentil",
+          "nivel_confianca": 0.95,
+          "n_descartes": 0
+        }
+      },
+      "erro_absoluto_de_area_mm2_medio": {
+        "populacao": "Bleeding",
+        "ic": {
+          "estimativa": 6.438028422378437,
+          "inferior": -4.509287355937973,
+          "superior": 16.92096670678782,
+          "n": 142,
+          "n_reamostragens": 2000,
+          "semente": 42,
+          "metodo": "percentil",
+          "nivel_confianca": 0.95,
+          "n_descartes": 0
+        }
+      },
+      "hd95_mm": {
+        "populacao": "Bleeding",
+        "n_avaliado": 134,
+        "n_excluido": 8,
+        "n_populacao": 142,
+        "n_avaliado_a": 136,
+        "n_avaliado_b": 135,
+        "n_pareado": 134,
+        "ic": {
+          "estimativa": 1.095969815121224,
+          "inferior": -0.9222547189575646,
+          "superior": 3.168060149271844,
+          "n": 134,
+          "n_reamostragens": 2000,
+          "semente": 42,
+          "metodo": "percentil",
+          "nivel_confianca": 0.95,
+          "n_descartes": 0
+        }
+      },
+      "assd_mm": {
+        "populacao": "Bleeding",
+        "n_avaliado": 134,
+        "n_excluido": 8,
+        "n_populacao": 142,
+        "n_avaliado_a": 136,
+        "n_avaliado_b": 135,
+        "n_pareado": 134,
+        "ic": {
+          "estimativa": 0.2116725249642899,
+          "inferior": -0.11296803241131112,
+          "superior": 0.5966643540778038,
+          "n": 134,
+          "n_reamostragens": 2000,
+          "semente": 42,
+          "metodo": "percentil",
+          "nivel_confianca": 0.95,
+          "n_descartes": 0
+        }
+      }
+    },
+    "sensibilidade_por_pseudo_paciente": {
+      "unidade_de_reamostragem": "pseudo_paciente",
+      "estratificado_por": "classe_do_grupo",
+      "nota": "análise de sensibilidade (D-79); o IC principal é por imagem (D-67)",
+      "metricas": {
+        "dice_medio_por_imagem": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 0.010155004479852292,
+            "inferior": -0.009244628572249416,
+            "superior": 0.03130544802334488,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0,
+            "n_grupos": 66
+          }
+        },
+        "dice_agregado": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 0.007624711546256324,
+            "inferior": -0.003469712169200209,
+            "superior": 0.01809630917786626,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0,
+            "n_grupos": 66
+          }
+        },
+        "taxa_falso_positivo": {
+          "populacao": "Normal",
+          "ic": {
+            "estimativa": -0.0124804992199688,
+            "inferior": -0.024617283950617286,
+            "superior": -0.0015526150316318992,
+            "n": 641,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0,
+            "n_grupos": 520
+          }
+        },
+        "area_media_predita_px": {
+          "populacao": "Normal",
+          "ic": {
+            "estimativa": -1.4929797191887682,
+            "inferior": -3.8717844247439483,
+            "superior": 0.8092470820939457,
+            "n": 641,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0,
+            "n_grupos": 520
+          }
+        },
+        "erro_de_area_mm2_medio": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": -5.20242112534703,
+            "inferior": -24.548255156124394,
+            "superior": 10.469972124867589,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0,
+            "n_grupos": 66
+          }
+        },
+        "erro_absoluto_de_area_mm2_medio": {
+          "populacao": "Bleeding",
+          "ic": {
+            "estimativa": 6.438028422378437,
+            "inferior": -5.494662674586486,
+            "superior": 18.69423970591944,
+            "n": 142,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0,
+            "n_grupos": 66
+          }
+        },
+        "hd95_mm": {
+          "populacao": "Bleeding",
+          "n_avaliado": 134,
+          "n_excluido": 8,
+          "n_populacao": 142,
+          "n_avaliado_a": 136,
+          "n_avaliado_b": 135,
+          "n_pareado": 134,
+          "ic": {
+            "estimativa": 1.095969815121224,
+            "inferior": -0.8884398205553038,
+            "superior": 3.7356914565262995,
+            "n": 134,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0,
+            "n_grupos": 61
+          }
+        },
+        "assd_mm": {
+          "populacao": "Bleeding",
+          "n_avaliado": 134,
+          "n_excluido": 8,
+          "n_populacao": 142,
+          "n_avaliado_a": 136,
+          "n_avaliado_b": 135,
+          "n_pareado": 134,
+          "ic": {
+            "estimativa": 0.2116725249642899,
+            "inferior": -0.04449966964148665,
+            "superior": 0.5040307034941888,
+            "n": 134,
+            "n_reamostragens": 2000,
+            "semente": 42,
+            "metodo": "percentil",
+            "nivel_confianca": 0.95,
+            "n_descartes": 0,
+            "n_grupos": 61
+          }
+        }
+      }
+    }
+  },
+  "proveniencia": {
+    "caminho_split": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\v2\\split_interno.csv",
+    "sha256_split": "910d80973a293f8d3908d7de4d46157d2fa3b2b4dc1d72828abefe28baf4dfcd",
+    "raiz_cache": "D:\\tcc-runs\\preproc\\v1",
+    "commit_git": "d3d9280b9d0c8019666c1cd16d8e1a97588affe1",
+    "arvore_suja": false,
+    "reservas_leitura": {
+      "U-Net": "D:\\tcc-runs\\registro-leituras\\teste__avaliacao__split-910d80973a293f8d__ckpt-65e7d9b903f63b71.json",
+      "nnU-Net": "D:\\tcc-runs\\registro-leituras\\teste__avaliacao__split-910d80973a293f8d__ckpt-a4550408ed72c942.json"
+    },
+    "pseudo_pacientes": {
+      "caminho": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\v2\\pseudo_pacientes.csv",
+      "sha256": "01931270feae14f60fe87faa2a525688d35e7d16a1e01c0bf322d88195903dec",
+      "split": "teste"
+    }
+  }
+}
