@@ -244,12 +244,29 @@ Plans:
   2. Análise de posição da lesão executada e documentada em arquivo versionado
   3. Resultados exploratórios integrados ao relatório consolidado com rótulo explícito de "exploratório"
 
-**Plans**: 2 plans
+**Plans**: 5 plans
 
 Plans:
 
-- [ ] 07-01: Análise exploratória de isquemia
-- [ ] 07-02: Análise de posição da lesão
+**Wave 1**
+
+- [ ] 07-01-PLAN.md — Pré-registro da definição de posição e das tabelas (commit próprio, aprovado), funções puras de posição e leitura guardada de treino+validação v2 (D-96, D-97)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 07-02-PLAN.md — Parte descritiva de posição e isquemia em treino+validação v2 (tabelas, mapas, ANALISE-POSICAO.md e ANALISE-ISQUEMIA.md)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 07-03-PLAN.md — CLI de desempenho por estrato sobre as predições gravadas, com etapa `exploratoria` no registro de leituras (código e testes sintéticos)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 07-04-PLAN.md — Leituras exploratórias do teste v2 autorizadas (depende do 06.1-16 e do 06.1-17, com a 06.1 já mergeada) e tabelas de desempenho por posição e tamanho
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 07-05-PLAN.md — Documentos completos e integração ao relatório consolidado com rótulo EXPLORATÓRIO (depende do 06.1-17)
 
 ## Progress
 
@@ -264,4 +281,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 4. Trilha B — nnU-Net 2D | 9/9 | Complete    | 2026-11-19 |
 | 5. Avaliação de Segmentação | 3/3 | Complete | 2026-12-01 |
 | 6. Trilha A — Classificação ResNet-50 | 4/4 | Complete   | 2026-12-01 |
-| 7. Análises Exploratórias | 0/2 | Not started | - |
+| 7. Análises Exploratórias | 0/5 | Planned | - |
