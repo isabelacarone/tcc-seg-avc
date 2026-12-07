@@ -254,6 +254,17 @@ com rótulo "exploratório". Se o 06.1-16 atrasar, a Fase 7 pode fechar a onda 1
 
 ## Perguntas abertas para a pesquisadora
 
+**Decididas em 2026-12-06:**
+
+- **1:** a segmentação isquêmica não entra na Fase 7. Ela fica para uma fase posterior, a ser feita depois que
+  a trilha de hemorragia estiver concluída. Não é descartada: a Fase 7 a declara adiada.
+- **2:** a Fase 7 espera a leitura única do teste v2 (06.1-16). O desempenho por estrato faz parte dela.
+- **3:** a verificação da orientação nos cabeçalhos DICOM (`ImageOrientationPatient`/`PatientPosition`, só leitura) está autorizada.
+  **Resultado (2026-12-06):** nenhum dos 6.850 DICOM traz `ImageOrientationPatient` nem `PatientPosition`
+  (anonimização). A lateralidade anatômica não é confirmável; a análise fala só em "metade esquerda/direita da imagem".
+
+As perguntas 4 a 8 seguem abertas.
+
 1. **Segmentação isquêmica exploratória:** o protocolo (8.2) a prevê com a U-Net; o escopo atual a exclui. A Fase 7 a
    descarta explicitamente (declarar como extensão) ou entra um plano com GPU depois?
 2. **Prazo da onda 2:** a Fase 7 espera o 06.1-16 ou fecha só com as análises descritivas e deixa o desempenho por
