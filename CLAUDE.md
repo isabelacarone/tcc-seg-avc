@@ -173,3 +173,11 @@ Do not make direct repo edits outside a GSD workflow unless the user explicitly 
 > Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
 > This section is managed by `generate-claude-profile` -- do not edit manually.
 <!-- GSD:profile-end -->
+
+## Escrita humanizada (automática)
+
+Todo texto em português feito para pessoas lerem ou ouvirem passa pela skill `humanizador-ptbr` (em `.claude/skills/`) antes de ser entregue, sem precisar pedir. O hook `.claude/hooks/humanizador.js` lembra isso a cada mensagem, do mesmo jeito que o RTK roda sozinho.
+
+- Vale para: artigo, monografia, relatório, resposta ao orientador e documentação para pessoas. Em texto acadêmico, a formalidade fica: ABNT, termos técnicos e citações se mantêm.
+- A skill tira o jeito de IA e nunca muda o que o texto afirma: números, métricas, resultados e referências ficam exatamente como estão.
+- Não vale para código, comentário de código, mensagem de commit nem dados.

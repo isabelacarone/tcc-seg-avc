@@ -3,5 +3,18 @@
   "effortLevel": "high",
   "env": {
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/humanizador.js\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
   }
 }
