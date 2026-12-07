@@ -16,6 +16,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 - [x] **Phase 3: Trilha B — U-Net de Referência** - Dataset/dataloader, treino com PerdaCombinada e inferência determinística (completed 2026-11-13)
 - [x] **Phase 4: Trilha B — nnU-Net 2D** - Conversão para o formato nnU-Net (nnunetv2) com os mesmos splits, treino e inferência (9/9 planos; concluída em 2026-11-19, com UAT 3/3 e arquivamento em D:)
  (completed 2026-11-19)
+
 - [x] **Phase 5: Avaliação de Segmentação** - Dice, FP em negativas, erro de área, HD95, ASSD, ICs por bootstrap e relatório com limitações (completed 2026-12-01)
 - [x] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs (completed 2026-12-01)
 - [ ] **Phase 7: Análises Exploratórias** - Isquemia e posição da lesão, documentadas conforme o protocolo
@@ -175,49 +176,61 @@ Plans:
 **Requirements**: re-satisfaz no split v2: PREP-03, PREP-05, PREP-06, SEG-01, SEG-02, SEG-03, SEG-04a, SEG-04b, AVAL-01, AVAL-02, AVAL-03, AVAL-04, AVAL-05, CLS-01, CLS-02, CLS-03, CLS-04, REPRO-03
 **Depends on:** Phase 6
 **Success Criteria** (what must be TRUE):
+
   1. Gate D-71 decidido pela auditoria às cegas registrada (planilha, τ pela regra D-83) antes de qualquer uso de τ
   2. Split v2 em `02-dados/splits/v2/` passa o aceite D-75 (zero gêmeos r ≥ τ entre treino e val/teste) e o v1 fica intacto (hash conferido)
   3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
   4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
-**Plans:** 13/18 plans executed
+
+**Plans:** 14/18 plans executed
 
 Plans:
 **Wave 1**
+
 - [x] 06.1-01-PLAN.md — Pseudo-pacientes: assinatura DICOM, representação 64x64, arestas e componentes; assinaturas.csv e arestas.csv (D-84)
 - [x] 06.1-02-PLAN.md — Registro global de leituras (D-80/D-91), guarda de split do checkpoint (D-92) e semeadura retroativa do v1
 - [x] 06.1-03-PLAN.md — grupos= no único bootstrap.py, estratificado pela classe do grupo (D-79)
 
 **Wave 2**
+
 - [x] 06.1-04-PLAN.md — Registro e guarda D-92 nas quatro CLIs de leitura do teste; --config obrigatório
 - [x] 06.1-05-PLAN.md — Auditoria às cegas: regras D-71/D-83/D-89 em código, 60 pares e commit de pré-registro
 
 **Wave 3**
+
 - [x] 06.1-06-PLAN.md — Julgamento dos 60 pares, calibração de τ e aprovação do gate (decide o ramo)
 
 **Wave 4**
+
 - [x] 06.1-07-PLAN.md — Diagnóstico do vazamento na Trilha B v1, sem modelo (D-86)
 - [x] 06.1-08-PLAN.md — Externo contra o pool inteiro; exclusões paciente_externo (D-85) ou relatório a r fixo (D-90)
 - [x] 06.1-09-PLAN.md — [ramo B] Gerador do split v2 por grupos e validador de aceite D-75
 
 **Wave 5**
+
 - [ ] 06.1-10-PLAN.md — [ramo A] Fechamento pelo caminho A: relatório de sensibilidade e documentos
 - [x] 06.1-11-PLAN.md — [ramo B] Gerar, validar, aprovar e congelar o split v2
 
 **Wave 6**
+
 - [x] 06.1-12-PLAN.md — [ramo B] Quatro YAMLs *-v2 com teste das três chaves (D-77/D-87)
 - [x] 06.1-13-PLAN.md — [ramo B] IC por pseudo-paciente em avaliar.py e avaliar_classificacao.py
 - [x] 06.1-18-PLAN.md — [ramo B] nnU-Net parametrizado para o Dataset502 (splits.py, caminhos.py, lançador, agendador) e --config obrigatório no exportar_predicoes.py (D-92)
 
 **Wave 7**
-- [ ] 06.1-14-PLAN.md — [ramo B] Dataset502 convertido e replanejado; lançadores e agendamento das noites de GPU
+
+- [x] 06.1-14-PLAN.md — [ramo B] Dataset502 convertido e replanejado; lançadores e agendamento das noites de GPU
 
 **Wave 8**
+
 - [ ] 06.1-15-PLAN.md — [ramo B] Noites de GPU (U-Net + 3 ResNets; nnU-Net 502) e conferência dos 5 retreinos
 
 **Wave 9**
+
 - [ ] 06.1-16-PLAN.md — [ramo B] Leitura única do teste v2 sob o registro e tabelas v2 das duas trilhas
 
 **Wave 10**
+
 - [ ] 06.1-17-PLAN.md — [ramo B] Relatório v2, revisão do protocolo com v1 secundário (D-78), fechamento e arquivamento
 
 ### Phase 7: Análises Exploratórias

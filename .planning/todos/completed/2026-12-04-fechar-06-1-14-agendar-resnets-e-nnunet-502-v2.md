@@ -19,7 +19,7 @@ dessa decisão, nada será agendado.
 - [ ] **Decidir o horário dos treinos** das duas rodadas abaixo. A janela padrão vai das 18:30 às
       08:00, e o lançador `rodada_v2.sh` recusa rodar fora dela (código 3). Se o horário mudar,
       é preciso rever essa guarda e o prazo das ResNets, fixado em 07:45.
-- [ ] **ResNets v2** (binária, ternária e subtipo, cerca de 4h no total):
+- [x] **ResNets v2** (agendadas em 2026-12-04 para as 18:30 do mesmo dia: `TCC-RodadaV2-noite1` e `TCC-RodadaV2-noite1-parar` às 08:00 de 2026-12-05) (binária, ternária e subtipo, cerca de 4h no total):
       `agendar_rodada_v2.ps1 -Data <AAAA-MM-DD> -APartirDe binaria`.
 - [ ] **nnU-Net 502** (250 épocas, cerca de 10h, pior caso 11h21):
       `agendar_rodada_nnunet.ps1 -Data <AAAA-MM-DD> -Modo inicio -Dataset Dataset502_AVCTC2D`.
@@ -40,3 +40,7 @@ dessa decisão, nada será agendado.
 Windows Update pausado (a pausa venceu em 2026-12-01), máquina na tomada e sem suspensão, SSD D:
 conectado (`tcc-runs` é uma junction para `D:\tcc-runs`), VS Code fechado, sessão bloqueada com
 Win+L e árvore do git limpa na hora do início.
+
+## Resolvido em 2026-12-06
+
+As ResNets v2 rodaram em 2026-12-04 20:02 → 2026-12-05 02:33 e o nnU-Net 502 em 2026-12-05 23:13 → 2026-12-06 09:33, ambos com código 0. O 06.1-14 foi fechado com o SUMMARY (`06.1-14-SUMMARY.md`).
