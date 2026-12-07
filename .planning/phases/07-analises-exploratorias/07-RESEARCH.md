@@ -252,7 +252,7 @@ por pseudo-paciente, matriz de confusão, análise de erros descritiva; integra�
 com rótulo "exploratório". Se o 06.1-16 atrasar, a Fase 7 pode fechar a onda 1 e deixar a onda 2 como plano 07-03
 (ou tarefa) condicionado. Sugestão: manter ROADMAP em 2 planos e registrar a dependência.
 
-## Perguntas abertas para a pesquisadora
+## Perguntas abertas para a pesquisadora (RESOLVED em 2026-12-06; ver 07-CONTEXT.md, D-93 a D-100)
 
 **Decididas em 2026-12-06:**
 
