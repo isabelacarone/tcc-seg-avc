@@ -182,7 +182,7 @@ Plans:
   3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
   4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
 
-**Plans:** 15/18 plans executed
+**Plans:** 16/18 plans executed
 
 Plans:
 **Wave 1**
@@ -227,7 +227,7 @@ Plans:
 
 **Wave 9**
 
-- [ ] 06.1-16-PLAN.md — [ramo B] Leitura única do teste v2 sob o registro e tabelas v2 das duas trilhas
+- [x] 06.1-16-PLAN.md — [ramo B] Leitura única do teste v2 sob o registro e tabelas v2 das duas trilhas
 
 **Wave 10**
 
