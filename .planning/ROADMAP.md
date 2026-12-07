@@ -182,7 +182,7 @@ Plans:
   3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
   4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
 
-**Plans:** 14/18 plans executed
+**Plans:** 15/18 plans executed
 
 Plans:
 **Wave 1**
@@ -223,7 +223,7 @@ Plans:
 
 **Wave 8**
 
-- [ ] 06.1-15-PLAN.md — [ramo B] Noites de GPU (U-Net + 3 ResNets; nnU-Net 502) e conferência dos 5 retreinos
+- [x] 06.1-15-PLAN.md — [ramo B] Noites de GPU (U-Net + 3 ResNets; nnU-Net 502) e conferência dos 5 retreinos
 
 **Wave 9**
 
