@@ -39,7 +39,7 @@ key-decisions:
 patterns-established:
   - "Guarda D-97: AST sobre analises/*.py (imports proibidos, ler_registros, literais de teste/externo fora de docstring) mais teste comportamental com split sintético contendo teste e externo"
 
-requirements-completed: [EXP-01, EXP-02]
+requirements-completed: []  # EXP-01 e EXP-02 só fecham com as análises executadas (07-02 a 07-05); este plano entrega a base
 
 duration: sessão única (retomada na Task 3)
 completed: 2026-12-08
