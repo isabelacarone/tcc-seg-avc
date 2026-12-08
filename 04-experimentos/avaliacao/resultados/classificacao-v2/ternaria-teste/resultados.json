@@ -1,0 +1,312 @@
+{
+  "linhas": [
+    {
+      "nome": "Normal",
+      "metricas": {
+        "sensibilidade": {
+          "valor": 0.982839313572543,
+          "inferior": 0.9719188767550702,
+          "superior": 0.9921996879875195,
+          "n_descartes": 0
+        },
+        "especificidade": {
+          "valor": 0.8697068403908795,
+          "inferior": 0.8306188925081434,
+          "superior": 0.9055374592833876,
+          "n_descartes": 0
+        },
+        "auc": {
+          "valor": 0.9846509169813047,
+          "inferior": 0.9769341978890882,
+          "superior": 0.9911785331348107,
+          "n_descartes": 0
+        }
+      }
+    },
+    {
+      "nome": "Ischemia",
+      "metricas": {
+        "sensibilidade": {
+          "valor": 0.8242424242424242,
+          "inferior": 0.7696969696969697,
+          "superior": 0.8848484848484849,
+          "n_descartes": 0
+        },
+        "especificidade": {
+          "valor": 0.9731800766283525,
+          "inferior": 0.9616858237547893,
+          "superior": 0.9846743295019157,
+          "n_descartes": 0
+        },
+        "auc": {
+          "valor": 0.9724292735786989,
+          "inferior": 0.9598271991950154,
+          "superior": 0.9833441696660087,
+          "n_descartes": 0
+        }
+      }
+    },
+    {
+      "nome": "Bleeding",
+      "metricas": {
+        "sensibilidade": {
+          "valor": 0.8309859154929577,
+          "inferior": 0.7676056338028169,
+          "superior": 0.8873239436619719,
+          "n_descartes": 0
+        },
+        "especificidade": {
+          "valor": 0.9962779156327544,
+          "inferior": 0.9913151364764268,
+          "superior": 1.0,
+          "n_descartes": 0
+        },
+        "auc": {
+          "valor": 0.9868066962569461,
+          "inferior": 0.9754737794009716,
+          "superior": 0.9950380945723971,
+          "n_descartes": 0
+        }
+      }
+    },
+    {
+      "nome": "macro (OvR)",
+      "metricas": {
+        "sensibilidade": {
+          "valor": 0.8793558844359749,
+          "inferior": 0.8502793935487679,
+          "superior": 0.9077052672802601,
+          "n_descartes": 0
+        },
+        "especificidade": {
+          "valor": 0.9463882775506622,
+          "inferior": 0.9331915912875545,
+          "superior": 0.9595726521017197,
+          "n_descartes": 0
+        },
+        "auc": {
+          "valor": 0.9812956289389833,
+          "inferior": 0.9728747552996355,
+          "superior": 0.9880865449168931,
+          "n_descartes": 0
+        }
+      }
+    }
+  ],
+  "acuracia": {
+    "acuracia_argmax": {
+      "valor": 0.9324894514767933,
+      "inferior": 0.9166666666666666,
+      "superior": 0.9483122362869199,
+      "n_descartes": 0
+    }
+  },
+  "matriz_de_confusao": [
+    [
+      630,
+      8,
+      3
+    ],
+    [
+      29,
+      136,
+      0
+    ],
+    [
+      11,
+      13,
+      118
+    ]
+  ],
+  "contagens_verdadeiras": [
+    641,
+    165,
+    142
+  ],
+  "regra_de_decisao": "argmax",
+  "limiar": null,
+  "sensibilidade_por_pseudo_paciente": {
+    "unidade_de_reamostragem": "pseudo_paciente",
+    "estratificado_por": "classe_do_grupo",
+    "nota": "análise de sensibilidade (D-79); o IC principal é por imagem (D-67)",
+    "n_grupos": 647,
+    "linhas": [
+      {
+        "nome": "Normal",
+        "metricas": {
+          "sensibilidade": {
+            "valor": 0.982839313572543,
+            "inferior": 0.9712460063897763,
+            "superior": 0.9925386954118297,
+            "n_descartes": 0,
+            "n_grupos": 647
+          },
+          "especificidade": {
+            "valor": 0.8697068403908795,
+            "inferior": 0.8063343610825625,
+            "superior": 0.9225930521091811,
+            "n_descartes": 0,
+            "n_grupos": 647
+          },
+          "auc": {
+            "valor": 0.9846509169813047,
+            "inferior": 0.9729221177659669,
+            "superior": 0.9934251671919287,
+            "n_descartes": 0,
+            "n_grupos": 647
+          }
+        }
+      },
+      {
+        "nome": "Ischemia",
+        "metricas": {
+          "sensibilidade": {
+            "valor": 0.8242424242424242,
+            "inferior": 0.7164128680919726,
+            "superior": 0.9157403044581369,
+            "n_descartes": 0,
+            "n_grupos": 647
+          },
+          "especificidade": {
+            "valor": 0.9731800766283525,
+            "inferior": 0.9577964486570427,
+            "superior": 0.9856117458973997,
+            "n_descartes": 0,
+            "n_grupos": 647
+          },
+          "auc": {
+            "valor": 0.9724292735786989,
+            "inferior": 0.9494756902450827,
+            "superior": 0.987901422765291,
+            "n_descartes": 0,
+            "n_grupos": 647
+          }
+        }
+      },
+      {
+        "nome": "Bleeding",
+        "metricas": {
+          "sensibilidade": {
+            "valor": 0.8309859154929577,
+            "inferior": 0.7514725844268026,
+            "superior": 0.9034100705329153,
+            "n_descartes": 0,
+            "n_grupos": 647
+          },
+          "especificidade": {
+            "valor": 0.9962779156327544,
+            "inferior": 0.991442542787286,
+            "superior": 1.0,
+            "n_descartes": 0,
+            "n_grupos": 647
+          },
+          "auc": {
+            "valor": 0.9868066962569461,
+            "inferior": 0.9757004399379328,
+            "superior": 0.9948207371082701,
+            "n_descartes": 0,
+            "n_grupos": 647
+          }
+        }
+      },
+      {
+        "nome": "macro (OvR)",
+        "metricas": {
+          "sensibilidade": {
+            "valor": 0.8793558844359749,
+            "inferior": 0.8340809763963635,
+            "superior": 0.9192082788641504,
+            "n_descartes": 0,
+            "n_grupos": 647
+          },
+          "especificidade": {
+            "valor": 0.9463882775506622,
+            "inferior": 0.9245086572352026,
+            "superior": 0.9653133229242458,
+            "n_descartes": 0,
+            "n_grupos": 647
+          },
+          "auc": {
+            "valor": 0.9812956289389833,
+            "inferior": 0.9691754257514689,
+            "superior": 0.990269802334741,
+            "n_descartes": 0,
+            "n_grupos": 647
+          }
+        }
+      }
+    ],
+    "acuracia": {
+      "acuracia_argmax": {
+        "valor": 0.9324894514767933,
+        "inferior": 0.909276197346355,
+        "superior": 0.9541103032728566,
+        "n_descartes": 0,
+        "n_grupos": 647
+      }
+    }
+  },
+  "identificacao": {
+    "tarefa": "ternaria",
+    "split": "teste",
+    "n_imagens": 948,
+    "nomes_classes": [
+      "Normal",
+      "Ischemia",
+      "Bleeding"
+    ],
+    "device": "cuda",
+    "amp": true
+  },
+  "bootstrap": {
+    "n_reamostragens": 2000,
+    "metodo": "percentil",
+    "nivel_confianca": 0.95,
+    "unidade_de_reamostragem": "imagem",
+    "semente": 42,
+    "estratificado_por": "rotulo_verdadeiro"
+  },
+  "esquema_multiclasse": "OvR",
+  "proveniencia_das_predicoes": {
+    "tarefa": "ternaria",
+    "nomes_classes": [
+      "Normal",
+      "Ischemia",
+      "Bleeding"
+    ],
+    "n_classes": 3,
+    "split": "teste",
+    "n_imagens": 948,
+    "limiar": null,
+    "regra_de_decisao": "argmax",
+    "logits_gravados": true,
+    "device": "cuda",
+    "amp": true,
+    "origem_da_precisao": "checkpoint",
+    "device_calibracao": "cuda",
+    "amp_calibracao": true,
+    "batch_size": 12,
+    "semente": 42,
+    "checkpoint": "D:\\tcc-runs\\resnet50-ternaria-v2-20261204-221324\\melhor.pth",
+    "checkpoint_sha256": "bb9d8c75739f0469a8251751e4bbcfad64997b872fe5c19f6f52c298d61c0df9",
+    "epoca_do_checkpoint": 25,
+    "nome_execucao": "resnet50-ternaria-v2-20261204-221324",
+    "commit_git_treino": "f996c605fd5b10cd144e3dae9951e631bde88605",
+    "commit_git_avaliacao": "d3d9280b9d0c8019666c1cd16d8e1a97588affe1",
+    "arvore_suja_avaliacao": false,
+    "versao_torch": "2.14.1+cu130",
+    "caminho_split": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\v2\\split_interno.csv",
+    "sha256_split": "910d80973a293f8d3908d7de4d46157d2fa3b2b4dc1d72828abefe28baf4dfcd",
+    "gerado_em": "2026-12-07T20:31:57+00:00"
+  },
+  "proveniencia_pseudo_pacientes": {
+    "caminho": "C:\\dev\\uvv\\tcc\\02-dados\\splits\\v2\\pseudo_pacientes.csv",
+    "sha256": "01931270feae14f60fe87faa2a525688d35e7d16a1e01c0bf322d88195903dec",
+    "split": "teste"
+  },
+  "proveniencia_das_metricas": {
+    "commit_git": "d3d9280b9d0c8019666c1cd16d8e1a97588affe1",
+    "arvore_suja": false,
+    "gerado_em": "2026-12-07T20:34:42+00:00"
+  }
+}

@@ -1,0 +1,9 @@
+tarefa,split,linha,metrica,valor,inferior,superior,n_descartes,unidade,n_grupos
+subtipo,teste,global,sensibilidade,0.8873239436619719,0.8309859154929577,0.9366197183098591,0,imagem,
+subtipo,teste,global,especificidade,0.9757575757575757,0.9515151515151515,0.9939393939393939,0,imagem,
+subtipo,teste,global,auc,0.9720443875373452,0.9509603072983355,0.9888177550149381,0,imagem,
+subtipo,teste,global,acuracia_no_limiar_0.30,0.9348534201954397,0.9087947882736156,0.9609120521172638,0,imagem,
+subtipo,teste,global,sensibilidade,0.8873239436619719,0.80821718700223,0.9574543002697034,0,pseudo_paciente,128
+subtipo,teste,global,especificidade,0.9757575757575757,0.9457780099991804,0.9946808510638298,0,pseudo_paciente,128
+subtipo,teste,global,auc,0.9720443875373452,0.9342190114153319,0.9960087391074082,0,pseudo_paciente,128
+subtipo,teste,global,acuracia_no_limiar_0.30,0.9348534201954397,0.8898273928215353,0.9714353099730457,0,pseudo_paciente,128

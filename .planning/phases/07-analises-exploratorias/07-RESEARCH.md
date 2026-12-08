@@ -252,7 +252,22 @@ por pseudo-paciente, matriz de confusão, análise de erros descritiva; integra�
 com rótulo "exploratório". Se o 06.1-16 atrasar, a Fase 7 pode fechar a onda 1 e deixar a onda 2 como plano 07-03
 (ou tarefa) condicionado. Sugestão: manter ROADMAP em 2 planos e registrar a dependência.
 
-## Perguntas abertas para a pesquisadora
+## Perguntas abertas para a pesquisadora (RESOLVED em 2026-12-06; ver 07-CONTEXT.md, D-93 a D-100)
+
+**Decididas em 2026-12-06:**
+
+- **1:** a segmentação isquêmica não entra na Fase 7. Ela fica para uma fase posterior, a ser feita depois que
+  a trilha de hemorragia estiver concluída. Não é descartada: a Fase 7 a declara adiada.
+- **2:** a Fase 7 espera a leitura única do teste v2 (06.1-16). O desempenho por estrato faz parte dela.
+- **3:** a verificação da orientação nos cabeçalhos DICOM (`ImageOrientationPatient`/`PatientPosition`, só leitura) está autorizada.
+  **Resultado (2026-12-06):** nenhum dos 6.850 DICOM traz `ImageOrientationPatient` nem `PatientPosition`
+  (anonimização). A lateralidade anatômica não é confirmável; a análise fala só em "metade esquerda/direita da imagem".
+
+- **4:** "central" é uma faixa de 20% da largura no meio da imagem, mais as categorias do protocolo (B). Sem grade 3x3.
+- **5:** a posição é descrita com treino+validação. A posição no teste só entra depois do 06.1-16, pelas CLIs de avaliação.
+- **6:** o Grad-CAM fica como trabalho futuro, junto com a isquemia.
+- **7:** as imagens com as duas lesões são só contadas. Declara-se que não há como separá-las, porque a máscara não é tipada.
+- **8:** o IC principal é por pseudo-paciente e o IC por imagem entra como análise de sensibilidade, igual ao v2.
 
 1. **Segmentação isquêmica exploratória:** o protocolo (8.2) a prevê com a U-Net; o escopo atual a exclui. A Fase 7 a
    descarta explicitamente (declarar como extensão) ou entra um plano com GPU depois?

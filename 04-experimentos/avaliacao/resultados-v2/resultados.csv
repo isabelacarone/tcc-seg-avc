@@ -1,0 +1,57 @@
+modelo,tipo,metrica,populacao,estimativa,ic_inferior,ic_superior,n,n_avaliado,n_excluido,n_reamostragens,n_descartes,semente,unidade,n_grupos
+U-Net,principal,dice_medio_por_imagem,Bleeding,0.7846307243140008,0.7451587272557179,0.8215941919122438,142,,,2000,0,42,imagem,
+U-Net,principal,dice_agregado,Bleeding,0.8548555635776448,0.8236234573409431,0.8800790470598284,142,,,2000,0,42,imagem,
+U-Net,principal,taxa_falso_positivo,Normal,0.0249609984399376,0.014040561622464899,0.0374414976599064,641,,,2000,0,42,imagem,
+U-Net,principal,area_media_predita_px,Normal,4.421216848673947,1.7392745709828394,8.124609984399369,641,,,2000,0,42,imagem,
+U-Net,principal,erro_de_area_mm2_medio,Bleeding,-36.490673706666264,-63.64363405648197,-13.58576586235137,142,,,2000,0,42,imagem,
+U-Net,principal,erro_absoluto_de_area_mm2_medio,Bleeding,82.54820234488615,62.94931316946729,105.30614212618643,142,,,2000,0,42,imagem,
+U-Net,principal,hd95_mm,Bleeding,7.475240955440597,5.695798938747124,9.433248791242901,136,136,6,2000,0,42,imagem,
+U-Net,principal,assd_mm,Bleeding,1.6658410637399683,1.3020603870622365,2.1549674944068067,136,136,6,2000,0,42,imagem,
+U-Net,descritiva,taxa_falso_positivo,Ischemia,0.09090909090909091,0.048484848484848485,0.1393939393939394,165,,,2000,0,42,imagem,
+U-Net,descritiva,area_media_predita_px,Ischemia,45.99393939393939,10.023181818181818,94.33045454545453,165,,,2000,0,42,imagem,
+nnU-Net,principal,dice_medio_por_imagem,Bleeding,0.7947857287938531,0.7560396566985285,0.8306132770827576,142,,,2000,0,42,imagem,
+nnU-Net,principal,dice_agregado,Bleeding,0.8624802751239011,0.830174539220131,0.8889196906079729,142,,,2000,0,42,imagem,
+nnU-Net,principal,taxa_falso_positivo,Normal,0.0124804992199688,0.0046801872074883,0.0218408736349454,641,,,2000,0,42,imagem,
+nnU-Net,principal,area_media_predita_px,Normal,2.9282371294851792,0.8515990639625585,5.8757410296411825,641,,,2000,0,42,imagem,
+nnU-Net,principal,erro_de_area_mm2_medio,Bleeding,-41.693094832013294,-71.47425953144257,-16.80938744998238,142,,,2000,0,42,imagem,
+nnU-Net,principal,erro_absoluto_de_area_mm2_medio,Bleeding,88.98623076726459,67.3117663572668,116.11175303772778,142,,,2000,0,42,imagem,
+nnU-Net,principal,hd95_mm,Bleeding,8.401397446664014,6.110426397210631,11.0465226015865,135,135,7,2000,0,42,imagem,
+nnU-Net,principal,assd_mm,Bleeding,1.8390009104169114,1.396386723883016,2.3697741684449287,135,135,7,2000,0,42,imagem,
+nnU-Net,descritiva,taxa_falso_positivo,Ischemia,0.06060606060606061,0.030303030303030304,0.09696969696969697,165,,,2000,0,42,imagem,
+nnU-Net,descritiva,area_media_predita_px,Ischemia,9.466666666666667,2.968939393939394,19.00075757575757,165,,,2000,0,42,imagem,
+nnU-Net − U-Net,diferenca_pareada,dice_medio_por_imagem,Bleeding,0.010155004479852292,-0.009281503367791507,0.03029827900424101,142,,,2000,0,42,imagem,
+nnU-Net − U-Net,diferenca_pareada,dice_agregado,Bleeding,0.007624711546256324,-0.0016750343657285587,0.017643596988141556,142,,,2000,0,42,imagem,
+nnU-Net − U-Net,diferenca_pareada,taxa_falso_positivo,Normal,-0.0124804992199688,-0.0249609984399376,-0.0015600624024961,641,,,2000,0,42,imagem,
+nnU-Net − U-Net,diferenca_pareada,area_media_predita_px,Normal,-1.4929797191887682,-3.908619344773791,0.6352574102964098,641,,,2000,0,42,imagem,
+nnU-Net − U-Net,diferenca_pareada,erro_de_area_mm2_medio,Bleeding,-5.20242112534703,-17.45311051749031,6.919434478396172,142,,,2000,0,42,imagem,
+nnU-Net − U-Net,diferenca_pareada,erro_absoluto_de_area_mm2_medio,Bleeding,6.438028422378437,-4.509287355937973,16.92096670678782,142,,,2000,0,42,imagem,
+nnU-Net − U-Net,diferenca_pareada,hd95_mm,Bleeding,1.095969815121224,-0.9222547189575646,3.168060149271844,134,134,8,2000,0,42,imagem,
+nnU-Net − U-Net,diferenca_pareada,assd_mm,Bleeding,0.2116725249642899,-0.11296803241131112,0.5966643540778038,134,134,8,2000,0,42,imagem,
+U-Net,principal,dice_medio_por_imagem,Bleeding,0.7846307243140008,0.7290778307959899,0.8383176651597114,142,,,2000,0,42,pseudo_paciente,66
+U-Net,principal,dice_agregado,Bleeding,0.8548555635776448,0.8008015649160544,0.8939556644752593,142,,,2000,0,42,pseudo_paciente,66
+U-Net,principal,taxa_falso_positivo,Normal,0.0249609984399376,0.013736825718964046,0.03799494458065789,641,,,2000,0,42,pseudo_paciente,520
+U-Net,principal,area_media_predita_px,Normal,4.421216848673947,1.77218550738569,8.086558190202217,641,,,2000,0,42,pseudo_paciente,520
+U-Net,principal,erro_de_area_mm2_medio,Bleeding,-36.490673706666264,-76.17800080325262,-9.250619474384095,142,,,2000,0,42,pseudo_paciente,66
+U-Net,principal,erro_absoluto_de_area_mm2_medio,Bleeding,82.54820234488615,58.773934062321764,117.07760403818538,142,,,2000,0,42,pseudo_paciente,66
+U-Net,principal,hd95_mm,Bleeding,7.475240955440597,5.2464928224273315,9.83660980472975,136,136,6,2000,0,42,pseudo_paciente,62
+U-Net,principal,assd_mm,Bleeding,1.6658410637399683,1.2166293142881424,2.1833807297713737,136,136,6,2000,0,42,pseudo_paciente,62
+U-Net,descritiva,taxa_falso_positivo,Ischemia,0.09090909090909091,0.027315019937970756,0.1812108193819603,165,,,2000,0,42,pseudo_paciente,62
+U-Net,descritiva,area_media_predita_px,Ischemia,45.99393939393939,3.017694805194805,130.08048387096773,165,,,2000,0,42,pseudo_paciente,62
+nnU-Net,principal,dice_medio_por_imagem,Bleeding,0.7947857287938531,0.7393965137644908,0.8467415005057863,142,,,2000,0,42,pseudo_paciente,66
+nnU-Net,principal,dice_agregado,Bleeding,0.8624802751239011,0.8076468486765435,0.903240302591516,142,,,2000,0,42,pseudo_paciente,66
+nnU-Net,principal,taxa_falso_positivo,Normal,0.0124804992199688,0.004665268183297769,0.022082891045095955,641,,,2000,0,42,pseudo_paciente,520
+nnU-Net,principal,area_media_predita_px,Normal,2.9282371294851792,0.6988288507989595,5.825244099861342,641,,,2000,0,42,pseudo_paciente,520
+nnU-Net,principal,erro_de_area_mm2_medio,Bleeding,-41.693094832013294,-88.6798121454461,-6.994142213361167,142,,,2000,0,42,pseudo_paciente,66
+nnU-Net,principal,erro_absoluto_de_area_mm2_medio,Bleeding,88.98623076726459,60.79371960449774,128.7439272219468,142,,,2000,0,42,pseudo_paciente,66
+nnU-Net,principal,hd95_mm,Bleeding,8.401397446664014,5.101217256303713,12.704927026431028,135,135,7,2000,0,42,pseudo_paciente,62
+nnU-Net,principal,assd_mm,Bleeding,1.8390009104169114,1.2380400845656916,2.5569812065064927,135,135,7,2000,0,42,pseudo_paciente,62
+nnU-Net,descritiva,taxa_falso_positivo,Ischemia,0.06060606060606061,0.02157508036124292,0.10135379945162554,165,,,2000,0,42,pseudo_paciente,62
+nnU-Net,descritiva,area_media_predita_px,Ischemia,9.466666666666667,2.1134756097560974,16.511493333691735,165,,,2000,0,42,pseudo_paciente,62
+nnU-Net − U-Net,diferenca_pareada,dice_medio_por_imagem,Bleeding,0.010155004479852292,-0.009244628572249416,0.03130544802334488,142,,,2000,0,42,pseudo_paciente,66
+nnU-Net − U-Net,diferenca_pareada,dice_agregado,Bleeding,0.007624711546256324,-0.003469712169200209,0.01809630917786626,142,,,2000,0,42,pseudo_paciente,66
+nnU-Net − U-Net,diferenca_pareada,taxa_falso_positivo,Normal,-0.0124804992199688,-0.024617283950617286,-0.0015526150316318992,641,,,2000,0,42,pseudo_paciente,520
+nnU-Net − U-Net,diferenca_pareada,area_media_predita_px,Normal,-1.4929797191887682,-3.8717844247439483,0.8092470820939457,641,,,2000,0,42,pseudo_paciente,520
+nnU-Net − U-Net,diferenca_pareada,erro_de_area_mm2_medio,Bleeding,-5.20242112534703,-24.548255156124394,10.469972124867589,142,,,2000,0,42,pseudo_paciente,66
+nnU-Net − U-Net,diferenca_pareada,erro_absoluto_de_area_mm2_medio,Bleeding,6.438028422378437,-5.494662674586486,18.69423970591944,142,,,2000,0,42,pseudo_paciente,66
+nnU-Net − U-Net,diferenca_pareada,hd95_mm,Bleeding,1.095969815121224,-0.8884398205553038,3.7356914565262995,134,134,8,2000,0,42,pseudo_paciente,61
+nnU-Net − U-Net,diferenca_pareada,assd_mm,Bleeding,0.2116725249642899,-0.04449966964148665,0.5040307034941888,134,134,8,2000,0,42,pseudo_paciente,61
