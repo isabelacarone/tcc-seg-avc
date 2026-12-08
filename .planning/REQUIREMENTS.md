@@ -39,8 +39,8 @@
 
 ### Análises Exploratórias (EXP)
 
-- [ ] **EXP-01**: Análise exploratória de isquemia executada e documentada conforme o protocolo
-- [ ] **EXP-02**: Análise de posição da lesão executada e documentada
+- [x] **EXP-01**: Análise exploratória de isquemia executada e documentada conforme o protocolo
+- [x] **EXP-02**: Análise de posição da lesão executada e documentada
 
 ### Avaliação de Segmentação (AVAL)
 
@@ -99,8 +99,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CLS-02 | Phase 6| Complete (06-03/06-04) · v2: Phase 06.1, classificacao-v2/ternaria-teste (06.1-16) |
 | CLS-03 | Phase 6| Complete (06-03/06-04) · v2: Phase 06.1, classificacao-v2/subtipo-teste (06.1-16) |
 | CLS-04 | Phase 6| Complete · v2: Phase 06.1, classificacao-v2/ com IC por pseudo-paciente (06.1-16) |
-| EXP-01 | Phase 7 | Pending |
-| EXP-02 | Phase 7 | Pending |
+| EXP-01 | Phase 7 | Complete |
+| EXP-02 | Phase 7 | Complete |
 
 **Coverage:**
 

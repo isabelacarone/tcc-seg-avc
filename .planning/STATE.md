@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: "Phase 06.1 concluída (06.1-17 aprovado); próximo: Phase 7, 07-01"
-last_updated: "2026-12-08T13:40:27.846Z"
+last_updated: "2026-12-08T14:39:06.867Z"
 last_activity: 2026-12-08
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 54
-  completed_plans: 47
+  completed_plans: 49
   percent: 75
 ---
 
@@ -21,12 +21,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-10)
 
 **Core value:** Resultados de segmentação de hemorragia (Dice, HD95, ASSD, ICs por bootstrap) produzidos por um pipeline reprodutível com teste estritamente congelado
-**Current focus:** Phase 06.1 — protocolo-v2-split-agrupado-por-pseudo-paciente
+**Current focus:** Phase 07 — analises-exploratorias
 
 ## Current Position
 
-Phase: 07
-Plan: Not started — Phase 06.1 CONCLUÍDA em 2026-12-08 (06.1-17: relatório v2 e revisão do protocolo aprovados pela pesquisadora; 06.1-10 não aplicável, caminho B). Próximo: Phase 7, a partir do 07-01 (pré-registro da posição) numa branch `feature/fase-07-analises-exploratorias` criada da `origin/master` (a 06.1 já está mergeada pelo PR #16, 88345ad; o fechamento do 06.1-17 entra por PR novo).
+Phase: 07 (analises-exploratorias) — EXECUTING
+Plan: 2 of 5
 Phase 6 (branch feature/fase-06-..., já com a master da Phase 05 mergeada em 2026-12-01; o 05-02 que o 06-04 esperava está disponível): 06-01 concluido em 2026-11-18 (terceira janela D-65A WL 32/WW 8, variante A+B recusada, VRAM medida: bs 16 cabe); 06-02 concluido (infra de classificacao, smoke CPU verde); 06-03 concluido em 2026-11-30 (tres treinos de 18-19/11 conferidos de forma independente e aprovados: binaria AUC val 0,9932 ep 32, ternaria 0,9938 ep 29, subtipo 0,9979 ep 36; arvore suja so com o .docx, aceita); proximo: 06-04, que espera o 05-02 e a revisao do PLAN (pendencia de arvore limpa e precisao da calibracao)
 Status: Ready to execute
         **Phase 05 CONCLUÍDA e verificada em 2026-12-01:** 4/4 critérios e 17/17
@@ -128,7 +128,7 @@ aprovado após a medição dirigida do pico de VRAM).
 
 Phase 01: COMPLETA e verificada (4/4 critérios, 58 testes, revisão de código aplicada)
 
-Progress: [█████████░] 90%
+Progress: [█████████░] 91%
 
 ## Performance Metrics
 
@@ -186,6 +186,7 @@ Progress: [█████████░] 90%
 | Phase 06.1 P12 | 40min | 1 tasks | 5 files |
 | Phase 06.1 P13 | 75min | 2 tasks | 6 files |
 | Phase 06.1 P18 | 60min | 3 tasks | 8 files |
+| Phase 07 P01 | sessao unica | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -270,6 +271,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: [06.1-12] nnU-Net sem YAML proprio: usa unet-base-v2.yaml via --config; sha256 dos YAMLs v1 fixado sobre conteudo LF
 - [Phase 06.1-13]: Leitor do pseudo_pacientes.csv em modulo so de stdlib (avaliacao/mapa_pseudo_pacientes.py); IC por pseudo-paciente so como bloco de sensibilidade (D-79), IC principal por imagem intacto (D-67)
 - [Phase 06.1]: [06.1-18] Recusa de sobrescrever o splits_final v1 compara com a constante CAMINHO_VERSIONADO_V1; split v2 sem --destino-raw cai no raw do Dataset502; rodada 502 em rodada-noturna-502; exportar_predicoes exige --config (D-92)
+- [Phase 07-01]: faixa central comparada em aritmetica inteira; analises/ sem torch (LADO_ALVO redeclarado, conferido por teste); leitura so por carregar_split com guarda D-97 (AST + comportamental)
 
 ### Pending Todos
 
@@ -325,6 +327,6 @@ A `grade-declarativa-preprocessamento.md` que ainda aparece lá já foi resolvid
 
 ## Session Continuity
 
-Last session: 2026-12-07T20:55:25.863Z
+Last session: 2026-12-08T14:38:56.769Z
 Stopped at: Phase 06.1 concluída (06.1-17 aprovado); próximo: Phase 7, 07-01
 Resume file: None
