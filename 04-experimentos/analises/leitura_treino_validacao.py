@@ -7,8 +7,8 @@ lido uma única vez pelo 06.1-16. Esta é a única porta de entrada do pacote
 1. `splits` é validado contra `SPLITS_DESCRITIVOS` **antes de abrir qualquer
    arquivo**; qualquer outro valor é `ValueError`.
 2. Cada split é lido por `treinamento.dados.carregar_split`, que recusa o teste por
-   construção (D-22). Nunca por `ler_registros`, que é compartilhado com a
-   avaliação e não julga qual split lê.
+   construção (D-22). Nunca pela leitura genérica do mesmo módulo, que é
+   compartilhada com a avaliação e não julga qual split lê.
 
 Este módulo não declara nenhuma constante igual ao nome do teste ou do externo: a
 mensagem de recusa monta o texto a partir do valor recebido, e o teste AST de
