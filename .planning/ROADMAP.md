@@ -252,7 +252,7 @@ Plans:
 
 **Wave 1**
 
-- [ ] 07-01-PLAN.md — Pré-registro da definição de posição e das tabelas (commit próprio, aprovado), funções puras de posição e leitura guardada de treino+validação v2 (D-96, D-97)
+- [x] 07-01-PLAN.md — Pré-registro da definição de posição e das tabelas (commit próprio, aprovado), funções puras de posição e leitura guardada de treino+validação v2 (D-96, D-97)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -284,4 +284,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 06.1 → 7 
 | 5. Avaliação de Segmentação | 3/3 | Complete | 2026-12-01 |
 | 6. Trilha A — Classificação ResNet-50 | 4/4 | Complete   | 2026-12-01 |
 | 06.1. Protocolo v2 — split agrupado por pseudo-paciente | 17/18 (06.1-10 não aplicável) | Complete | 2026-12-08 |
-| 7. Análises Exploratórias | 0/5 | Planned | - |
+| 7. Análises Exploratórias | 1/5 | In Progress|  |
