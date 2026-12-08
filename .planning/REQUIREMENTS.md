@@ -33,8 +33,8 @@
 ### Trilha A — Classificação (CLS)
 
 - [x] **CLS-01**: ResNet-50 ajustada (fine-tuning) realiza detecção binária AVC vs. normal
-- [ ] **CLS-02**: ResNet-50 realiza classificação ternária (normal / isquemia / hemorragia)
-- [ ] **CLS-03**: ResNet-50 realiza classificação de subtipos conforme o protocolo
+- [x] **CLS-02**: ResNet-50 realiza classificação ternária (normal / isquemia / hemorragia)
+- [x] **CLS-03**: ResNet-50 realiza classificação de subtipos conforme o protocolo
 - [x] **CLS-04**: Classificadores são avaliados com métricas apropriadas (sensibilidade, especificidade, AUC) e ICs por bootstrap no teste congelado
 
 ### Análises Exploratórias (EXP)
@@ -48,7 +48,7 @@
 - [x] **AVAL-02**: Falsos positivos em imagens negativas e erro de área reportados
 - [x] **AVAL-03**: HD95 e distância média simétrica de contorno (ASSD) calculadas sobre as máscaras preditas
 - [x] **AVAL-04**: Intervalos de confiança por bootstrap para todas as métricas principais
-- [x] **AVAL-05**: Relatório consolidado de resultados declara explicitamente a limitação de ausência de IDs de pacientes nos metadados DICOM
+- [x] **AVAL-05**: Relatório consolidado de resultados declara explicitamente a limitação de ausência de IDs de pacientes nos metadados DICOM; no protocolo v2 (Phase 06.1) as imagens são agrupadas por pseudo-paciente (assinatura de aquisição + r >= τ = 0,90) e o relatório declara o vazamento residual abaixo de τ
 
 ### Reprodutibilidade (REPRO)
 
@@ -78,35 +78,36 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | REPRO-01 | Phase 1 | Complete |
 | REPRO-02 | Phase 1 | Complete |
-| REPRO-03 | Phase 1 | Complete |
+| REPRO-03 | Phase 1| Complete · v2: Phase 06.1, configuracao_efetiva.yaml v2 e sha256 (06.1-15) |
 | PREP-01 | Phase 2 | Complete (02-02) |
 | PREP-02 | Phase 2 | Complete (02-02) |
-| PREP-03 | Phase 2 | Complete (02-04) |
+| PREP-03 | Phase 2| Complete (02-04) · v2: Phase 06.1, exclusões v2 em 02-dados/splits/v2/ (06.1-08) |
 | PREP-04 | Phase 2 | Complete (02-03) |
-| PREP-05 | Phase 2 | Complete (02-06: particao congelada em 6c8aa4b) |
-| PREP-06 | Phase 2 | Complete (02-04: guarda declarativa; 02-06: carregador recusa o teste + teste AST) |
-| SEG-01 | Phase 3 | Complete (03-03: dataset + amostrador balanceado; 03-04: U-Net de 5 níveis com 20,61 M parâmetros; 03-05: o laço treina com a `PerdaCombinada` — CE ponderada + Dice suavizado) |
-| SEG-02 | Phase 3 | Complete (03-05: `metricas.csv` + `metricas.jsonl` por época, `melhor.pth`/`ultimo.pth` gravados em `<raiz_saida>` fora do sync do OneDrive por D-12, parada antecipada por paciência sobre o Dice de validação por D-38) |
-| SEG-04a | Phase 3 | Complete (03-06: 997 máscaras `uint8` de validação + mapas de probabilidade `float32` só na validação; limiar vindo do checkpoint, sem `--limiar` na CLI) |
-| SEG-04b | Phase 5 | Complete (05-01: 994 máscaras `uint8` do teste congelado para U-Net e nnU-Net, lidas uma vez por modelo por `avaliacao/`, sem probabilidade; pareamento (grupo, id) provado) |
-| SEG-03 | Phase 4 | Complete (2026-11-19: rodada pós-CR-01, 250 épocas, 997 predições pareadas com a U-Net; UAT 3/3) |
-| AVAL-01 | Phase 5 | Complete (05-03: Dice médio por imagem nas 162 `Bleeding` do teste, U-Net 0,8313 e nnU-Net 0,8303, com IC por bootstrap; `resultados.json`) |
-| AVAL-02 | Phase 5 | Complete (05-03: taxa de FP nas 664 `Normal`, linha descritiva `Ischemia` (D-68), erro de área com sinal e absoluto, com ICs) |
-| AVAL-03 | Phase 5 | Complete |
-| AVAL-04 | Phase 5 | Complete |
-| AVAL-05 | Phase 5 | Complete (05-03: `RELATORIO-SEGMENTACAO.md` declara a ausência de PatientID e o efeito na largura do IC; conferido pela pesquisadora em 2026-12-01) |
-| CLS-01 | Phase 6 | Complete |
-| CLS-02 | Phase 6 | Pending |
-| CLS-03 | Phase 6 | Pending |
-| CLS-04 | Phase 6 | Complete |
+| PREP-05 | Phase 2| Complete (02-06: particao congelada em 6c8aa4b) · v2: Phase 06.1, split v2 por pseudo-paciente congelado em dea9620 (06.1-11) |
+| PREP-06 | Phase 2| Complete (02-04: guarda declarativa; 02-06: carregador recusa o teste + teste AST) · v2: Phase 06.1, registro global de leituras e guarda D-92 (06.1-02/04) |
+| SEG-01 | Phase 3| Complete (03-03: dataset + amostrador balanceado; 03-04: U-Net de 5 níveis com 20,61 M parâmetros; 03-05: o laço treina com a `PerdaCombinada` — CE ponderada + Dice suavizado) · v2: Phase 06.1, U-Net retreinada no v2 (06.1-14/15) |
+| SEG-02 | Phase 3| Complete (03-05: `metricas.csv` + `metricas.jsonl` por época, `melhor.pth`/`ultimo.pth` gravados em `<raiz_saida>` fora do sync do OneDrive por D-12, parada antecipada por paciência sobre o Dice de validação por D-38) · v2: Phase 06.1, curvas e checkpoints v2 conferidos (06.1-15) |
+| SEG-04a | Phase 3| Complete (03-06: 997 máscaras `uint8` de validação + mapas de probabilidade `float32` só na validação; limiar vindo do checkpoint, sem `--limiar` na CLI) · v2: Phase 06.1, validação v2 (06.1-14) |
+| SEG-04b | Phase 5| Complete (05-01: 994 máscaras `uint8` do teste congelado para U-Net e nnU-Net, lidas uma vez por modelo por `avaliacao/`, sem probabilidade; pareamento (grupo, id) provado) · v2: Phase 06.1, teste v2 lido uma vez (06.1-16) |
+| SEG-03 | Phase 4| Complete (2026-11-19: rodada pós-CR-01, 250 épocas, 997 predições pareadas com a U-Net; UAT 3/3) · v2: Phase 06.1, nnU-Net Dataset502 (06.1-14/15) |
+| AVAL-01 | Phase 5| Complete (05-03: Dice médio por imagem nas 162 `Bleeding` do teste, U-Net 0,8313 e nnU-Net 0,8303, com IC por bootstrap; `resultados.json`) · v2: Phase 06.1, resultados-v2/ (06.1-16/17) |
+| AVAL-02 | Phase 5| Complete (05-03: taxa de FP nas 664 `Normal`, linha descritiva `Ischemia` (D-68), erro de área com sinal e absoluto, com ICs) · v2: Phase 06.1, resultados-v2/ (06.1-16/17) |
+| AVAL-03 | Phase 5| Complete · v2: Phase 06.1, resultados-v2/ (06.1-16/17) |
+| AVAL-04 | Phase 5| Complete · v2: Phase 06.1, IC por imagem e por pseudo-paciente (06.1-03/13/16) |
+| AVAL-05 | Phase 5| Complete (05-03: `RELATORIO-SEGMENTACAO.md` declara a ausência de PatientID e o efeito na largura do IC; conferido pela pesquisadora em 2026-12-01) · v2: Phase 06.1, RELATORIO-SEGMENTACAO v2 e REVISAO-PROTOCOLO-V2 (06.1-17) |
+| CLS-01 | Phase 6| Complete · v2: Phase 06.1, classificacao-v2/ (06.1-16) |
+| CLS-02 | Phase 6| Complete (06-03/06-04) · v2: Phase 06.1, classificacao-v2/ternaria-teste (06.1-16) |
+| CLS-03 | Phase 6| Complete (06-03/06-04) · v2: Phase 06.1, classificacao-v2/subtipo-teste (06.1-16) |
+| CLS-04 | Phase 6| Complete · v2: Phase 06.1, classificacao-v2/ com IC por pseudo-paciente (06.1-16) |
 | EXP-01 | Phase 7 | Pending |
 | EXP-02 | Phase 7 | Pending |
 
 **Coverage:**
+
 - v1 requirements: 25 total (SEG-04 dividido em SEG-04a/SEG-04b em 2026-11-14)
 - Mapped to phases: 25
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-11-10*
-*Last updated: 2026-11-14 — Phase 3 verificada; SEG-04 dividido para dar dono às máscaras do teste*
+*Last updated: 2026-12-08 — Phase 06.1 fechada pela via B: requisitos re-satisfeitos no split v2 por pseudo-paciente*

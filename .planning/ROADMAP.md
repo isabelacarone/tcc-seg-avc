@@ -19,6 +19,7 @@ Do repositório auditado até os resultados do artigo: primeiro a fundação rep
 
 - [x] **Phase 5: Avaliação de Segmentação** - Dice, FP em negativas, erro de área, HD95, ASSD, ICs por bootstrap e relatório com limitações (completed 2026-12-01)
 - [x] **Phase 6: Trilha A — Classificação ResNet-50** - Detecção binária, ternária e subtipos, com avaliação e ICs (completed 2026-12-01)
+- [x] **Phase 06.1: Protocolo v2 — split agrupado por pseudo-paciente** (INSERTED) - Gate D-71 aprovado (caminho B), split v2 congelado em dea9620, 5 modelos retreinados, teste v2 lido uma vez e tabelas v2 das duas trilhas (completed 2026-12-08)
 - [ ] **Phase 7: Análises Exploratórias** - Isquemia e posição da lesão, documentadas conforme o protocolo
 
 ## Phase Details
@@ -182,7 +183,7 @@ Plans:
   3. Os 5 modelos retreinados com `*-v2.yaml` que só diferem no split; teste v2 lido uma vez sob o registro global (D-80)
   4. Tabelas v2 das duas trilhas (IC por imagem e por grupo); v1 como secundário, com a sensibilidade e o diagnóstico da Trilha B (D-86)
 
-**Plans:** 16/18 plans executed
+**Plans:** 17/18 plans executed (06.1-10 não aplicável — caminho B)
 
 Plans:
 **Wave 1**
@@ -208,7 +209,7 @@ Plans:
 
 **Wave 5**
 
-- [ ] 06.1-10-PLAN.md — [ramo A] Fechamento pelo caminho A: relatório de sensibilidade e documentos
+- [x] 06.1-10-PLAN.md — NÃO APLICÁVEL (caminho B; o gate D-71 passou no 06.1-06) — [ramo A] Fechamento pelo caminho A: relatório de sensibilidade e documentos
 - [x] 06.1-11-PLAN.md — [ramo B] Gerar, validar, aprovar e congelar o split v2
 
 **Wave 6**
@@ -231,13 +232,14 @@ Plans:
 
 **Wave 10**
 
-- [ ] 06.1-17-PLAN.md — [ramo B] Relatório v2, revisão do protocolo com v1 secundário (D-78), fechamento e arquivamento
+- [x] 06.1-17-PLAN.md — [ramo B] Relatório v2, revisão do protocolo com v1 secundário (D-78), fechamento e arquivamento
 
 ### Phase 7: Análises Exploratórias
 
 **Goal**: Análises exploratórias de isquemia e posição da lesão executadas e documentadas, fechando o protocolo
-**Depends on**: Phase 5, Phase 6
+**Depends on**: Phase 5, Phase 6, Phase 06.1
 **Requirements**: [EXP-01, EXP-02]
+**Nota (06.1-17):** EXP-01 e EXP-02 usam o split v2 e as predições do teste v2 gravadas no 06.1-16, sem nova inferência; a releitura da referência do teste só acontece pela etapa `exploratoria` do registro, uma por checkpoint (07-04).
 **Success Criteria** (what must be TRUE):
 
   1. Análise exploratória de isquemia executada e documentada em arquivo versionado
@@ -271,7 +273,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 podem rodar em paralelo a 3/5 após a Phase 2)
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 06.1 → 7 (4 e 6 podem rodar em paralelo a 3/5 após a Phase 2)
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -281,4 +283,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 (4 e 6 po
 | 4. Trilha B — nnU-Net 2D | 9/9 | Complete    | 2026-11-19 |
 | 5. Avaliação de Segmentação | 3/3 | Complete | 2026-12-01 |
 | 6. Trilha A — Classificação ResNet-50 | 4/4 | Complete   | 2026-12-01 |
+| 06.1. Protocolo v2 — split agrupado por pseudo-paciente | 17/18 (06.1-10 não aplicável) | Complete | 2026-12-08 |
 | 7. Análises Exploratórias | 0/5 | Planned | - |
